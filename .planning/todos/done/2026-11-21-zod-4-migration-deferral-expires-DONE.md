@@ -3,7 +3,7 @@ created: 2026-11-21T18:00:00-05:00
 title: Migrate zod 3 to 4 before the audit deferral expires on 2026-12-21
 area: dependencies-security
 priority: dated-hard-deadline
-status: scheduled-work-behind-an-expiring-deferral
+status: DONE 2026-11-29 — zod 4.6.7 merged at 09fa4fd3 (PR #215); audit-gate deferral list is now empty, 22 days before the expiry
 depends_on:
   - the owner-applied zod deferral landing in scripts/audit-gate.ts
   - deps/audit-repair merging to main
