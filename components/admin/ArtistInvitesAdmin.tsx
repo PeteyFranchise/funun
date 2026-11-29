@@ -24,8 +24,20 @@ export type WaitlistRow = {
   created_at: string
 }
 
+export type ArtistInviteRow = {
+  id: string
+  email: string
+  status: 'pending' | 'accepted' | 'expired'
+  source: 'collaborator' | 'staff' | 'waitlist_conversion' | 'owner_seed'
+  invited_by_user_id: string | null
+  accepted_at: string | null
+  token_expires_at: string | null
+  created_at: string
+}
+
 type Props = {
   initialWaitlist: WaitlistRow[]
+  initialInvites: ArtistInviteRow[]
   isLeadership: boolean
 }
 
@@ -49,8 +61,27 @@ function timeAgo(iso: string): string {
 const inputClass =
   'w-full rounded-lg border border-[color:var(--border)] bg-[color:var(--panel-2)] py-2 pl-9 pr-3 text-[14px] text-[color:var(--ink)] placeholder:text-[color:var(--ink-3)] focus:border-[color:var(--indigo)] focus:outline-none'
 
-export function ArtistInvitesAdmin({ initialWaitlist, isLeadership }: Props) {
+const INVITE_SOURCE_LABELS: Record<ArtistInviteRow['source'], string> = {
+  collaborator: 'Collaborator',
+  staff: 'Direct invite',
+  waitlist_conversion: 'Waitlist',
+  owner_seed: 'Owner',
+}
+
+function displayInviteStatus(invite: ArtistInviteRow): ArtistInviteRow['status'] {
+  if (
+    invite.status === 'pending' &&
+    invite.token_expires_at &&
+    new Date(invite.token_expires_at).getTime() <= Date.now()
+  ) {
+    return 'expired'
+  }
+  return invite.status
+}
+
+export function ArtistInvitesAdmin({ initialWaitlist, initialInvites, isLeadership }: Props) {
   const [waitlist, setWaitlist] = useState<WaitlistRow[]>(initialWaitlist)
+  const [invites, setInvites] = useState<ArtistInviteRow[]>(initialInvites)
   const [search, setSearch] = useState('')
   const [convertingId, setConvertingId] = useState<string | null>(null)
   const [convertErrors, setConvertErrors] = useState<Record<string, string>>({})
@@ -151,6 +182,15 @@ export function ArtistInvitesAdmin({ initialWaitlist, isLeadership }: Props) {
       setInviteResult({ email, message, inviteLink: json.inviteLink ?? null })
       setArtistName('')
       setArtistEmail('')
+
+      try {
+        const historyRes = await fetch('/api/admin/artist-invites')
+        if (!historyRes.ok) throw new Error('History refresh failed')
+        const historyJson = (await historyRes.json()) as { invites?: ArtistInviteRow[] }
+        if (Array.isArray(historyJson.invites)) setInvites(historyJson.invites)
+      } catch {
+        setInviteError('The invitation was created, but its history could not be refreshed. Reload the page to see it.')
+      }
     } catch (err) {
       setInviteError(err instanceof Error ? err.message : 'Could not create the invite — try again.')
     } finally {
@@ -238,7 +278,7 @@ export function ArtistInvitesAdmin({ initialWaitlist, isLeadership }: Props) {
           </label>
           <button
             type="submit"
-            disabled={inviting || !artistEmail.trim()}
+            disabled={inviting}
             className="fncon-cta h-[38px] rounded-lg px-4 text-[13px] font-bold shadow transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {inviting ? 'Sending…' : 'Send invite'}
@@ -262,6 +302,55 @@ export function ArtistInvitesAdmin({ initialWaitlist, isLeadership }: Props) {
             </div>
           )}
         </div>
+      </section>
+
+      <section className="mb-6 rounded-xl border border-[color:var(--border)] bg-[color:var(--panel)] p-4">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-[14px] font-bold text-[color:var(--ink)]">Invitation history</h2>
+            <p className="mt-1 text-[12px] text-[color:var(--ink-3)]">
+              Tracks whether an invitation is pending, accepted, or expired.
+            </p>
+          </div>
+          <span className="text-[12px] text-[color:var(--ink-3)]">
+            {invites.length} {invites.length === 1 ? 'invite' : 'invites'}
+          </span>
+        </div>
+
+        {invites.length === 0 ? (
+          <p className="mt-4 text-[13px] text-[color:var(--ink-3)]">No invitations have been sent yet.</p>
+        ) : (
+          <div className="mt-4 flex flex-col gap-2">
+            {invites.map(invite => {
+              const status = displayInviteStatus(invite)
+              const statusClass =
+                status === 'accepted'
+                  ? 'border-emerald-500/30 text-[color:var(--green-fg)]'
+                  : status === 'expired'
+                    ? 'border-rose-500/30 text-[color:var(--rose-fg)]'
+                    : 'border-indigo-500/30 text-[color:var(--indigo)]'
+
+              return (
+                <div
+                  key={invite.id}
+                  className="flex flex-col gap-2 rounded-lg border border-[color:var(--border)] bg-[color:var(--panel-2)] px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-semibold text-[color:var(--ink)]">{invite.email}</p>
+                    <p className="mt-0.5 text-[11px] text-[color:var(--ink-3)]">
+                      {INVITE_SOURCE_LABELS[invite.source]} · Sent {timeAgo(invite.created_at)}
+                    </p>
+                  </div>
+                  <span
+                    className={`w-fit shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] ${statusClass}`}
+                  >
+                    {status}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </section>
 
       {/* Leadership-only page-level broadcast action (D-15) — rendered
@@ -320,6 +409,13 @@ export function ArtistInvitesAdmin({ initialWaitlist, isLeadership }: Props) {
           </div>
         </div>
       )}
+
+      <div className="mb-3">
+        <h2 className="text-[14px] font-bold text-[color:var(--ink)]">Waiting list</h2>
+        <p className="mt-1 text-[12px] text-[color:var(--ink-3)]">
+          People who joined through the invite-only signup gate appear here.
+        </p>
+      </div>
 
       {/* Search / filter (live, name+email) */}
       <div className="relative">

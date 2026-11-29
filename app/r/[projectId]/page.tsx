@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { BrandPronunciation } from '@/components/brand/BrandPronunciation'
 import { notFound } from 'next/navigation'
 import { createServerClient, createServiceClient } from '@/lib/supabase/server'
 import { getDemoProject } from '@/lib/vault/demo-store'
@@ -100,7 +101,10 @@ export default async function NowPlayingPage({ params }: { params: Promise<{ pro
     <div className="min-h-screen bg-ink text-white">
       <header className="sticky top-0 z-40 flex items-center gap-4 border-b border-hair bg-ink/70 px-[clamp(24px,4vw,72px)] py-4 backdrop-blur-xl">
         <Link href="/vault" className="leading-none">
-          <div className="gtext text-[23px] font-black tracking-[.04em]">FUNŪN</div>
+          <div className="flex items-baseline gap-2">
+            <div className="gtext text-[23px] font-black tracking-[.04em]">FUNŪN</div>
+            <BrandPronunciation className="text-[9.5px] font-medium tracking-normal text-lavdim" />
+          </div>
           <div className="mt-[3px] text-[9.5px] font-bold tracking-[.32em] text-lavdim">THE ARTS</div>
         </Link>
         <span className="ml-3 text-[11.5px] font-bold uppercase tracking-[.18em] text-lavdim">Now Playing</span>

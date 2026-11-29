@@ -49,3 +49,33 @@ private/
 tests/e2e/.auth/
 playwright-report/
 test-results/
+
+# Funūn Soundtracks label/publishing strategy — owner decision 2026-10-08: not
+# public while this repository is. These three are untracked today, which is
+# NOT protection: one `git add -A` makes them permanent. The matching ROADMAP.md
+# section was lifted to private/strategy/ (already covered above) because
+# .gitignore cannot protect lines inside a TRACKED file.
+# 261018 added 2026-11-29: it SUMMARISES the soundtracks programme above, and
+# ROADMAP.md:51 already says "Do not re-add the content here, and do not
+# summarize it here." It also ranks five distribution vendors by funding
+# preference, which would publish a negotiating position before outreach.
+# Remove this block when the repository goes private — see
+# .planning/todos/pending/2026-09-20-make-repo-private-when-affordable.md
+docs/strategy/
+.planning/deliberations/funun-soundtracks-label-and-publishing-strategy.md
+.planning/quick/261006-funun-soundtracks-strategy/
+.planning/quick/261018-strategic-expansion-pilot-sequence/
+
+# Owner decision 2026-11-29: unannounced product doctrine and a pre-outreach
+# vendor evaluation. Same reasoning as the block above, same removal condition.
+# WARNING, read before trusting these two lines:
+#   - The Cookups doctrine is ALREADY PUBLIC on this remote. Branch
+#     cookups-product-doctrine (2308d067) carries the file, and the name also
+#     appears in two files committed on main. Ignoring the local copy stops it
+#     getting worse; it does not take anything back.
+#   - LabelGrid appears ZERO times on origin/main, so this line is real
+#     protection -- but .planning/ROADMAP.md:25 names it in a TRACKED file on
+#     phase46-finding-handoff, and .gitignore cannot protect a tracked file.
+#     That line must be lifted out before that branch is ever merged.
+.planning/deliberations/cookups-product-doctrine.md
+.planning/quick/261006-labelgrid-provider-evaluation/

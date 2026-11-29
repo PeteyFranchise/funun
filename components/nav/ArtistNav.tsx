@@ -24,6 +24,7 @@ import { AccountContextSwitch } from '@/components/auth/AccountContextSwitch'
 import { ReportProblemLink } from '@/components/nav/ReportProblemLink'
 import { newFeatureSeenKey, useNewFeatureSeen } from '@/components/sync-library/SyncLibraryCoachMark'
 import { WorkspaceContextSwitcher } from '@/components/nav/WorkspaceContextSwitcher'
+import { BrandPronunciation } from '@/components/brand/BrandPronunciation'
 import type { WorkspaceSwitcherOption } from '@/lib/workspaces/navigation'
 
 type Item = {
@@ -247,7 +248,10 @@ export function ArtistNav({
             <div className="gtext text-[18px] font-black tracking-[.04em]">F</div>
           ) : (
             <>
-              <div className="gtext text-[25px] font-black tracking-[.04em]">FUNŪN</div>
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <div className="gtext text-[25px] font-black tracking-[.04em]">FUNŪN</div>
+                <BrandPronunciation className="text-[9.5px] font-medium tracking-normal text-lavdim" />
+              </div>
               <div className="mt-[3px] text-[10px] font-bold tracking-[.32em] text-lavdim">THE ARTS</div>
             </>
           )}
