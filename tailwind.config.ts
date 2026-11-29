@@ -28,7 +28,19 @@ const config: Config = {
         'nav-rail': 'linear-gradient(180deg,#0d0c1c 0%,#09080f 100%)',
       },
       fontFamily: {
-        sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+        // Mirrors the body stack in app/globals.css: one generated family per
+        // Inter subset, latin first (see app/layout.tsx).
+        sans: [
+          'var(--font-sans)',
+          'var(--font-sans-latin-ext)',
+          'var(--font-sans-vietnamese)',
+          'var(--font-sans-greek)',
+          'var(--font-sans-greek-ext)',
+          'var(--font-sans-cyrillic)',
+          'var(--font-sans-cyrillic-ext)',
+          'system-ui',
+          'sans-serif',
+        ],
       },
       boxShadow: {
         cta: '0 12px 30px -10px rgba(217,70,239,.5)',
