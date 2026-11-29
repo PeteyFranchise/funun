@@ -20,6 +20,14 @@
 // `//evil.test/x` is rejected explicitly: it begins with a slash but is
 // protocol-relative, so the browser resolves it cross-origin.
 
+// The one origin this helper may ever reach. In a browser that is the page
+// the user is already on; the constant fallback keeps the module importable
+// and still refuses to reach anywhere real.
+const SAME_ORIGIN_BASE =
+  typeof window !== 'undefined' && window.location
+    ? window.location.origin
+    : 'http://localhost'
+
 export class InvalidRequestUrlError extends Error {
   readonly url: string
 
@@ -103,7 +111,18 @@ export async function apiRequest<T = unknown>(
   init?: RequestInit,
   fallbackErrorMessage = 'Could not complete the request. Try again.'
 ): Promise<T> {
-  const safeUrl = assertSameOriginPath(url)
+  // Validated INLINE, not only via assertSameOriginPath, for two reasons.
+  // CodeQL does not recognise a cross function guard as a barrier, so the
+  // taint survived the extracted helper. More importantly the request is
+  // then built against a FIXED origin, which makes the host structurally
+  // unreachable from the argument rather than merely checked.
+  if (!url.startsWith('/') || url.startsWith('//') || url.startsWith('/\\')) {
+    throw new InvalidRequestUrlError(url)
+  }
+  const safeUrl = new URL(url, SAME_ORIGIN_BASE)
+  if (safeUrl.origin !== new URL(SAME_ORIGIN_BASE).origin) {
+    throw new InvalidRequestUrlError(url)
+  }
 
   let response: Response
   try {
