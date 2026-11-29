@@ -5,9 +5,7 @@
       "name": "funun-dev",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
-      "cwd": "/Users/peterzora/Desktop/funun",
-      "port": 3000,
-      "autoPort": true
+      "port": 3000
     }
   ]
 }
