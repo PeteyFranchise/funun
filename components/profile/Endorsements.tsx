@@ -57,12 +57,18 @@ export function Endorsements({ state }: { state: EndorsementState }) {
   async function withdraw() {
     if (busy) return
     setBusy(true)
-    await fetch('/api/endorsements', {
+    setError(null)
+    const res = await fetch('/api/endorsements', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profileId: state.profileUserId }),
     })
     setBusy(false)
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}))
+      setError(j.error ?? 'Could not withdraw the endorsement')
+      return
+    }
     router.refresh()
   }
 
@@ -81,6 +87,10 @@ export function Endorsements({ state }: { state: EndorsementState }) {
             </button>
           ))}
       </div>
+
+      {error && (state.viewerHasEndorsed || !open) && (
+        <p className="mb-[14px] text-[13px] text-rose-400">{error}</p>
+      )}
 
       {open && state.canEndorse && !state.viewerHasEndorsed && (
         <div className="mb-[22px] rounded-[14px] border border-hair bg-card2 p-4">

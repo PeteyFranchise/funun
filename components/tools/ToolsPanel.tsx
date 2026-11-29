@@ -14,6 +14,7 @@ import {
 } from '@/lib/tools/registry'
 import { SaveToCalendarPicker } from '@/components/launchpad/SaveToCalendarPicker'
 import type { SocialCampaign } from '@/lib/launchpad/campaigns'
+import { apiRequest } from '@/lib/api/request'
 
 type Output = {
   id: string
@@ -263,6 +264,7 @@ export function ToolsPanel({ projectId, outputs }: { projectId: string; outputs:
   // stays null (affordance hidden) when the project has no active campaign.
   const [activeCampaign, setActiveCampaign] = useState<SocialCampaign | null>(null)
   const [pickerCaption, setPickerCaption] = useState<string | null>(null)
+  const [calendarSaveError, setCalendarSaveError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -287,14 +289,23 @@ export function ToolsPanel({ projectId, outputs }: { projectId: string; outputs:
   // slot-PATCH path the calendar uses. Never touches tool_outputs history (D-11).
   async function saveToSlot(slotId: string, caption: string) {
     if (!activeCampaign) return
-    await fetch(
-      `/api/launchpad/${projectId}/campaigns/${activeCampaign.id}/slots/${slotId}`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ caption }),
-      }
-    )
+    setCalendarSaveError(null)
+    try {
+      await apiRequest(
+        `/api/launchpad/${projectId}/campaigns/${activeCampaign.id}/slots/${slotId}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ caption }),
+        },
+        'Not saved to the calendar slot. Try again.'
+      )
+    } catch (err) {
+      // The picker modal already closed by the time this settles — surface
+      // the failure here rather than leaving the artist thinking the
+      // caption landed on the calendar when it never did.
+      setCalendarSaveError(err instanceof Error ? err.message : 'Not saved to the calendar slot. Try again.')
+    }
   }
 
   const canSaveToCalendar = Boolean(activeCampaign && activeCampaign.posts.length > 0)
@@ -418,6 +429,11 @@ export function ToolsPanel({ projectId, outputs }: { projectId: string; outputs:
         onClose={() => setPickerCaption(null)}
         onSave={saveToSlot}
       />
+      {calendarSaveError && (
+        <p className="mt-3 text-xs text-rose-300/90" role="status">
+          {calendarSaveError}
+        </p>
+      )}
     </section>
   )
 }

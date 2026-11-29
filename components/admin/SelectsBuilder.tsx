@@ -310,10 +310,17 @@ export function SelectsBuilder({
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ trackRowId, note: note.trim() || null }),
-        }).catch(() => {})
+        })
+          .then(res => {
+            // The field itself still shows what was typed either way — this
+            // is only to stop a failed write from going unnoticed, not to
+            // revert text out from under someone mid-edit.
+            if (!res.ok) showToast("That note didn't save. Try typing it again.")
+          })
+          .catch(() => showToast("That note didn't save. Try typing it again."))
       }, 700)
     },
-    [selects.id]
+    [selects.id, showToast]
   )
 
   // ── Restore (Undo toast + Removed tray share this path) ────────────────
@@ -375,7 +382,7 @@ export function SelectsBuilder({
       const reordered = arrayMove(tracks, oldIndex, newIndex).map((t, idx) => ({ ...t, position: idx }))
       setTracks(reordered)
       try {
-        await Promise.all(
+        const responses = await Promise.all(
           reordered
             .filter((t, idx) => snapshot.find(s => s.id === t.id)?.position !== idx)
             .map(t =>
@@ -386,11 +393,19 @@ export function SelectsBuilder({
               })
             )
         )
+        // fetch only rejects on a network failure — a 4xx/5xx position save
+        // resolves normally, so the reorder must be rolled back explicitly
+        // on any non-2xx response, not just a thrown rejection.
+        if (responses.some(res => !res.ok)) {
+          setTracks(snapshot)
+          showToast("That reorder didn't save. Try again.")
+        }
       } catch {
         setTracks(snapshot)
+        showToast("That reorder didn't save. Try again.")
       }
     },
-    [tracks, selects.id]
+    [tracks, selects.id, showToast]
   )
 
   // ── Crate search ─────────────────────────────────────────────────────────
