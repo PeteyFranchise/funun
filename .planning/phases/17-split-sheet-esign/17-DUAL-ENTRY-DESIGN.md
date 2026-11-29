@@ -53,9 +53,17 @@ Later, when the project exists in the Vault, the artist attaches it — from eit
 
 Add `split_sheets.track_id UUID REFERENCES tracks ON DELETE SET NULL` (nullable).
 
-Rationale for Pete's instinct being right: **a split sheet governs one composition.** A 5-track EP nearly always has 5 different split configurations. Project-level split sheets are the exception (rare co-writing arrangements covering a whole body of work), not the default.
+Rationale for Pete's instinct being right: **a split sheet governs one composition.** A 5-track EP nearly always has 5 different split configurations. ~~Project-level split sheets are the exception (rare co-writing arrangements covering a whole body of work), not the default.~~
+
+> **SUPERSEDED by owner decision D-21, 2026-11-29** — `.planning/deliberations/2026-11-29-split-sheets-name-their-songs.md`.
+>
+> There is no project-level split sheet, exceptional or otherwise. A split sheet must resolve to one or more **specifically named** songs; sharing a release project never makes a sheet evidence for every song in it, and a null `track_id` is not shorthand for "the whole project." A genuine multi-song agreement enumerates the songs it covers, one `split_sheet_attachments` row per song.
+>
+> The exception this section describes did not stay exceptional: both attach surfaces initialised to it (`AttachSheetPanel.tsx:50`, `LinkSplitSheet.tsx:59`), so it was what an artist who did not choose actually got. Closed by migration 255 plus the required `track_id` on `POST /api/split-sheets/[id]/attach`.
 
 `ON DELETE SET NULL`, not CASCADE — deleting a track must never delete the legal record of who wrote it.
+
+> **PARTLY SUPERSEDED by D-21** for `split_sheet_attachments.track_id`, which migration 255 changed to a deferred `NO ACTION`. The goal above is preserved and is still right; the *action* was wrong. `SET NULL` collapsed "the artist chose whole release" and "the artist chose one song which was later deleted" into one indistinguishable shape, with no former track id, timestamp or reason. Deleting a track is now refused while an attachment names it, so the agreement survives untouched without the reference being silently blanked. `split_sheets.track_id` as described here is unchanged.
 
 ### 2b. Attachment: a join table, not a foreign key
 

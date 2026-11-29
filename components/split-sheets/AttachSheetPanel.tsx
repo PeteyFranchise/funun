@@ -4,18 +4,24 @@
 // can be linked from anywhere") ─────────────────────────────────────────
 // Project first, then track: the artist picks the release, then picks the
 // song from that project's tracks, with the leading fuzzy candidate
-// surfaced as a suggestion — never a preselection — plus an explicit
-// "covers the whole release" option for the genuine project-level
-// exception. Shows current attachments with a detach control, and the
-// section 7 edge cases: divergent signed-as titles, a track-removed hint,
-// and a same-track conflict flag. Nothing here is destructive — detach
-// only ever calls POST .../detach, never a delete of the sheet itself.
+// surfaced as a suggestion — never a preselection. Shows current
+// attachments with a detach control, and the section 7 edge cases:
+// divergent signed-as titles, an unresolved-track hint, and a same-track
+// conflict flag. Nothing here is destructive — detach only ever calls
+// POST .../detach, never a delete of the sheet itself.
+//
+// D-21 (2026-11-29, .planning/deliberations/2026-11-29-split-sheets-name-
+// their-songs.md): a split sheet must resolve to one or more SPECIFICALLY
+// NAMED songs, so this surface no longer offers "this covers the whole
+// release" and no longer initialises to it. Attach is unreachable until a
+// song is picked — a null track_id is not shorthand for "the whole
+// project", and 18-03-PLAN.md always said the project-level shape should
+// not be the default. One sheet may still name several songs: attach it
+// once per song, which is what the join table is for.
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { suggestTrackMatches, describeSignedTitle, type TrackCandidate } from '@/lib/split-sheets/attachment'
-
-const WHOLE_RELEASE = '__whole_release__'
 
 export type ProjectOption = { id: string; title: string; tracks: TrackCandidate[] }
 
@@ -24,7 +30,9 @@ export type CurrentAttachment = {
   projectTitle: string
   trackId: string | null
   trackTitle: string | null
-  /** Best-effort: a high-confidence fuzzy match exists despite a null track_id — likely a deleted track, not an explicit whole-release choice. */
+  /** Best-effort: a high-confidence fuzzy match exists despite a null track_id. Post-D-21 no surface can create a
+   *  null track_id, so every one of these is a legacy row awaiting hand classification; the match is a hint for that
+   *  classification and never evidence that this sheet covers the song. */
   possiblyTrackRemoved: boolean
   /** Another sheet also claims this same track (design section 7 — flagged, never blocked). */
   conflict: boolean
@@ -47,7 +55,8 @@ export function AttachSheetPanel({
 }) {
   const router = useRouter()
   const [projectId, setProjectId] = useState(projects[0]?.id ?? '')
-  const [trackChoice, setTrackChoice] = useState<string>(WHOLE_RELEASE)
+  // Empty, never a sentinel: the artist must name the song (D-21).
+  const [trackChoice, setTrackChoice] = useState<string>('')
   const [busy, setBusy] = useState(false)
   const [detachingKey, setDetachingKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -59,7 +68,10 @@ export function AttachSheetPanel({
   )
 
   async function attach() {
-    if (!projectId) return
+    // D-21: no song named, nothing to attach. The API enforces this too —
+    // this guard only keeps the button from firing a request it knows the
+    // server will reject.
+    if (!projectId || !trackChoice) return
     setBusy(true)
     setError(null)
     try {
@@ -68,7 +80,7 @@ export function AttachSheetPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           vault_project_id: projectId,
-          track_id: trackChoice === WHOLE_RELEASE ? undefined : trackChoice,
+          track_id: trackChoice,
         }),
       })
       if (!res.ok) {
@@ -133,7 +145,7 @@ export function AttachSheetPanel({
                     <div className="min-w-0">
                       <p className="truncate text-[14px] font-semibold text-white">{a.projectTitle}</p>
                       <p className="mt-0.5 text-[12.5px] text-lavdim">
-                        {a.trackTitle ? a.trackTitle : 'Whole release'}
+                        {a.trackTitle ? a.trackTitle : 'No song named'}
                       </p>
                     </div>
                     <button
@@ -178,7 +190,7 @@ export function AttachSheetPanel({
                 value={projectId}
                 onChange={e => {
                   setProjectId(e.target.value)
-                  setTrackChoice(WHOLE_RELEASE)
+                  setTrackChoice('')
                 }}
                 className="w-full rounded-[10px] border border-hair bg-card2 px-3 py-2 text-[13px] text-white"
               >
@@ -189,13 +201,15 @@ export function AttachSheetPanel({
                 ))}
               </select>
 
-              {selectedProject && selectedProject.tracks.length > 0 && (
+              {selectedProject && selectedProject.tracks.length > 0 ? (
                 <select
                   value={trackChoice}
                   onChange={e => setTrackChoice(e.target.value)}
                   className="w-full rounded-[10px] border border-hair bg-card2 px-3 py-2 text-[13px] text-white"
                 >
-                  <option value={WHOLE_RELEASE}>This covers the whole release</option>
+                  <option value="" disabled>
+                    Pick the song this sheet covers
+                  </option>
                   {matches.map(m => (
                     <option key={m.id} value={m.id}>
                       {m.title}
@@ -203,12 +217,18 @@ export function AttachSheetPanel({
                     </option>
                   ))}
                 </select>
+              ) : (
+                selectedProject && (
+                  <p className="text-[12.5px] text-lavdim">
+                    Add a song to this release first. A split sheet has to name the song it covers.
+                  </p>
+                )
               )}
             </div>
 
             <button
               onClick={attach}
-              disabled={busy || !projectId}
+              disabled={busy || !projectId || !trackChoice}
               className="mt-3 rounded-[10px] bg-brandindigo px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
             >
               {busy ? 'Attaching…' : 'Attach'}

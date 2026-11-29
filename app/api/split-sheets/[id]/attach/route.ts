@@ -2,13 +2,30 @@ import { NextResponse } from 'next/server'
 import { createApiClient, createServiceClient } from '@/lib/supabase/server'
 
 // ─── POST /api/split-sheets/[id]/attach ───────────────────────────────
-// Attaches a split sheet to a vault project, and optionally a specific
-// track within it, by writing a split_sheet_attachments row (migration
-// 067) — "attaching does not move a document, it creates a relationship"
+// Attaches a split sheet to ONE SPECIFICALLY NAMED TRACK within a vault
+// project, by writing a split_sheet_attachments row (migration 067) —
+// "attaching does not move a document, it creates a relationship"
 // (17-DUAL-ENTRY-DESIGN section 2b). Extends 17-05's project-only route
 // rather than replacing it: the session-client-reads-then-service-client-
 // writes shape (RESEARCH Pattern 4) and the double ownership check below
 // are both preserved verbatim.
+//
+// D-21 (2026-11-29, .planning/deliberations/2026-11-29-split-sheets-name-
+// their-songs.md): track_id is REQUIRED. It was optional, and the null it
+// inserted was read three incompatible ways — the Contract Locker took it
+// as covering every track in the project, migration 068 as documenting no
+// individual song, and the clearance authority as not applicable. A split
+// sheet must resolve to one or more specifically named songs, and a null
+// track_id is not shorthand for "the whole project". A genuine multi-song
+// agreement enumerates its songs: attach the same sheet once per song,
+// which is exactly what the join table is for.
+//
+// This is the live-path half of the gate. Migration 255 is the other half
+// (a NOT VALID CHECK, so the database refuses a new null even if some
+// future caller forgets). Neither one can reconcile the null rows that
+// already exist — those need hand classification, because the schema
+// cannot tell an explicit whole-release choice from an attachment whose
+// track was deleted.
 //
 // Double ownership check (V4, T-17-12/T-18-13): the caller must be BOTH (a)
 // a party on the sheet (initiator OR an account-holder signer) AND (b) the
@@ -40,6 +57,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const trackId = typeof body.track_id === 'string' && body.track_id ? body.track_id : null
   if (!vaultProjectId) {
     return NextResponse.json({ error: 'vault_project_id is required' }, { status: 400 })
+  }
+  // D-21. Rejected BEFORE the authorization reads below, because an absent
+  // track id is a malformed request rather than a permission question —
+  // and because no amount of ownership makes an unnamed song nameable.
+  if (!trackId) {
+    return NextResponse.json(
+      { error: 'A split sheet has to name the song it covers. Pick a song on this release.' },
+      { status: 400 }
+    )
   }
 
   // ── 1. Party-or-initiator check (session client, RLS-scoped read) ──────
@@ -84,30 +110,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // the route's existing generic rejection shape — a track from another
   // project must never distinguishably 403 differently from any other
   // authorization failure on this surface.
-  if (trackId) {
-    const { data: track } = await apiClient
-      .from('tracks')
-      .select('id')
-      .eq('id', trackId)
-      .eq('project_id', vaultProjectId)
-      .maybeSingle()
+  const { data: track } = await apiClient
+    .from('tracks')
+    .select('id')
+    .eq('id', trackId)
+    .eq('project_id', vaultProjectId)
+    .maybeSingle()
 
-    if (!track) {
-      return NextResponse.json({ error: 'Not authorized' }, { status: 403 })
-    }
+  if (!track) {
+    return NextResponse.json({ error: 'Not authorized' }, { status: 403 })
   }
 
   // ── 4. Idempotency — an identical sheet/project/track triple is a no-op
   // success, never a duplicate row and never an error. (Migration 067's
   // partial unique indexes would reject a duplicate insert regardless;
   // checking first keeps this route's behavior explicit and testable.)
-  let existingQuery = apiClient
+  const { data: existingAttachment } = await apiClient
     .from('split_sheet_attachments')
     .select('id')
     .eq('split_sheet_id', id)
     .eq('vault_project_id', vaultProjectId)
-  existingQuery = trackId ? existingQuery.eq('track_id', trackId) : existingQuery.is('track_id', null)
-  const { data: existingAttachment } = await existingQuery.maybeSingle()
+    .eq('track_id', trackId)
+    .maybeSingle()
 
   // ── 5. Service client — write the relationship ──────────────────────────
   const service = createServiceClient()
@@ -130,7 +154,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // null, so a sheet's second attachment never overwrites its first origin.
   const originUpdate: Record<string, unknown> = {}
   if (sheet.vault_project_id === null) originUpdate.vault_project_id = vaultProjectId
-  if (sheet.track_id === null && trackId) originUpdate.track_id = trackId
+  if (sheet.track_id === null) originUpdate.track_id = trackId
   if (Object.keys(originUpdate).length > 0) {
     await service.from('split_sheets').update(originUpdate).eq('id', id)
   }

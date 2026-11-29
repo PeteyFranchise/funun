@@ -245,7 +245,14 @@ describe('buildAttentionSections — songs with no sheet', () => {
     expect(result.songsWithNoSheet.map(r => r.trackId)).toEqual(['track-2'])
   })
 
-  it('a whole-release sheet (null track_id, matching project) covers every track in that project', () => {
+  // D-21 (2026-11-29): REPLACES a test that asserted the opposite. A sheet
+  // whose own track_id is null, sharing a project with these songs, used to
+  // count as covering every one of them. Sharing a release is not evidence
+  // about a song, so both songs stay flagged. This is the Contract Locker
+  // being brought into line with migration 068:99-109 and
+  // lib/sync-library/clearance-assessment.ts:97-115, which already read a
+  // null track_id as documenting no individual song.
+  it('a null-track sheet on the same project covers NO song in it (D-21)', () => {
     const result = buildAttentionSections({
       viewerUserId: 'user-1',
       sheets: [sheet({ id: 'sheet-1', status: 'draft', initiatorUserId: 'user-1', vaultProjectId: 'proj-1', trackId: null })],
@@ -253,7 +260,7 @@ describe('buildAttentionSections — songs with no sheet', () => {
       projects,
       hiddenDocumentIds: [],
     })
-    expect(result.songsWithNoSheet).toEqual([])
+    expect(result.songsWithNoSheet.map(r => r.trackId)).toEqual(['track-1', 'track-2'])
   })
 
   // WR-01: a sheet originated on a DIFFERENT project (e.g. a Single) but
@@ -280,7 +287,16 @@ describe('buildAttentionSections — songs with no sheet', () => {
     expect(result.songsWithNoSheet.map(r => r.trackId)).toEqual(['track-2'])
   })
 
-  it('a whole-release attachment (null track_id in split_sheet_attachments) covers every track in that project', () => {
+  // D-21 (2026-11-29): REPLACES a test that asserted the opposite. A
+  // null-track attachment row was read as covering every track in the
+  // project it pointed at. Post-D-21 no surface can create this row —
+  // both attach components require a named song and the attach route
+  // rejects a missing track_id — so the only rows in this shape are legacy
+  // ones awaiting hand classification. They must not lend coverage to
+  // songs they never named, and the nudge is the right place for that to
+  // surface: it asks the artist to name the song rather than quietly
+  // crediting all of them.
+  it('a null-track attachment row covers NO song in the project it points at (D-21)', () => {
     const result = buildAttentionSections({
       viewerUserId: 'user-1',
       sheets: [
@@ -291,6 +307,32 @@ describe('buildAttentionSections — songs with no sheet', () => {
           vaultProjectId: 'other-proj',
           trackId: null,
           attachments: [{ vaultProjectId: 'proj-1', trackId: null }],
+        }),
+      ],
+      documents: [],
+      projects,
+      hiddenDocumentIds: [],
+    })
+    expect(result.songsWithNoSheet.map(r => r.trackId)).toEqual(['track-1', 'track-2'])
+  })
+
+  // The other half of D-21, which the decision is explicit about keeping:
+  // one signed artifact MAY name several songs, and the join table already
+  // handles it. Enumerating two songs covers exactly those two.
+  it('one sheet naming two songs via separate attachment rows covers both (D-21)', () => {
+    const result = buildAttentionSections({
+      viewerUserId: 'user-1',
+      sheets: [
+        sheet({
+          id: 'sheet-1',
+          status: 'executed',
+          initiatorUserId: 'user-1',
+          vaultProjectId: 'other-proj',
+          trackId: null,
+          attachments: [
+            { vaultProjectId: 'proj-1', trackId: 'track-1' },
+            { vaultProjectId: 'proj-1', trackId: 'track-2' },
+          ],
         }),
       ],
       documents: [],

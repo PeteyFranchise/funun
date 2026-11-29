@@ -269,23 +269,34 @@ export function buildAttentionSections({
   }
 
   // Songs with no sheet (P18-15: every track needs one, no exceptions). A
-  // track is "covered" by either a sheet whose own track_id matches it, or
-  // a project-level "covers the whole release" sheet (track_id null,
-  // migration 067's explicitly-marked exception) attached to the same
-  // project, OR any split_sheet_attachments row that reaches it (WR-01) —
-  // the join table migration 067 built specifically so one sheet can cover
-  // the same composition on a second release. A non-initiator's invisible
-  // draft covers nothing, per P18-11.
+  // track is "covered" only by a sheet that NAMES IT: either the sheet's
+  // own track_id matches, or a split_sheet_attachments row names it (WR-01)
+  // — the join table migration 067 built specifically so one sheet can
+  // cover the same composition on a second release. A non-initiator's
+  // invisible draft covers nothing, per P18-11.
+  //
+  // D-21 (2026-11-29, .planning/deliberations/2026-11-29-split-sheets-name-
+  // their-songs.md) is what the two removed clauses used to do. This module
+  // read a null track_id on the same project as covering EVERY track in it,
+  // which made it the third and only optimistic reader of one column:
+  // migration 068:99-109 says such a row "does not by itself document any
+  // individual song", and lib/sync-library/clearance-assessment.ts:97-115
+  // resolves it as not applicable. D-21 makes those two readings correct
+  // and this one wrong, so project membership no longer lends a sheet to
+  // songs it never named.
+  //
+  // The direction of the change is deliberately toward MORE nudges, not
+  // fewer: a legacy null-track attachment now leaves its project's songs
+  // listed as having no sheet. That is the honest answer — nothing in the
+  // row says which song it governs — and this section is a nudge, never a
+  // gate, so the cost of being right here is a prompt the artist can
+  // resolve by attaching the sheet to the song it actually covers.
   const songsWithNoSheet: SongWithNoSheetRow[] = []
   for (const project of projects) {
     for (const track of project.tracks) {
       const covered = visibleSheets.some(s => {
-        if (s.trackId === track.id || (s.vaultProjectId === project.id && s.trackId === null)) {
-          return true
-        }
-        return (s.attachments ?? []).some(
-          a => a.trackId === track.id || (a.vaultProjectId === project.id && a.trackId === null)
-        )
+        if (s.trackId === track.id) return true
+        return (s.attachments ?? []).some(a => a.trackId === track.id)
       })
       if (!covered) {
         songsWithNoSheet.push({
