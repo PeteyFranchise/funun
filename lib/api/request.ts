@@ -23,31 +23,8 @@
 // there is no longer a function here that takes a string and reaches a
 // host with it.
 //
-// `assertSameOriginPath` stays exported below as a reusable predicate for
-// code that wants to assert a string looks like a same-origin path. It is
-// not on this module's call path, and it never was a substitute for
-// keeping the fetch call — and its route literal and segment encoding —
-// at the call site.
-//
 // Pure — no React, no DOM beyond the global fetch/Response/AbortSignal the
 // browser already provides. Named exports only.
-
-export class InvalidRequestUrlError extends Error {
-  readonly url: string
-
-  constructor(url: string) {
-    super('Not a same-origin path. Pass a path beginning with a single slash.')
-    this.name = 'InvalidRequestUrlError'
-    this.url = url
-  }
-}
-
-export function assertSameOriginPath(url: string): string {
-  if (!url.startsWith('/') || url.startsWith('//') || url.startsWith('/\\')) {
-    throw new InvalidRequestUrlError(url)
-  }
-  return url
-}
 
 export class ApiError extends Error {
   readonly status: number

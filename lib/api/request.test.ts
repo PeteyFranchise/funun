@@ -2,8 +2,6 @@ import {
   apiResponse,
   ApiError,
   NetworkError,
-  assertSameOriginPath,
-  InvalidRequestUrlError,
 } from './request'
 
 describe('apiResponse', () => {
@@ -135,35 +133,5 @@ describe('apiResponse', () => {
       expect(err).toBeInstanceOf(ApiError)
     }
     expect(threw).toBe(true)
-  })
-})
-
-describe('assertSameOriginPath — a reusable same-origin predicate, no longer on the apiResponse call path', () => {
-  it('accepts the same origin paths every caller actually passes', () => {
-    for (const ok of ['/api/vault/abc', '/api/vault/abc/tracks/def', '/api/collaborators/x']) {
-      expect(assertSameOriginPath(ok)).toBe(ok)
-    }
-  })
-
-  it('REFUSES an absolute URL', () => {
-    expect(() => assertSameOriginPath('https://evil.test/steal')).toThrow(InvalidRequestUrlError)
-    expect(() => assertSameOriginPath('http://169.254.169.254/latest/meta-data/')).toThrow(
-      InvalidRequestUrlError
-    )
-  })
-
-  it('REFUSES a protocol relative URL, which begins with a slash but leaves the origin', () => {
-    expect(() => assertSameOriginPath('//evil.test/steal')).toThrow(InvalidRequestUrlError)
-  })
-
-  it('REFUSES a bare or relative path that could resolve anywhere', () => {
-    expect(() => assertSameOriginPath('api/vault/abc')).toThrow(InvalidRequestUrlError)
-    expect(() => assertSameOriginPath('')).toThrow(InvalidRequestUrlError)
-  })
-
-  it('does NOT catch a same-origin-shaped traversal — documented limitation, not a regression: this predicate only ever asserted "starts with a single slash and is not protocol-relative", never "resolves to the path the caller intended"; it is not on the apiResponse call path for exactly this reason', () => {
-    expect(assertSameOriginPath('/api/vault/abc/../../admin/action')).toBe(
-      '/api/vault/abc/../../admin/action'
-    )
   })
 })
