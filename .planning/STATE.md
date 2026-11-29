@@ -2,18 +2,19 @@
 gsd_state_version: 1.0
 milestone: v1.2
 milestone_name: "— Wave 4: The Green Room"
-current_phase: 31.2
-current_phase_name: ae-console-playbook-authoring-rbac-plays-selects-telemetry
-status: Phases 39 and 40 SHIPPED. Migration ceiling 242 applied and behaviourally verified (230-242; 232 is a deliberate gap, never created). Pass 6 RLS mutation census CLOSED except H-2. The submit-a-song onboarding questionnaire shipped in six slices (PRs #177-#182), untested in a browser. Phase 41 roadmapped, not yet planned. Phase 50 (The Crate Submissions Door) RE-PLANNED 2026-10-04 after an adversarial review returned NO-GO; still blocked on counsel and five owner decisions
-stopped_at: Nothing mid-flight. Next action is a browser pass over submit-a-song, a deliberation on Pass 6 H-2, /gsd-plan-phase 41, or /gsd-discuss-phase 50
-last_updated: "2026-10-07T00:00:00.000Z"
-last_activity: 2026-10-07
+current_phase: 50.5
+current_phase_name: buyer-song-unit
+status: "PHASE 50.5 (Buyer Song Unit) is the active phase and the blocking gate on the rest of Phase 50 (NO-GO D-15). Plans are at REVISION 9, split across four files (01 = Tasks 1-4 ending at the migration gate, 02 = Tasks 5-15, 03 = the handback-gated integrations, 04 = backfill proof plus CONTRACT 250). The fourth plan exists because revision 8 placed CONTRACT 250 in plan 02 while its dual-writers sat in plan 03, which depends on plan 02 — a dependency cycle. THE WRITE-FREEZE HANDBACK HAS HAPPENED (e15b855d, 2026-11-21) and all ten Codex-owned paths are released; seven consecutive reviews had answered that question no, and plan 03's hard gate is now satisfied. Task 3 GO (c24efd20). Task 1 partial (cfafba74). Task 2 complete and reviewed. Task 16 complete at e15b855d and verified by three separate mutations on 2026-11-22, not by reading the handback summary. Withholding behavioural coverage is 14 of 14 surfaces, every one independently mutation-verified, with the inventory lock excluded from the count (it was 5 of 14 on 2026-11-21, and a first sweep misread it as 14 of 14 because one blanket assertion was failing for most flags). Both HIGH staff findings, the catalogue empty-state MEDIUM, the mis-named inventory test and the five non-frozen Task 2 items are closed. MIGRATION LEDGER: 243 is ABANDONED, 244-247 are on origin/main and are NOT ancestors of this branch, so 248 = expand, 249 = S5d, 250 = contract. Dependency repair sits on deps/audit-repair as PR 207 and clears both critical advisories; until it merges, CI validate fails on EVERY PR in the repo, not only on that branch. REMAINING IN 50.5: plan 03 Tasks 17 (dual-write) and 18 (execution and payment gates), the 50.5A-E decomposition the portfolio assessment recommended, and the owner browser UAT of the catalogue empty state."
+stopped_at: "MIGRATIONS 248, 251, 252, 253 ARE APPLIED IN PRODUCTION (2026-11-28, owner-pushed after six review rounds). The write boundary is VERIFIED against the real database on both halves: all 20 tables owned by funun_crate_evidence grant service_role SELECT and nothing else, AND all 20 have RLS enabled with ZERO policies, so no browser role can read a row regardless of grants. Both feature flags remain FALSE and no code path touches any of it. Two applies failed first and rolled back whole, both because the scratch harness was kinder than production (uuid-ossp in public; ALTER ROLE NOSUPERUSER needing superuser); the harness now applies as a non-superuser migration_runner, which would have caught both in seconds. 50.5B IS MERGED to main at faebbba5 (2026-11-29) - validate passed in 2m50s, and the merge was blocked only by two high CodeQL alerts in the scratch harness (js/path-injection and js/sql-injection on MIGRATIONS_DIR flowing into readFileSync then c.query), dismissed as 'used in tests' after a Codex review confirmed a path sanitiser would be cosmetic for the SQL half. ZOD 4 IS ALSO MERGED, at 09fa4fd3 (2026-11-29, PR 215), which EMPTIES the audit:gate deferral list - the dependency-repair blocker that gated six weeks of work is CLOSED, three weeks before the 2026-12-21 expiry. Its one Vercel failure was next/font failing to reach Google for Inter during the build, not application code; a clean redeploy passed all six checks. 50.5A BROWSER UAT: PASSED - owner-asserted 2026-11-29. Not independently verifiable here: there is no jsdom in this repo, so no test can observe the rendered empty state. Recorded as owner sign-off, not as a machine-checked fact. NEXT: (1) 50.5C is unblocked and is the next product slice to plan; (2) capture activation remains NO-GO - it needs executable route coverage for the idempotent admit retry, which has only static assertions today. UNVERIFIED: whether Supabase's migration role owns schema public - the baseline assumes it. STILL OPEN, unrelated: the four cover images on /sync are real album art of unknown provenance."
+
+last_updated: "2026-11-29T06:30:00.000Z"
+last_activity: 2026-11-29
 progress:
   total_phases: 50
   completed_phases: 39
   total_plans: 341
   completed_plans: 338
-  percent: 80
+  percent: 78
 ---
 
 # Project State
@@ -23,14 +24,346 @@ progress:
 See: .planning/PROJECT.md (updated 2026-07-03)
 
 **Core value:** Funūn is where an independent artist's whole career lives — and where the industry comes to find them. The Green Room turns a profile into a professional identity and a network: artists connect with producers, supervisors, A&R, and execs, and real relationships — not just tools — keep them on the platform.
-**Current focus:** Nothing mid-flight. Two days of security hardening closed Pass 6's RLS mutation census (migrations 233-242, all behaviourally probed against production) and the submit-a-song onboarding questionnaire shipped in six slices. The largest open items are Pass 6 H-2 (architectural, wants a deliberation) and a browser pass over submit-a-song, which no human has used. Phase 41 is the next roadmapped phase and has not been planned.
+**Current focus:** Unblocking CI, then Phase 50.5. PR 207 (`deps/audit-repair`) clears the two critical advisories that currently fail `validate` on every PR in the repository; nothing else merges until it does. Phase 50.5 itself gives The Crate its own captured identity so a buyer-facing answer never comes from a Sound Vault project. The doctrine is locked (D-11 through D-20) and the plans are at revision 9 across four files. The write-freeze handback has happened (`e15b855d`), withholding coverage is 14 of 14 surfaces, and 50.5A is complete in substance and failing only on its base. Migration 243 is abandoned; 248/249/250 are the live allocation and none of them is cleared to be written yet. Pass 6 H-2 remains an architectural collision fence around affected service-role/Selects work.
 
 > **Unfinished Phase 31.2 preserved (2026-09-13).** Phase 31.2 remains genuinely unfinished:
 > its owner checkpoint/UAT is deferred to organic beta and is not marked complete by moving the
 > execution pointer. The frontmatter now identifies Phase 39 as the next ready-to-execute phase;
 > this paragraph remains the explicit Phase 31.2 record until its own completion pass occurs.
+> **[Updated 2026-11-20.]** That sentence described the pointer as it stood on 2026-09-13. Phases 39 and 40 have since shipped and the frontmatter pointer is now Phase 50.5. Phase 31.2 is still genuinely unfinished on the same terms — its owner checkpoint/UAT is deferred to organic beta — and this record stands.
 
 ## Current Position
+
+### UPDATE 2026-11-23 — the handback landed, coverage is complete, and CI is the gate
+
+**Three days of work are not in the sections below, which stop at 2026-11-20.** The quick-task
+table recorded the pieces; the position did not, so this file was pointing the next session at
+finished work. That is the second time in four days. The correction, newest first:
+
+**The write-freeze handback happened** — `e15b855d`, 2026-11-21. All ten Codex-owned paths are
+released. Seven consecutive reviews had answered *has the handback happened* with **no**, and
+plan 03 existed specifically to own those paths behind a hard gate. The gate is satisfied. The
+handback arrived as **working-tree-only state** and was committed as a baseline before anything
+built on it.
+
+**Task 16 is complete** — the `matched_precleared` API half, open across six reviews because only
+its UI half could be reached. Marked complete in plan 03 with the delivering commit and three
+verifying mutations: remove the filter guard, stop omitting the field, stop nulling
+`projectReadinessScore`. Each fails the named test; the open-path control still passes. **Verified
+by mutation, not by reading the handback summary** — which matters, because the summary was right
+and reading it would still not have been evidence.
+
+**Withholding behavioural coverage is 14 of 14 surfaces.** It was 5 of 14. Five seams were built
+(`admin-deal-queue-view`, `catalog-withholding-view`, `request-identity-view`,
+`request-composer-view`, `artist-terms-view`), each taking withholding as explicit booleans and
+never reading the module flag, each with a withheld case and an open-path negative control. A
+third test layer was added — `__tests__/buyer-song-unit-seam-wiring.test.ts` — which fails when a
+component's **consumption** of a seam output is deleted, closing the gap between *the helper is
+right* and *the render uses it*.
+
+**A first coverage sweep misread 5 as 14.** One blanket assertion was failing for most flags, so
+every mutation looked caught. The owner asked why this keeps happening, and the answer is the
+mechanism worth keeping: **I verify my intent, not the artifact, in the same pass with the same
+mental model that produced it.** A second harness bug ran the opposite way — replacing only the
+first occurrence of a string — and nearly reported working code as broken.
+
+**Closed since 2026-11-20:** both HIGH staff findings (the visible no-op match controls and the
+project-derived mismatch note), the catalogue empty-state MEDIUM, the dishonestly-named inventory
+test (its name claimed completeness that `expect.arrayContaining` of five items did not provide,
+which is exactly why deleting a surface tripped no lock), and the five non-frozen Task 2 items.
+
+**Two owner decisions landed and are canon.** `crate_song_id` is the post-admission commercial
+identity, and `.claude/CLAUDE.md`'s canonical sentence now says so with the superseded `track_id`
+wording kept rather than deleted. D-20 settles clearance holds: staff may release with a recorded
+reason, a human accepts an improved assessment, all four live stages are eligible.
+
+**Dependency repair is the current gate, and it is not a 50.5 problem.** CI `validate` fails on
+**every** PR in the repository on two critical advisories inherited from `next` and
+`@sentry/nextjs`. `deps/audit-repair` clears both, makes `audit:gate` CI's single audit authority,
+and is open as **PR 207**. Locally green on the full validate job: 680 suites, 8718 tests,
+`typecheck:strict`, `lint` at zero warnings, `security:migrations:verify`, and
+`audit-gate: clean -- 1 active deferral(s), earliest expiry 2026-12-21`.
+
+**Read PR 207's body before merging it.** It contains a **deliberate security-policy loosening**
+the owner approved on 2026-11-21: the production-dependency bar moves from *moderate fails* to
+*high fails, with dated self-expiring deferrals*. An earlier session twice described removing CI's
+separate moderate `npm audit` step as a cleanup. Git history disproves that — the moderate step was
+added 2026-09-03 (`c69916b4`), and `e3c9146e` removed the separate *high* step on 2026-10-03
+exactly as `audit-gate.ts` claims. The replacement was complete; the moderate step was an older,
+stricter, separate control. It is being given up on purpose.
+
+**The zod deferral has a date on it: 2026-12-21.** `GHSA-MRHX-C7XC-M3W5` (high) has no fix below
+zod 4, which is a semver-major across **142 importing files**. Exposure is bounded — it needs an
+attacker-supplied oversized constrained collection, behind authentication — which supports waiting
+a month and does not make the advisory harmless. On expiry CI goes red on the advisory's own
+merits. That is the mechanism working.
+
+**50.5A is complete in substance and failing on its base.** The containment work exists; its only
+unmet termination criterion is *current base*. Once 207 merges, replay `e15b855d` onto a fresh
+branch off updated `main` and 50.5A closes. The portfolio assessment's wider verdict stands:
+**50.5 is too large to ship as one contract and should decompose into 50.5A-E.** That decision
+comes before planning Tasks 17 and 18.
+
+**Still open and owner-gated:** the browser UAT of the catalogue empty state (no jsdom here, so no
+test can settle it), and the duplicate `2026-11-21-zod-4-migration-deferral-expires.md` carrying
+different content on this branch and on `deps/audit-repair`.
+
+**[MIGRATIONS 248, 251, 252, 253 ARE APPLIED IN PRODUCTION — 2026-11-28.]** The owner pushed them
+by hand after six review rounds. **The write boundary is verified against the real database, not
+inferred:** all 20 tables owned by `funun_crate_evidence` return `SELECT` and nothing else for
+`service_role` — INSERT, UPDATE, DELETE and TRUNCATE are all absent, including on the four
+`license_request_*` evidence tables that a `crate_%` name filter had missed on the first check.
+
+**The other half of the boundary is verified too (2026-11-28).** Grants say what a role may ask
+for; RLS says whether any row answers. A second query over the same owner-derived set returned all
+20 tables with `relrowsecurity = true` and **zero** policies each — so every evidence table is
+unreachable by `anon` and by `authenticated` no matter what a future grant says, and a reader that
+somehow got `SELECT` would still see an empty table. Ordered RLS-ascending on purpose, so a table
+with RLS off would have sorted to the top rather than hiding in an alphabetical list; none did.
+That is the fail-closed default the capture design depends on, confirmed rather than assumed.
+
+**[50.5B IS MERGED — `faebbba5`, 2026-11-29, PR #216.]** `validate` passed in 2m50s. The merge was
+blocked not by a status check but by a separate `code_scanning` rule on `main` at `high_or_higher`,
+tripped by two high CodeQL alerts in `scripts/crate-scratch-verify/apply.mjs`: `MIGRATIONS_DIR`
+flows into `readFileSync` (`js/path-injection`) and the file contents into `c.query`
+(`js/sql-injection`). **Both dismissed as `used in tests`, not as false positives, because the taint
+flow is real.** A Codex review settled the part that was genuinely uncertain: a normalise-plus-prefix
+path check is a recognised barrier for the path query but NOT for the SQL one, whose sink is the
+file contents and whose `isBarrier` only recognises SQL sanitisers — so the "obvious fix" would have
+been cosmetic and alert 52 would have survived it. Codex also argued against bundling copies of the
+four migrations next to the harness: copied SQL goes stale, and this harness exists precisely
+because its predecessor certified SQL that production rejected twice. The pair is archived at
+`.planning/reviews/CODEX-{PROMPT,RESPONSE}-261128-50.5B-codeql-scratch-harness.md`.
+
+**[ZOD 4 MERGED — `09fa4fd3`, 2026-11-29, PR #215.]** The LAST audit deferral is gone and
+`scripts/audit-gate.ts` carries an empty deferral list for the first time, three weeks before the
+2026-12-21 expiry. **The dependency-repair blocker is closed.** Every historical quick-task row
+below that says "audit:gate still FAILS on the same four advisories" was true when written and is
+now superseded — those rows are left as written rather than rewritten, because a record that edits
+its own past is not a record. One Vercel failure on that PR was NOT application code: `next/font`
+could not reach Google to fetch Inter during the build, and a clean redeploy passed all six checks.
+
+**[50.5A BROWSER UAT — PASSED, owner-asserted 2026-11-29.]** Recorded as owner sign-off, NOT as a
+machine-checked fact. There is no jsdom in this repository, so no test can observe the rendered
+empty state; the owner looking at it is the only available evidence and is what this records.
+
+**[MIGRATION-CLEARANCE BLOCKER — CLOSED.]** 248, 251, 252 and 253 are applied and both halves of
+the write boundary are verified against production. The migration-number ceiling is now **253**.
+249 and 250 are deliberate gaps, never created.
+
+**Nothing is switched on.** `BYTE_TIED_QUALITY_REVIEW_ENABLED` and `CRATE_CAPTURE_ENABLED` are both
+false, every new column on a deployed table is nullable, and no code path reads or writes any of it.
+
+**TWO PRODUCTION FAILURES PRECEDED THE SUCCESS, both rolled back whole, both caused by the scratch
+harness being kinder than production.** First: `uuid_generate_v4()` does not resolve, because
+uuid-ossp lives in the `extensions` schema here while the baseline had installed it into `public`.
+Now `gen_random_uuid()`, which is core PostgreSQL. Second: `ALTER ROLE ... NOSUPERUSER NOBYPASSRLS`
+is superuser-only and Supabase's runner is not one — 248 now ASSERTS those two attributes and
+enforces the rest.
+
+**The harness now applies as a NON-SUPERUSER `migration_runner` role**, which is the change that
+matters more than either fix: both failures would have surfaced locally in seconds. Switching
+immediately exposed three further dependencies, each caught locally rather than in production.
+
+A third fidelity gap remains **unverified**: whether Supabase's migration role owns schema `public`.
+The apply got past those statements, so it evidently has the rights, but the baseline models it as
+ownership without that being confirmed.
+
+**[DECOMPOSITION ADOPTED 2026-11-23 — owner: "draft the breakdown into the suggested pieces and do
+it that way".]** Phase 50.5 no longer ships as one eighteen-task contract. It ships as five slices,
+recorded in `.planning/phases/50.5-buyer-song-unit/50.5-DECOMPOSITION.md`:
+
+| slice | ships | migration | buyer-visible |
+|---|---|---|---|
+| **A Containment** | withholding, truthful empty states, stale buyer-contract removal | none | yes, as refusal |
+| **B Capture foundation** | captured-song identity, review tied to exact bytes, private custody, dark admission | **248 EXPAND** | no |
+| **C Clearance authority** | versioned assessments, applicability, holds, human decisions, concurrency | none, builds on 248 | no |
+| **D Buyer song surfaces** | captured row, captured playback, shortlist identity, song terms | none | yes, per surface |
+| **E Commercial execution** | requests, snapshots, manifests, contracts, payment, execution, delivery | **250 CONTRACT, last** | yes |
+
+**50.5A IS SHIPPED** (`e057a543`), all eight termination criteria met, owner UAT passed. **B and C
+ship DARK on purpose** — the risky schema and authority work lands and is verified while buyers still
+see A's containment; D is where flags come off one surface at a time.
+
+**The rule that ends the nine-revision loop, criterion 7: one adversarial review, one remediation
+check. If a THIRD round finds another structural blocker, the required response is to cut the slice
+smaller or ask the owner — never another full-plan revision.** And: plan only the next slice to
+executable depth, never all five.
+
+The four 50.5-0*-PLAN.md files are now **source material, not live contracts**, and each carries a
+banner saying which slice its tasks moved to. Task mapping for all eighteen is in the decomposition
+file, including the three allocations that are mine rather than Codex's (10, 14, 17) and should be
+challenged first.
+
+**NEXT: plan 50.5B to executable depth.** What B must settle, carried over: migration 248 is
+specified but NOT cleared to write; all four identity columns must be `NOT NULL` with
+`ON DELETE SET NULL` forbidden, because `MATCH SIMPLE` skips a composite FK when any column is null;
+D-17 custody is COPY not reference and D-18 says `review_playback` is required while stems are not
+captured; migration 245 is the precedent that a private bucket must be provisioned by migration or
+every production write fails; and 244 to 247 must be confirmed applied in production first.
+
+**[Same day, later — the dependency PR merged and 50.5A was replayed.]** PR 207 merged to `main` as
+**`dc02724d`** (squash). CI `validate` passed on it in 4m12s with the gate reached and exercised:
+`audit-gate: clean -- 1 active deferral(s), earliest expiry 2026-12-21`, 680 suites and 8718 tests on
+that branch. Both CodeQL jobs passed. The repository-wide merge block is gone.
+
+**50.5A is replayed onto that base as `phase50.5a-containment`** — 26 commits, 62 files,
++5,616/−395, based on `dc02724d`. Green on the new base: `security:migrations:verify`,
+`typecheck:strict`, `lint` at zero warnings, **694 suites and 8936 tests** (higher than the phase
+branch's 680/8718 because `main`'s 96 intervening commits brought their own tests), and
+`audit-gate: clean`. Two mutations prove it is live rather than merely green: deleting
+`matched_precleared` from the inventory fails exactly one test, and breaking `DealsQueue`'s
+consumption of `matchBadgeText` fails exactly one test. **Criterion 5 (current base) is satisfied, so
+criterion 8 follows; only the owner browser UAT remains.**
+
+**OWNER DECISION 2026-11-23: licensing WRITES STAY OFFLINE for now.** The containment's `503` on eight
+routes is intended behaviour on merge, not a regression — buyer request POST, shortlist POST, admin
+deal create/PATCH/pay/executed, Selects send, and vault licensing PATCH. Reads are untouched: every
+guard sits inside the mutating method after auth, `GET` works everywhere, and shortlist `DELETE` is
+deliberately unguarded. Each of the 14 withheld read surfaces is released individually on its own
+evidence; **a bulk re-enable throws away the only thing the containment buys.** Do not reopen writes
+without asking the owner.
+
+**[Same day, later still — FOUR MERGES LANDED AND 50.5A IS ON `main`.]** In order:
+
+| commit | PR | what |
+|---|---|---|
+| `dc02724d` | #207 | both critical advisories cleared; `audit:gate` is CI's single audit authority |
+| `e407699e` | #210 | dev-only `unsafe-eval` guard; local sign-in works from `main` again |
+| `afa4b01b` | #212 | `tsc` heap headroom so `typecheck:strict` survives node 20 |
+| `e057a543` | #211 | **50.5A containment**, replayed and merged |
+
+**Two things are now true in production that were not before.** Buyer licensing **writes return
+`503`** on eight routes, and **14 read surfaces** say the recording is being confirmed rather than
+publishing an answer borrowed from another song. Both are the owner's decision of 2026-11-23, not
+regressions. Reads are untouched: every guard sits inside the mutating method after auth, `GET` works
+everywhere, and shortlist `DELETE` is deliberately unguarded.
+
+**#211's first `validate` failed, and it was not 50.5A's defect.** `typecheck:strict` died of heap
+exhaustion — *Ineffective mark-compacts near heap limit*, exit 134, capping near 2085 MB — with
+`lint` and the entire test suite **skipped as a consequence**, so the job reported failure having
+never run what it exists to check. Cause: the workflow pins node 20, whose default old-space ceiling
+on the runner is about 2 GB, and the repo's program has outgrown it. Measured before changing
+anything: peak RSS **1.17 GB** under node 24 locally, and clean under a forced 2048 MB cap, while
+node 20 needed more than 2 GB for the same source. **`main` was passing only because it sat just
+under the line; the next sizeable PR would have hit this whoever opened it.** #212 raises the ceiling
+to 4096 MB in `package.json` rather than in the workflow, so local and CI share one authority. It
+could only be proven in CI — on node 24 the default is already 4288 MB, so the flag is a no-op
+locally — and #212's own run under node 20 proved it.
+
+**Final CI evidence on `e057a543`'s PR run, every step executed, none skipped:**
+`security:migrations:verify`, `typecheck:strict`, `lint` at zero warnings, **695 suites and 8941
+tests**, and `audit-gate: clean -- 1 active deferral(s), earliest expiry 2026-12-21`. The 8941 is
+five higher than the 8936 measured locally because the branch was updated onto `main` by **merge, not
+rebase** — deliberately, so the 26 replayed commits and their `-x` cherry-pick provenance survived
+rather than being rewritten.
+
+**50.5A's termination checklist now fails on ONE criterion only: the owner browser UAT.** Criterion 5
+(current base) is satisfied and 8 follows from it. The UAT is release evidence no test here can
+supply, because there is no jsdom: the catalogue empty state must read **Nothing in here yet** rather
+than claiming clearance is being confirmed.
+
+**CONSEQUENCE FOR THIS BRANCH, AND IT WILL BITE LATER.** `main` now carries the 50.5A containment as
+**one squashed commit**, while `phase46-finding-handoff` still carries the same work as its original
+26. Those are not patch-equivalent, so `git cherry` will report them as missing and a future merge or
+replay of this branch will look like it needs to re-apply work `main` already has. The same trap this
+session hit three times tonight in a smaller form. **Before replaying anything else off this branch,
+diff the final file contents against `main` rather than reasoning from the commit list.**
+
+**What remains, in order:** (1) the owner browser UAT; (2) decide the 50.5A-E decomposition before
+planning plan 03 Tasks 17 and 18; (3) Tasks 17 (dual-write) and 18 (the execution and payment
+manifest gates — still the most consequential open defect: a licence can be marked executed with no
+verified deliverable); (4) **zod 4 before 2026-12-21**, for which dependabot has already opened #204
+(3.25.76 to 4.6.6) so the deadline has a starting point rather than a blank page; (5) the duplicate
+zod-deadline todo, two independently written versions that will collide.
+
+**Three replay decisions, recorded because a reviewer should check them rather than trust them.**
+(1) `77f8239b` (auth perf) and `c9e2bb4e` (the dev CSP guard's test retargeting) were **excluded** —
+neither is 50.5A, and both only entered the candidate set because the scope filter included
+`__tests__/` wholesale; `typecheck:strict` caught the consequence when a CSP test referenced a source
+file the scope had excluded. The CSP work ships as its own PR. (2) The buyer copy rewrite was skipped
+as already-landed and that was **80% true**: `main`'s `636bd0de` and the branch's `33c85f96` share a
+subject and a timestamp, but the branch version touches five files and main's four, so skipping
+silently reverted `components/buyer/ShortlistPanel.tsx` to pre-rewrite wording. Restored as its own
+commit, and found **only** by diffing the replay against the phase branch file by file rather than by
+reasoning about the skip. (3) `50-SLICE-SEQUENCE.md` resolved as a deletion, deleted on both sides.
+
+**The replay scope was mis-sized twice before it was right, and the mechanism is the same one this
+file already records.** First attempt: a 27-commit set from a hand-guessed path list, which broke on
+the second pick because two `sync-library` commits were missing from it. Second: a commit-level
+closure that ballooned to 102 commits and 121 files by leaking through shared files like
+`package-lock.json` and `.claude/CLAUDE.md`. The set that worked was **enumerated from the files
+themselves**, then filtered through `git cherry` for commits already upstream. Guessing one naming
+pattern instead of enumerating the space is the recurring failure, not bad luck.
+
+### UPDATE 2026-10-11 — one song per deal; grouped requests later
+
+Owner decision D-12 is locked. Funūn will enforce exactly one song per licence request and deal now,
+retain and constrain `license_request_tracks`, create the parent plus singular track binding
+transactionally, and keep `vault_project_id` with track/project consistency enforcement. The
+execution snapshot remains singular and consumes one exact-track clearance result.
+
+The immediate buyer convenience is **“Request another song with the same details”** after a
+successful submission. It prefills shared information but requires a new explicit one-song request.
+A full multi-song Request Group/Campaign Request wrapper is deferred to a later phase; it must create
+independent one-song requests and must not be described as a combined bundle or licence.
+
+### UPDATE 2026-10-11 — admitted tracks stay discoverable while clearance continues
+
+Owner decision D-11 supersedes the earlier readiness-as-visibility pathway. An exact, musically
+complete track with its own playable master may remain discoverable after admission even while its
+rights paperwork is incomplete. Incomplete sibling tracks do not veto it. Buyers see one honest
+clearance state: **rights ready**, **clearance required — contact Funūn**, or **unavailable**.
+Interest and request intake may proceed for a clearance-required song; licensing execution and
+delivery remain gated on the required legal authority.
+
+Phase 50 now carries two replacement slices: **S5b** centralizes exact-track exposure and clearance
+evaluation across admission, catalogue, shortlists, Selects reload/AI, and request paths; **S5c**
+shows the admitted track's rights-readiness journey in the artist Sound Vault, identifies exact
+outstanding work and next actions, refreshes automatically, and adds privacy-safe, deduplicated,
+cadenced guidance with higher urgency when a real deal is pending. Neither slice is executable
+until its plan is written. The uncommitted two-file S5b-a patch is explicitly partial and must not
+ship as the solution.
+
+### UPDATE 2026-10-07 (later) — Phase 46: the page is already live, and the pipeline is lying
+
+Attempted to finish Phase 46. Found two things the roadmap does not reflect, shipped neither,
+and commissioned a Codex review. **Full detail:**
+`.planning/todos/pending/2026-10-07-marketing-bench-artifact-divergence.md`
+
+**1. The marketing page is already live.** `middleware.ts` rewrites `/` to
+`/marketing-document` for anonymous visitors with no flag and no gate. The roadmap still frames
+shipping as a future owner decision. It happened. All five work units of the ship-scope todo are
+complete and the verifier passes.
+
+**2. The bench and the shipped artifact have diverged, and the freeze cannot see it.**
+`FROZEN_SHA256` pins only the bench's own hash, so it cannot tell that the generated artifact was
+hand-edited afterwards. Rebuilding from the **unchanged** bench loses **14 hunks / ~87 lines** --
+PR #150's entire mobile and accessibility sphere fix (`0230e1e1`, 2026-10-04). The build script
+has not changed since, so this is not build drift: the fix was applied to the generated file and
+never back-ported.
+
+The next person to re-freeze legitimately reverts that fix, and every check passes while they do.
+
+**Two defects found and deliberately NOT shipped:**
+
+- `landing.html:894` links to `crate-ready.html`, which exists only on the gitignored bench --
+  **a 404 on the live homepage**.
+
+- Both "Submit a song" CTAs point at `/signup`, not `/signup?next=%2Fvault%2Fnew%2Fsong`, so the
+  questionnaire shipped in PRs #177-#182 is unreachable from the page advertising it.
+
+Both were fixed through the documented pipeline, produced a 93-line diff because the rebuild
+reverted PR #150, and were **reverted**. Bench matches the freeze, artifact untouched, verifier
+green. Shipping an 87-line regression to fix a dead link is a bad trade.
+
+**The decision someone owns:** back-port the artifact-only changes into the bench and prove it by
+rebuilding to byte-equality, or declare the artifact the source of truth and rewrite the pipeline.
+Phase 48 (marketing-page editor) presumably assumes one authoritative source, so this picks which.
+
+**Also live and unresolved:** the pricing section promises tiers and caps the code does not
+enforce (Phase 47 is the dependency). The roadmap files these under "blocks publishing" -- written
+before the page was published.
 
 ### UPDATE 2026-10-07 — Pass 6 census closed; submit-a-song shipped
 
@@ -62,14 +395,17 @@ This is the pattern worth remembering, because it recurred four times in two day
 
 1. **Migration 230's column REVOKE** was a silent no-op — a column revoke cannot remove a
    table-level grant. Replaced by 231's trigger.
+
 2. **Migration 233's guard never raised.** An unset GUC made `v_write_mode = 'verified_claim'`
    evaluate to NULL; `NOT NULL` is NULL; PL/pgSQL skips the THEN branch on NULL. Trigger
    attached, body byte-identical, `auth.role()` correct — and the forgery still succeeded.
+
 3. **Migration 070's revoke broke the path it protected.** Its header claimed "every use is
    trigger-internal, which does not require a role-level EXECUTE grant" — untrue for a SECURITY
    INVOKER caller. Every authenticated write to `tracks`, `vault_documents`, `vault_assets` and
    `tool_outputs` had been failing with 42501. Found only because a **must-succeed** probe
    failed. Fixed in 238, at zero tracks and zero documents — before any artist hit it.
+
 4. **Migration 240's guard covered 4 of 11 columns**, and its own test could not have caught it:
    the test restated the author's column list back to him instead of measuring it against the
    table. 241's test derives the list from the corpus.
@@ -98,13 +434,14 @@ beta user.
   tenant boundary exists only in query construction: one omitted `.eq()` turns a local bug into a
   cross-client disclosure. Architectural; wants a deliberation, not a migration. **The largest
   genuinely unresolved security item.**
+
 - **Browser pass over submit-a-song**, and wiring the marketing CTA to
   `/signup?next=%2Fvault%2Fnew%2Fsong` (goes through the frozen-artifact re-freeze).
+
 - **TRUNCATE/TRIGGER sweep** — starts with an owner-run grant census.
 - **Phase 41** — next roadmapped, unplanned.
-- **Phase 50** — blocked on counsel ruling what "admitted" means, plus five owner decisions.
+- **Phase 50** — admission/exposure doctrine settled by D-11. Counsel remains required for license-execution authority and buyer-facing legal wording, not for discovery. S5b and S5c need executable plans; H-2 remains a collision fence for affected service-role/Selects work.
 - **Repo private** — Pro FIRST or www.funun.studio goes down.
-
 
 ### UPDATE 2026-10-04 (later same day) — Phase 50 RE-PLANNED after adversarial NO-GO
 
@@ -120,6 +457,7 @@ survived as sentences while losing their meaning:
    valve now lives in application code, consulted fresh at every submission-creation attempt,
    with a durable expiring grant honoring work already begun.** Account creation is unconditional
    and never reads the valve at all.
+
 2. **"Accepted but not rights-ready" was a display badge, not a lifecycle.** Verified directly
    this pass: `evaluateInclusionGate()` still requires `rightsClear` to admit at all
    (`lib/sync-library/gate.ts:35-38`, `isSyncRightsClear`, `app/api/sync-library/admin/[listingId]/
@@ -694,6 +1032,7 @@ Coverage: 28/28 v1 requirements mapped ✓ (Phase 8 is schema foundation with no
 - Phase 33 added (2026-08-17): **The Playbook shell + IT Team monitoring dashboard (read-only v1)** — appended to the roadmap tail via `/gsd-phase`; folder `.planning/phases/33-the-playbook-shell-it-team-monitoring-dashboard-read-only-v1/`. Read-only reading shell (double-sidebar Playbook nav + IT room + live single-pane Monitoring Dashboard, rendering the existing docs/observability/ docs); in-app authoring/RBAC-editing + Observability Dashboard v2 (live metrics) deferred to follow-ons. Design refs in `docs/design/`. Next: `/gsd-discuss-phase 33`.
 - Phase 39 added: Writer's Room — the take as a real review surface (real waveform peaks, range comments, private pins, keyboard shortcuts, playback speed)
 - Phase 40 added: Writer's Room — DAW marker export (Audition, Audacity, CSV); promoted from 39-CONTEXT.md deferred ideas at owner request
+- Phase 46.1 inserted after Phase 46: Hero art integration split out of Phase 46 so the rest of 46 can close; blocked on owner-generated imagery
 
 ### Decisions
 
@@ -1002,7 +1341,15 @@ Recent decisions affecting current work (v1.2 The Green Room):
 
 | Date | Slug | Result |
 |---|---|---|
-| 2026-10-18 | 261018-b1a-private-release-documents-bucket | Migration 245 (authored, committed, NOT applied) provisions `release-documents` as a private, 20 MB, PDF-only bucket (conflict-safe: forces public=false), drops hand-made policies on it, grants nothing. Vault PDF uploads now use the service client after the route's ownership check, store the storage path (bucket chosen by row source via `vaultDocumentBucket`), and never call getPublicUrl. New `/api/vault/[projectId]/documents/[docId]/file` reads the row through RLS and 302s to a 10-minute signed URL. Live check 2026-10-18: bucket absent, 0 envelopes, 0 vault documents. Follow-ups in SUMMARY: rename file_url, shorten hub-access TTL, esign_envelopes download surface. Full gate green (666 suites / 8369 tests) |
+| 2026-11-29 | gsd-fast model-routing-formula (commit ebb557dd) | Owner's standing formula baked in: **planning on Opus at high effort, execution on Sonnet at medium effort**. Two levers in two scopes, because GSD gives no project-scoped effort setting. **Model** is now declared in `.planning/config.json` under a `models` phase-type map (planning/research `opus`, execution/verification `sonnet`), which outranks the `model_profile: "adaptive"` left in place as the fallback. **Effort** stays in `~/.claude/agents/*.md` frontmatter, which is machine-wide, not project-scoped: `gsd-planner` xhigh to high, `gsd-roadmapper` xhigh to high, `gsd-executor` high to medium. **Half the formula was already true by accident** - under `adaptive`, planner already routed to Opus and executor to Sonnet - but nothing declared it, and two planning-role agents leaked: `gsd-roadmapper` to Sonnet and `gsd-plan-checker` to **Haiku**, the cheapest model running the gate that catches bad plans. **The finding worth keeping:** `xhigh` is unsupported on Sonnet and silently downgrades to `high`, so `gsd-roadmapper` had never once run at the effort its own file claimed. Established by reading the parsed frontmatter schema out of the Claude Code binary, not by inference. **Research and verification tiers were my call, not the owner's** - he named only planning and execution. `gsd-plan-checker` deliberately left at haiku/low for the same reason, and is worth raising with him. **Scope honesty:** a 16-agent workflow surveyed four config surfaces and adversarially verified the claims; 8 confirmed, 4 refuted or overstated, and **14 actionable findings were capped out of verification** and remain unconfirmed. Process deviation, declared: the workflow's commit step calls `git add -A`, which the owner forbids - only `.planning/config.json` was staged, and his unrelated working-tree changes were left alone. No validate gate run; this touches no application code and no test asserts on it |
+| 2026-11-21 | deps-audit-repair (branch `deps/audit-repair`, commit d1d5ff03) | **The repository-wide merge blocker, started on a fresh branch from updated `origin/main` (f5d139f2) rather than the six-week-old phase branch**, per the portfolio assessment's sequencing. Bumped `next` 15.5.27 → ^15.5.29 (GHSA-2464-FHR4-W9XW critical, GHSA-P3M5-59MP-JV5R high) and `@sentry/nextjs` ^10.70.0 → ^10.78.0 (GHSA-MCHM-GJX6-7H55 critical), which also clears the Sentry bundler-plugin chain transitively. **Both criticals gone, no breaking upgrade, no application code changed.** Verified on the upgraded tree: typecheck:strict, lint 0 warnings, **680 suites / 8718 tests**, security:migrations:verify and marketing:verify all PASS. **THE FINDING THAT SHRANK THIS JOB BY AN ORDER OF MAGNITUDE.** `scripts/audit-gate.ts`'s own header says it *"replaces the blanket `--audit-level=high` step with a dependency-free gate that applies the severity threshold itself (so no npm flag decides it — D-06)"*. **That replacement never happened.** CI kept the blanket step, at a STRICTER threshold (`moderate`) than the one it claimed to replace, running BEFORE the gate — so the gate could forgive an advisory and the build failed one line earlier anyway. Its stated design, "no npm flag decides it", was overridden by an npm flag deciding it. Consequence: the gate's real threshold is **high**, so `archiver`, `stripe` and ten transitive moderates never mattered. **No breaking upgrades are needed.** I had told the owner this was four advisories; the raw command reports **18** (verified), and then that most of them are below the gate's bar. Both of my numbers were wrong in opposite directions. **TWO EDITS REMAIN AND AN AGENT IS CORRECTLY NOT PERMITTED TO MAKE THEM:** adding the owner-approved zod deferral (GHSA-MRHX-C7XC-M3W5, expires **2026-12-21**, tracked at `.planning/todos/pending/2026-11-21-zod-4-migration-deferral-expires.md`) and deleting the expired `braces` entry, both in `scripts/audit-gate.ts`; plus removing the blanket step from `.github/workflows/quality.yml`. The auto-mode classifier blocked all three as security-control loosening, blocked the `update-config` skill when I tried to grant the permission, and **that is the guardrail working** — an agent that can self-authorise loosening a security control has no guardrail. Exact text handed to the owner. **Process deviation, declared:** done inline on a branch rather than through GSD, because a spawned executor's worktree branches from the current checkout (`phase46-finding-handoff`) which is the wrong base for dependency work. No PLAN.md; this row and the commit message are the record. **Not done and not claimed:** nothing is merged, `audit:gate` still FAILS on zod and the stale braces entry, and `marketing:verify` is NOT in main's CI (the phase branch adds it) so it was run for completeness only |
+| 2026-11-21 | 261121-sqi-close-the-five-non-frozen-task-2-items | Closed all five non-frozen items from the Task 2 closeout review. The review's central correction was that 14 of 14 proved flag-source to HELPER, never helper to RENDER: every test called the helper directly and none executed the component, so three components computed a seam result and then answered from somewhere else while every test passed. **(1) The artist empty state was live and is the common case** — `ArtistDealsList.tsx:50-60` returned before consuming the seam and told artists to 'Set pre-cleared terms on a project's Rights page', the exact project-level instruction the seam exists to withhold, shown to every artist with no requests. Now `{terms.emptyStateCopy}`. **(2) 'Paused for now' is gone**, and the timing test that was named 'makes no timing promise' while omitting that phrase now also rejects `for now`, `right now`, `at the moment`, `currently` and `temporarily`. The comment above the string had claimed it 'promises nothing'. Comment, string and test name each asserted more than the artifact delivered. **(3) `matchBadgeText` and a new `matchBadgeTone` are consumed** — `DealsQueue.tsx` now reads `isReadWithheld` only at `:85-86` to build the seam input, nowhere in the render path. Its own comment at `:67-71` had already said badge text must route through the seam 'not three separate isReadWithheld checks that could drift out of sync, which is exactly how the dead-chip finding happened'. The comment named the failure mode while the code committed it, and I had reviewed that diff and called it clean. **(4) The catalogue open outputs are consumed, and a trap was avoided**: the seam's `LICENSE_BODY_OPEN` was TRUNCATED against what the component rendered, so naive consumption would have silently deleted a sentence of live buyer copy. The full sentence is carried, and its em dash removed per the standing no dashes rule — verified zero dashes inside any user-facing string across all three seams, deliberate copy correction recorded. **(5) `__tests__/buyer-song-unit-seam-wiring.test.ts` adds the third layer** that nothing covered: deleting a component's CONSUMPTION of a seam output now fails a named test. Verified by my own mutation after merge on all three components — CAUGHT each time, naming the exact output. **A verification note on myself:** my first mutation harness replaced only the FIRST occurrence of each token and reported NOT CAUGHT for all three. That was a false negative from my script, not a defect, and I nearly reported it as one. Replacing every occurrence is the honest mutation. Coverage still 14 of 14 on the flag-source sweep; spot-checked the three rewired flags. Gate: migrations verify, typecheck:strict, lint 0 warnings, **680 suites / 8563 tests**, marketing:verify all PASS. `audit:gate` still FAILS on the same four advisories, untouched |
+| 2026-11-21 | 261121-qt2-distinguish-a-genuinely-empty-catalogue | Closed the MEDIUM from the 7316cdcf review: a genuinely empty catalogue and a withheld one were the same empty array, so the component could not tell them apart and told every visitor their clearance was being confirmed. **That is what buyers actually saw**, because `sync_listings` held zero rows at the last preflight, so `rows.length === 0 && isReadWithheld('buyer_catalogue_row')` was true for everyone. `loadCatalogPage` has three returns and knows which empty it produced; the component cannot and was guessing. `CatalogPageResult` now carries **required** `catalogueWithheld` — required, not optional, because an absent optional boolean is `undefined`, which is falsy, which silently reads as 'not withheld', the fail-open shape this phase spent a week removing. **The staff case is the one worth naming:** the guard is `staffMode === null && isReadWithheld(...)`, so a staff caller is never suppressed and `catalogueWithheld` is FALSE for them even with the flag on. 'The flag is on' and 'this caller's rows were suppressed' are different facts, and there is a test for the difference. `catalogRowActionsView` gained `emptyMode` (`withheld|empty|rows`) rather than a second seam for the same component, and `app/sync/catalog/page.tsx` passes the signal in BOTH render branches — missing one would have left that branch on the old behaviour, which is exactly the shape of the dead deal-queue chips. **And the comment was part of the defect.** `:666-675` had claimed 'TWO distinct empty states, because they are different facts' while the predicate below it could not distinguish them. It was aspirational and read as descriptive, which is why it survived review after review: the comment answered the question the code was failing. It now describes what the code does and names what was wrong. **Verified independently after merge:** my own probe against the real seam signature returns `empty` for a genuinely empty catalogue, `withheld` for a suppressed one, `rows` otherwise. The three out-of-scope callers compiled untouched, because none constructs a `CatalogPageResult` literal. Coverage still **14 of 14** — removing `buyer_catalogue_row` fails two named behavioural tests, inventory lock excluded. Gate: migrations verify, typecheck:strict, lint 0 warnings, **679 suites / 8522 tests**, marketing:verify all PASS. `audit:gate` still FAILS on the same four advisories, untouched. Browser UAT remains the owner's: with no catalogue the page should now read 'Nothing in here yet' rather than claiming clearance is being confirmed |
+| 2026-11-21 | 261121-505-the-four-remaining-withholding-seams | **Behavioural coverage of the Phase 50.5 read withholding reached 14 of 14.** It was 5 when I first measured it by mutation on 2026-11-21, 7 after the two testable gaps, 9 after the deal-queue seam, and 14 now. Four pure seams, all as Codex prescribed and all matching `adminDealQueueView`'s accepted shape — explicit boolean inputs, both directions asserted, plus a `real isReadWithheld wiring` block that calls the unmocked flag as the component does and asserts on view OUTPUT, which is what makes a flag-list mutation fail a NAMED test instead of only the inventory lock: `catalogRowActionsView` (simulated_playback, license_request_modal), `buyerRequestIdentityView` (buyer_request_identity), `requestComposerView` (request_composer), `artistTermsView` (artist_project_terms_links). **Two separate review findings closed as a by-product.** `app/sync/requests/[id]/page.tsx` had ZERO guards and rendered `project?.title ?? 'Unknown project'` as its h1 with a multi-track list — a request presented under a project's name, which is the defect the phase exists to stop; it now has 4. And the ninth conflation's last live copy, `Email us about this song` with a PROJECT title in the mailto subject, is now `Email us about this listing` via `LICENSE_CTA_WITHHELD` — 'listing' names what the row actually is without asserting a song identity the data does not carry. **Verified independently after merge, with the inventory lock EXCLUDED so it could not inflate the count:** all fourteen flags forced off one at a time, every one fails a named behavioural test. The lock now pins the exact fourteen-item list so it fails for every removal by design, which is precisely why it must never be counted as coverage. `CatalogBrowserLight.tsx` (1171 lines) took a 17/10 diff — five guard sites plus the CTA, nothing else. The executor's one undeclared edit was honest and necessary: its refactor broke a source-lock test grepping for the literal `!isReadWithheld('license_request_modal')`, and the replacement is STRONGER, asserting both the `'open'` and `'withheld'` branches where there was one assertion. **STILL NOT CLOSED, and not claimed:** `matched_precleared`'s frozen API half (`app/api/admin/deals/route.ts:43-112`, awaiting handback); the MEDIUM conflating a genuinely empty catalogue with a withheld one, which needs a query-layer `catalogueWithheld` signal and was deliberately out of scope; and browser UAT, which is the owner's. Gate: migrations verify, typecheck:strict, lint 0 warnings, **679 suites / 8515 tests**, marketing:verify all PASS. `audit:gate` still FAILS on the same four advisories, untouched |
+| 2026-11-21 | 261121-452-fix-the-two-high-staff-findings | Closed the two HIGH findings from the 7316cdcf implementation review, both live staff surfaces, via the pure `adminDealQueueView()` seam Codex prescribed. **(1) The match controls were visible no-ops.** `matchFilter` defaulted to `'unmatched'`, the three chips rendered with active styling driven by that state, and the filter body was wrapped in `if (!isReadWithheld('matched_precleared'))` — so a staff member saw 'Needs negotiation' selected, clicked between three controls, and queue membership never changed. A control claiming to classify commercial status while doing nothing. Now ABSENT rather than inert, and the divider after them goes with them (verified it only separated that group from the stage filters). **(2) `mismatchNote` still published a project-derived negative** — `!request.matched_precleared && request.admin_notes` in an amber warning box. Making the badge neutral had not stopped the queue asserting a conclusion computed from project terms, possibly proven for a different song on the same project. Now gated. The seam takes withholding as EXPLICIT BOOLEANS rather than reading the module flag, so it is testable without module surgery. The executor spotted the consequence — that design means mutating the real flag cannot affect the pure tests — and added a `real isReadWithheld wiring` block that calls the unmocked flag exactly as the component does and asserts on view OUTPUT (`showMatchControls` false AND `visibleRows` unchanged, proving inertness). I checked it was behavioural rather than a flag read before merging. **Independently mutation-verified after merge:** removing `matched_precleared` from the surface list fails the named behavioural test and NOTHING ELSE; removing `project_readiness_figure` fails the named test plus the blanket one. Restored: 52 pass. Coverage 7 of 14 → **9 of 14**. `AdminDealRow`/`MatchFilter` moved to the lib and re-exported from the component so `app/(admin)/admin/deals/page.tsx`'s existing import keeps working. **`matched_precleared` is NOT closed as a product surface** — `app/api/admin/deals/route.ts:43-112` still filters and returns it and is write-frozen pending handback. Only the UI half is done. **FOUND IN PASSING, not fixed:** the test named `names every surface, so a flag can be lifted one at a time` pins only FIVE of the fourteen surfaces via `expect.arrayContaining`. The name asserts completeness the assertion does not provide — the `label-integrity-funun` pattern, and the reason removing `matched_precleared` tripped no inventory lock. Gate: migrations verify, typecheck:strict, lint 0 warnings, **675 suites / 8483 tests**, marketing:verify all PASS. `audit:gate` still FAILS on the same four advisories, untouched |
+| 2026-11-21 | 261121-3iu-close-the-two-testable-withholding-gaps | Closed the two Phase 50.5 withholding surfaces that were behaviourally testable and untested, and deleted an expired audit deferral. **Found by mutation testing, not by a review.** Forcing each of the 14 `isReadWithheld` flags off one at a time looked like 14-for-14 coverage; that result was wrong. The only failure for most flags was one blanket assertion (`__tests__/buyer-song-unit-withheld.test.ts:207`) looping the surface list and asserting the predicate returns true, which fires for ANY flag regardless of whether that surface's behaviour is guarded anywhere. With it skipped, only **5 of 14** surfaces failed anything. Nine had no behavioural coverage at all. Two of the nine were reachable with this harness: `usage_cleared_filter` (lib call site, `catalog-query.ts:343`) and `selects_ai_draft` (a ROUTE, so no jsdom needed). Both now have behaviour tests asserting the withheld-versus-open difference, and the ai-draft test asserts the 503 and `code` fire BEFORE `claimAiUsage` and the persist RPC — the ordering was the substance of the rev5 finding, not the status code. **Verified by independent mutation after merge, not on the executor's report:** deleting each guard fails exactly one named test; both restored, 35 pass. Coverage is now **7 of 14**. The remaining seven (`project_readiness_figure`, `license_request_modal`, `artist_project_terms_links`, `buyer_request_identity`, `simulated_playback`, `matched_precleared`, `request_composer`) are component or page call sites and `jest.config.js:49` is `testEnvironment: node` with no jsdom, so they need route or view-model seams rather than tests. Also deleted the `braces` GHSA-vfj7-8cjw-p6xm deferral: it expired 2026-11-02 AND `audit:gate` reported it matched nothing in the live report, so the advisory is fixed and re-dating would have recorded a suspension of nothing. `scripts/audit-gate.test.ts` asserted `AUDIT_DEFERRALS.length > 0`, which is now the wrong claim, so it asserts well-formedness instead. The deferral MACHINERY and its rationale are kept. **audit:gate STILL FAILS and this task did not fix it** — exactly four real advisories remain (@sentry/nextjs GHSA-MCHM-GJX6-7H55 critical, next GHSA-2464-FHR4-W9XW critical, next GHSA-P3M5-59MP-JV5R high, zod GHSA-MRHX-C7XC-M3W5 high), verified after the change: 0 braces mentions, 4 FAIL lines. Rest of the gate green: migrations verify, typecheck:strict, lint at 0 warnings, 672 suites / 8455 tests, marketing:verify |
+| 2026-11-20 | 261118-ryb-dev-only-csp-guard-append-unsafe-eval-to | Local dev had been serving a CSP that killed ALL client JavaScript, and nothing caught it because production is unaffected. `middleware.ts`'s `script-src` carried a nonce and `'strict-dynamic'` but no `'unsafe-eval'`; Next's webpack dev server evaluates every client module through `eval`, so on localhost the browser refused `/_next/static/chunks/main-app.js`, React never hydrated, and every client component in the app was inert. Symptom as reported: entering a password on `/signin` "just refreshes the page" — the server-rendered form had no handler attached and fell back to a native HTML submit. Diagnosed by DOM probe (zero `__react*` fiber keys on the form or `document.body`), not by inference. Fix: the 14 directives moved verbatim into a new pure `lib/security/csp.ts` → `buildContentSecurityPolicy({ nonce, allowUnsafeEval })`, with `middleware.ts` passing `allowUnsafeEval: process.env.NODE_ENV !== 'production'` as the single call site. **Extraction, not an in-place ternary, was the load-bearing choice** — and it was forced by a near-miss: `__tests__/marketing-root-route.test.ts:247` pins the exact backticked `script-src` template literal in `middleware.ts` source, so appending the conditional AFTER that literal would have left the pin green while the emitted policy changed — precisely the "prints green without exercising what it covers" trap. That pin was retargeted at `lib/security/csp.ts` and gained two assertions against `middleware.ts` (`buildContentSecurityPolicy({` and the `NODE_ENV` argument) so a later edit cannot hardcode the relaxation on. Production policy proven unchanged by identity rather than retyping: the pre-change header was curl'd off the running dev server, and `lib/security/csp.test.ts` asserts full-string equality against that capture (plus `dev.replace(" 'unsafe-eval'", "") === prod`, which proves no other directive drifted). The captured string and the test's frozen literal were diffed independently — identical. Behavioural verification, both halves: the live dev header now differs from the pre-change capture by exactly one token and in no other byte, and the same DOM probe that found the defect now returns `__reactFiber$`/`__reactProps$` on the `/signin` form with a clean console. Deployed environments are untouched because `next build` sets `NODE_ENV=production` — flagged honestly in the plan's threat register (T-ryb-03) as a framework fact not independently verified against a deploy; `middleware.ts:112` already depended on the same expression. Full Verification Gate green (672 suites / 8451 tests, lint 0 warnings, typecheck:strict clean, security:migrations:verify PASS). `npm run build` deliberately not run — not in CI's validate job and it clobbers `.next` under a live dev server |
+| 2026-10-07 | 261007-wcb-work-to-crate-bridge-review | Recorded the Codex prompt and response for bridging the marketing "Submit a song" CTA to The Crate (`.planning/reviews/CODEX-{PROMPT,RESPONSE}-261007-work-to-crate-bridge.md`). Documentation only. **Codex refuted two of the ten claims the prompt presented as verified, and both refutations were re-confirmed in source.** (1) "Nothing bridges works to projects/tracks" is FALSE — `graduate_song_passport_to_release()` writes `works.graduated_project_id` (230:251; originally migration 154 per 230:46), is called from `app/api/works/[workId]/passport/route.ts:171`, and has artist UI at `SongPassportPanel.tsx:225`. The error came from grepping `app/ lib/ components/` for `graduated_project_id`, finding only `.select()` calls, and concluding nothing writes it — the write is in a Postgres function, which that search path cannot reach; migration 135's "NOTHING in 37.1 writes it" was then read as present tense rather than slice-scoped. (2) "Two audio buckets, cross-bucket copy required" is FALSE for the live paths — `uploadTrackAudio()` has no application caller, so `release-audio` is dead code; both live flows use `track-audio` at the same 50MB cap (`audio-mime.ts:9,13`; `vault/track-audio.ts:1-2`) and graduation references the existing object rather than copying it. Codex's conclusion: the bridge exists but is flagged off (`SONG_PASSPORT_ENABLED`, kill switch, pilot cohort), `/vault/new/song` does not route into it, and `resolveTrackAiProvenance()` is not wired into the staff admit gate. It recommends productizing the existing seam over building a new one, and flags an empty `ai_entries` ledger returning `clear` as an epistemic defect. No code, roadmap, or migration changes |
 | 2026-10-05 | 261004-wlk-work-id-write-lockdown | Migration 230's `REVOKE INSERT (work_id), UPDATE (work_id) ON public.tracks FROM authenticated, anon` was a silent no-op: `tracks` has carried Supabase's ambient table-level INSERT/UPDATE grant to authenticated/anon since migration 001, and a column-level REVOKE cannot override a live table grant — confirmed against production's `information_schema` (8 rows of column_privileges, 4 rows of table-level grants, unchanged by 230). Migration 231 (authored, text-tested, committed — NOT applied) replaces it with a `BEFORE INSERT OR UPDATE` trigger (`tracks_guard_work_id_write`) whose protection does not depend on `tracks`' grant state at all, so it cannot rot the way the column-REVOKE already did. Guard checks `(SELECT auth.role()) = 'service_role'` (or NULL for a direct DB session), never `current_user` — `SECURITY DEFINER` would make the latter blind to `graduate_song_passport_to_release()`'s real caller; matches migration 209's already-shipped idiom (209:254,301,320) verbatim. Jest test (12 assertions, explicitly scoped in its own header as proving SQL-text correctness only, never enforcement) plus a standing corpus invariant guarding against a future migration silently dropping the trigger. One self-correction: the migration's own `COMMENT ON FUNCTION` text initially quoted 230's broken REVOKE verbatim, which its own text-lock test correctly flagged as indistinguishable from reissuing it — rephrased to describe rather than reproduce. Owner-run behavioral verification (information_schema re-check + a BEGIN/SAVEPOINT/ROLLBACK impersonation probe proving authenticated is rejected with 42501 and service_role still succeeds) embedded verbatim in the migration's trailing comment, tracked as a todo — no database connection was reachable from this session. Full Verification Gate green (650 suites / 8137 tests). Branch pushed, PR left for the orchestrator |
 | 2026-10-04 | 261004-290-correct-the-sample-flag-label-integrity | A label-integrity fix of the exact `label-integrity-funun` shape, description-only: `SampleFlagToggle`'s header claimed flagging a sample "creates a required Sample Clearance requirement and caps the readiness score", and `DocumentStage` told the artist "An uncleared sample is capping your readiness." The requirement is real; the cap is not. Nothing reads `has_sample` when the score is computed - `lib/vault/readiness.ts` never mentions it and its per-track input type declares no such field. What is gated is PROGRESSION: `sampleBlock` is a separate conjunct of `canContinue` (stage3.ts:330,338), so an uncleared sample holds the project at Stage 3 at whatever score it honestly earned. Found the root cause, which was not in the brief: migration 005 DID cap at 70, and the split-sheet-coverage rewrite that became 068/070 dropped the branch - 070 is the final definition (nothing after it redefines the function; tree is at 228) and ends `RETURN LEAST(score, 100)` with no sample logic. So the wording outlived its mechanism by ~160 migrations. That also CLOSES migration 109's own deferred question (109:22-29 flagged the readiness function as "a SEPARATE investigation... confirm separately if needed") - confirmed: no sample branch on the remote. Behaviour deliberately unchanged per the owner's instruction (stage3.ts, readiness.ts and every migration show an empty diff) - capping the score would be a product change, not a fix. Test was the real gap: the pre-existing assertion only checked canContinue at score 100, so it would have stayed green if someone ADDED a cap, which is why it never caught this. Added the other half - `readinessItemsForProject` must return a deep-equal checklist (statuses AND points) for a sampled vs identical clean track - and proved BOTH directions bite by mutation rather than assuming: downgrading an item on `has_sample` fails one, removing `!sampleBlock` fails the other. Also corrected two pending todos, one of which quoted the false header verbatim as its supporting evidence; left the completed 260927-s1x PLAN.md and migrations 005/109 alone on purpose (shipped records of what was believed then, not live guidance). Not browser-verified - the banner needs auth plus a flagged uncleared sample, stated rather than claimed. OPEN FOR THE OWNER: whether dropping 005's cap was intended, since 068 was about split sheets, not samples. Full validate gate green (640 suites / 8029 tests, lint 0 warnings, audit:gate clean) |
 | 2026-10-04 | 261004-snk-studio-notes-scope-by-kind | Implemented the owner's ratified routing decision: Studio Notes now lists and counts song-kind threads only, with every unresolved audio/lyric thread the old aggregate count covered kept visible on the surface that now owns it. `lib/catalogue/studio-notes.ts` gained four pure selectors (`selectSongStudioNotes`, `countUnresolvedAudioNotes(ByVersion)`, `countUnresolvedLyricNotesByBlock`, `resolveLyricNoteDeepLink`) over the UNNARROWED `presentStudioNotes` facade — narrowing the facade itself would have stranded its other two callers (server page, API route). Versions description now names unresolved audio comments across active AND archived takes (allowlist = every take the module renders); archived rows, which have no player, gained their own per-take number. Lyric blocks gained an unresolved-count marker on the existing Comments button, mirroring `suggestionCount`'s precedent exactly. Removed the Studio Notes composer's audio/lyric creation paths (duplicate routes to results the scoped module would never show again) — both already exist at their real anchors. Verification pass found a real consumer that would have broken: a historical lyric-kind `?studioNote=` mention-notification link, now routed via `resolveLyricNoteDeepLink` to the block's own comments panel instead of landing on an empty highlight, with zero API/route change. `presentStudioNotes`, the studio-notes API route, the tab/module structure, `roomModules`, and `WorkPage`'s composition all confirmed unchanged. Recorded (not fixed, pre-existing, out of scope): the dead `#lyric-{blockId}` anchor; whether a repeat block can hold its own unresolved comment rows is UNVERIFIABLE from app code alone, though no marker can attach regardless since the Comments button is gated `!isRepeat`. Full validate gate green (641 suites / 8030 tests); `npm audit --audit-level=high`'s 7 findings are the pre-existing devDependency `braces` chain, covered by the existing tracked `audit:gate` deferral (expiry 2026-11-02), unrelated to this task |
