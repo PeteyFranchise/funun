@@ -14,7 +14,7 @@ import {
 } from '@/lib/tools/registry'
 import { SaveToCalendarPicker } from '@/components/launchpad/SaveToCalendarPicker'
 import type { SocialCampaign } from '@/lib/launchpad/campaigns'
-import { apiRequest } from '@/lib/api/request'
+import { apiResponse } from '@/lib/api/request'
 
 type Output = {
   id: string
@@ -291,13 +291,15 @@ export function ToolsPanel({ projectId, outputs }: { projectId: string; outputs:
     if (!activeCampaign) return
     setCalendarSaveError(null)
     try {
-      await apiRequest(
-        `/api/launchpad/${projectId}/campaigns/${activeCampaign.id}/slots/${slotId}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ caption }),
-        },
+      await apiResponse(
+        fetch(
+          `/api/launchpad/${encodeURIComponent(projectId)}/campaigns/${encodeURIComponent(activeCampaign.id)}/slots/${encodeURIComponent(slotId)}`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ caption }),
+          }
+        ),
         'Not saved to the calendar slot. Try again.'
       )
     } catch (err) {

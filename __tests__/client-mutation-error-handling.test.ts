@@ -173,12 +173,23 @@ function findEnclosingFunctionBody(masked: string, idx: number): { openIdx: numb
 
 type MutatingSite = { line: number; method: string; checked: boolean }
 
+// A `fetch(` call passed directly as the first argument to `apiResponse(`
+// (lib/api/request.ts) counts as checked without needing `.ok`/`.status`/
+// `.json()` in the enclosing function: apiResponse awaits the Response,
+// throws ApiError on any non-2xx, and only ever returns on a 2xx — the
+// exact guarantee this test otherwise looks for inline. Matches
+// `apiResponse(` or `apiResponse<T>(`, any amount of whitespace, then
+// `fetch(` starting immediately — i.e. `fetch(...)` is the first thing
+// passed in, not merely present somewhere in the same call.
+const WRAPPED_BY_API_RESPONSE = /apiResponse(?:\s*<[^()]*>)?\s*\(\s*$/
+
 /** Finds every mutating (POST/PATCH/PUT/DELETE) `fetch(` call in `src` and
- * reports, for each, whether its enclosing function ever inspects the
- * response (`.ok`, `.status`, or a `.json()` call). A resolved fetch
+ * reports, for each, whether it is checked: either its enclosing function
+ * inspects the response (`.ok`, `.status`, or a `.json()` call), or the
+ * fetch call is passed directly into `apiResponse(...)`. A resolved fetch
  * promise never implies success on its own — this is what "checked" means
- * here, and it is the same guarantee lib/api/request.ts's apiRequest
- * provides at the call-site level. */
+ * here, and `apiResponse` (lib/api/request.ts) provides the same guarantee
+ * centrally rather than requiring every call site to inline it. */
 function findMutatingFetchSites(src: string): MutatingSite[] {
   const masked = maskNonCode(src)
   const sites: MutatingSite[] = []
@@ -190,10 +201,11 @@ function findMutatingFetchSites(src: string): MutatingSite[] {
     const after = src.slice(fIdx, fIdx + 500)
     const methodMatch = /method:\s*['"](POST|PATCH|PUT|DELETE)['"]/.exec(after)
     if (!methodMatch) continue
+    const wrappedByApiResponse = WRAPPED_BY_API_RESPONSE.test(masked.slice(0, fIdx))
     const body = findEnclosingFunctionBody(masked, fIdx)
     const windowEnd = body ? body.closeIdx : Math.min(masked.length, fIdx + 700)
     const window = masked.slice(fIdx, windowEnd)
-    const checked = /\.(ok|status)\b|\.json\s*\(\s*\)/.test(window)
+    const checked = wrappedByApiResponse || /\.(ok|status)\b|\.json\s*\(\s*\)/.test(window)
     const line = src.slice(0, fIdx).split('\n').length
     sites.push({ line, method: methodMatch[1], checked })
   }
@@ -366,5 +378,57 @@ ${longComment}
     const sites = findMutatingFetchSites(src)
     expect(sites).toHaveLength(1)
     expect(sites[0].checked).toBe(true)
+  })
+
+  it('DOES flag a mutating fetch passed to apiResponse once apiResponse is removed from the picture — a bare unchecked fetch must still fail, apiResponse recognition is not a blanket exemption', () => {
+    const src = `
+      async function save() {
+        await fetch('/api/thing', { method: 'PATCH' })
+      }
+    `
+    const sites = findMutatingFetchSites(src)
+    expect(sites).toHaveLength(1)
+    expect(sites[0].checked).toBe(false)
+  })
+
+  it('does NOT flag a mutating fetch passed directly into apiResponse(...)', () => {
+    const src = `
+      async function save() {
+        await apiResponse(
+          fetch('/api/thing', { method: 'PATCH' }),
+          'Not saved. Try again.'
+        )
+      }
+    `
+    const sites = findMutatingFetchSites(src)
+    expect(sites).toHaveLength(1)
+    expect(sites[0].checked).toBe(true)
+  })
+
+  it('does NOT flag a mutating fetch passed into a generic apiResponse<T>(...)', () => {
+    const src = `
+      async function save() {
+        await apiResponse<{ id: string }>(
+          fetch('/api/thing', { method: 'POST' }),
+          'Not saved. Try again.'
+        )
+      }
+    `
+    const sites = findMutatingFetchSites(src)
+    expect(sites).toHaveLength(1)
+    expect(sites[0].checked).toBe(true)
+  })
+
+  it('DOES flag a mutating fetch that merely sits near an apiResponse call without being passed into it — apiResponse recognition requires the fetch to be the thing actually passed in, not just nearby', () => {
+    const src = `
+      async function save() {
+        const req = fetch('/api/thing', { method: 'PATCH' })
+        await apiResponse(Promise.resolve(new Response()))
+        return req
+      }
+    `
+    const sites = findMutatingFetchSites(src)
+    expect(sites).toHaveLength(1)
+    expect(sites[0].checked).toBe(false)
   })
 })

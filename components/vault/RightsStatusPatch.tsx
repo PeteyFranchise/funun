@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { apiRequest } from '@/lib/api/request'
+import { apiResponse } from '@/lib/api/request'
 
 // Generic status-patch button for the rights page. Calls PATCH /api/vault/[projectId]/rights
 // with a single field update, then refreshes the server component tree.
@@ -27,13 +27,12 @@ export function RightsStatusPatch({
     setSaving(true)
     setError(null)
     try {
-      await apiRequest(
-        `/api/vault/${projectId}/rights`,
-        {
+      await apiResponse(
+        fetch(`/api/vault/${encodeURIComponent(projectId)}/rights`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ [field]: value }),
-        },
+        }),
         'Not saved. Try again.'
       )
       router.refresh()

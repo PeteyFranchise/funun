@@ -6,7 +6,7 @@ import Link from 'next/link'
 import type { VerificationCheck, VerificationStatus } from '@/types'
 import type { AttentionSections, PartyProgressState } from '@/lib/contracts/locker-attention'
 import { FLAGGABLE_FIELDS, FLAGGABLE_FIELD_LABELS, type FlaggableField } from '@/lib/split-sheets/identity-flags'
-import { apiRequest } from '@/lib/api/request'
+import { apiResponse } from '@/lib/api/request'
 
 export type ContractRow = {
   id: string
@@ -432,13 +432,12 @@ function HideFromViewButton({ row }: { row: ContractRow }) {
     setBusy(true)
     setError(null)
     try {
-      await apiRequest(
-        `/api/contracts/documents/${row.id}/hide`,
-        {
+      await apiResponse(
+        fetch(`/api/contracts/documents/${encodeURIComponent(row.id)}/hide`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ hidden: true }),
-        },
+        }),
         'Not removed. Try again.'
       )
       router.refresh()

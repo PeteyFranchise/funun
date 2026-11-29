@@ -1,38 +1,42 @@
-// ─── apiRequest ────────────────────────────────────────────────────────
-// A single, tested place to call a mutating API route from client code. A
-// resolved fetch promise never implies the mutation succeeded — fetch only
-// rejects on a network failure or an abort, never on a non-2xx response, so
-// every caller that skips this and reads nothing off the Response is
-// treating "the request round-tripped" as "the write happened." This is
-// the fix: one call site, one guarantee.
+// ─── apiResponse ───────────────────────────────────────────────────────
+// A single, tested place to classify the Response from a mutating API
+// call made by client code. A resolved fetch promise never implies the
+// mutation succeeded — fetch only rejects on a network failure or an
+// abort, never on a non-2xx response, so every caller that skips this and
+// reads nothing off the Response is treating "the request round-tripped"
+// as "the write happened." This module's guarantee is the classification
+// of whatever Response promise it is handed: NetworkError on rejection,
+// AbortError re-thrown unchanged, ApiError on non-2xx (with the JSON error
+// body parsed when present), and the parsed JSON body (or undefined) on a
+// 2xx. It never implies success merely because the promise resolved.
+//
+// It does NOT call fetch. The route literal, every dynamic path segment's
+// encoding, and the request method/headers/body all live at the call
+// site, where the owner of that string is. An earlier version of this
+// module took a URL string and fetched it directly — a shared sink that
+// CodeQL flagged as js/request-forgery. Adding a same-origin guard in
+// front of that sink did not clear the finding, and should not have:
+// a caller could still pass `/api/vault/abc/../../admin/action`, which
+// starts with a single slash and resolves same-origin to
+// `/api/admin/action`, so the "guard" let the caller choose the complete
+// path either way. Removing the fetch call removes the sink itself —
+// there is no longer a function here that takes a string and reaches a
+// host with it.
+//
+// `assertSameOriginPath` stays exported below as a reusable predicate for
+// code that wants to assert a string looks like a same-origin path. It is
+// not on this module's call path, and it never was a substitute for
+// keeping the fetch call — and its route literal and segment encoding —
+// at the call site.
 //
 // Pure — no React, no DOM beyond the global fetch/Response/AbortSignal the
 // browser already provides. Named exports only.
-
-// ─── same-origin only ──────────────────────────────────────────────────
-// CodeQL flagged `fetch(url, init)` as js/request-forgery (critical), and
-// it was right to: the helper took any string and fetched it, so a server
-// caller passing user input would have had a textbook SSRF. Every one of
-// this helper's callers passes a same-origin path beginning `/api/`, so
-// that is now the only shape it accepts and the dangerous use is
-// unrepresentable rather than merely unused.
-//
-// `//evil.test/x` is rejected explicitly: it begins with a slash but is
-// protocol-relative, so the browser resolves it cross-origin.
-
-// The one origin this helper may ever reach. In a browser that is the page
-// the user is already on; the constant fallback keeps the module importable
-// and still refuses to reach anywhere real.
-const SAME_ORIGIN_BASE =
-  typeof window !== 'undefined' && window.location
-    ? window.location.origin
-    : 'http://localhost'
 
 export class InvalidRequestUrlError extends Error {
   readonly url: string
 
   constructor(url: string) {
-    super('apiRequest only calls same origin paths. Pass a path beginning with a single slash.')
+    super('Not a same-origin path. Pass a path beginning with a single slash.')
     this.name = 'InvalidRequestUrlError'
     this.url = url
   }
@@ -97,36 +101,23 @@ async function safeErrorMessage(response: Response, fallback: string): Promise<{
 }
 
 /**
- * Calls `fetch(url, init)` and resolves with the parsed JSON body on a 2xx
- * response. Throws `ApiError` on every non-2xx response (parsing a JSON
- * error body when present, falling back to a generic message when not),
- * `NetworkError` when fetch itself rejects for a reason other than an
- * abort, and re-throws the original `AbortError` unchanged so callers can
- * tell a cancelled request apart from a failed one.
+ * Awaits `request` (a `fetch(...)` call the caller builds itself) and
+ * resolves with the parsed JSON body on a 2xx response. Throws `ApiError`
+ * on every non-2xx response (parsing a JSON error body when present,
+ * falling back to a generic message when not), `NetworkError` when the
+ * request promise rejects for a reason other than an abort, and re-throws
+ * the original `AbortError` unchanged so callers can tell a cancelled
+ * request apart from a failed one.
  *
  * A 204 (or any response with no JSON body) resolves to `undefined`.
  */
-export async function apiRequest<T = unknown>(
-  url: string,
-  init?: RequestInit,
+export async function apiResponse<T = unknown>(
+  request: Promise<Response>,
   fallbackErrorMessage = 'Could not complete the request. Try again.'
 ): Promise<T> {
-  // Validated INLINE, not only via assertSameOriginPath, for two reasons.
-  // CodeQL does not recognise a cross function guard as a barrier, so the
-  // taint survived the extracted helper. More importantly the request is
-  // then built against a FIXED origin, which makes the host structurally
-  // unreachable from the argument rather than merely checked.
-  if (!url.startsWith('/') || url.startsWith('//') || url.startsWith('/\\')) {
-    throw new InvalidRequestUrlError(url)
-  }
-  const safeUrl = new URL(url, SAME_ORIGIN_BASE)
-  if (safeUrl.origin !== new URL(SAME_ORIGIN_BASE).origin) {
-    throw new InvalidRequestUrlError(url)
-  }
-
   let response: Response
   try {
-    response = await fetch(safeUrl, init)
+    response = await request
   } catch (err) {
     if (isAbortError(err)) throw err
     throw new NetworkError('Could not reach Funūn. Check your connection and try again.', err)

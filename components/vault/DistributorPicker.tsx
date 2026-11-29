@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { apiRequest } from '@/lib/api/request'
+import { apiResponse } from '@/lib/api/request'
 
 // Common independent distributors. "Other" covers anything not listed.
 const DISTRIBUTORS = [
@@ -36,13 +36,12 @@ export function DistributorPicker({
     setSaving(true)
     setError(null)
     try {
-      await apiRequest(
-        `/api/vault/${projectId}`,
-        {
+      await apiResponse(
+        fetch(`/api/vault/${encodeURIComponent(projectId)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ distributor: next || null }),
-        },
+        }),
         'Not saved. Try again.'
       )
       router.refresh() // re-pull the recomputed readiness score

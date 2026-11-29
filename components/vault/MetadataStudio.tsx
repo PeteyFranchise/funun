@@ -29,7 +29,7 @@ import {
   type VocalType,
 } from '@/lib/metadata/schema'
 import { validateRelease, type ValidationReport } from '@/lib/metadata/validate'
-import { apiRequest } from '@/lib/api/request'
+import { apiResponse } from '@/lib/api/request'
 import { isValidIswc, isValidIswcShape } from '@/lib/metadata/identifiers'
 import { assessCwrReadiness, type CwrReadiness } from '@/lib/metadata/cwr'
 import type { EligibilityResult } from '@/lib/metadata/generate'
@@ -188,9 +188,8 @@ export function MetadataStudio({
     setSavingRelease(true)
     setReleaseSaveError(null)
     try {
-      await apiRequest(
-        `/api/vault/${projectId}`,
-        {
+      await apiResponse(
+        fetch(`/api/vault/${encodeURIComponent(projectId)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -207,7 +206,7 @@ export function MetadataStudio({
             grid: release.grid || null,
             catalog_number: release.catalog_number || null,
           }),
-        },
+        }),
         'Not saved. Try again.'
       )
       router.refresh()
@@ -246,9 +245,8 @@ export function MetadataStudio({
     setSavingTrack(t.id)
     setTrackSaveErrors(prev => ({ ...prev, [t.id]: '' }))
     try {
-      await apiRequest(
-        `/api/vault/${projectId}/tracks/${t.id}`,
-        {
+      await apiResponse(
+        fetch(`/api/vault/${encodeURIComponent(projectId)}/tracks/${encodeURIComponent(t.id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -289,7 +287,7 @@ export function MetadataStudio({
                 : null,
           },
         }),
-        },
+        }),
         'Not saved. Try again.'
       )
       router.refresh()
@@ -901,15 +899,14 @@ function ComposerEditor({
     const key = `${i}-${field}`
     setProfileSaveErrors(prev => ({ ...prev, [key]: '' }))
     try {
-      // apiRequest throws on a non-2xx response — "Saved" below only ever
+      // apiResponse throws on a non-2xx response — "Saved" below only ever
       // runs once the write actually happened, never on an unchecked guess.
-      await apiRequest(
-        `/api/collaborators/${picked.collaboratorId}`,
-        {
+      await apiResponse(
+        fetch(`/api/collaborators/${encodeURIComponent(picked.collaboratorId)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ [field]: value || null }),
-        },
+        }),
         'Not saved to profile.'
       )
       setSavedState(prev => ({ ...prev, [key]: true }))

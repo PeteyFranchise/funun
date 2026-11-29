@@ -13,7 +13,7 @@ import {
 import { DocumentCard } from '@/components/vault/DocumentCard'
 import { ToolSidePanel } from '@/components/vault/ToolSidePanel'
 import { SampleFlagToggle } from '@/components/vault/SampleFlagToggle'
-import { apiRequest } from '@/lib/api/request'
+import { apiResponse } from '@/lib/api/request'
 
 type StageTrack = {
   id: string
@@ -95,13 +95,12 @@ export function DocumentStage({
     setBusyKey(key)
     setPatchError(null)
     try {
-      await apiRequest(
-        `/api/vault/${projectId}`,
-        {
+      await apiResponse(
+        fetch(`/api/vault/${encodeURIComponent(projectId)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-        },
+        }),
         'Not saved. Try again.'
       )
       router.refresh()
