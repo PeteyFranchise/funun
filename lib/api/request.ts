@@ -9,6 +9,34 @@
 // Pure — no React, no DOM beyond the global fetch/Response/AbortSignal the
 // browser already provides. Named exports only.
 
+// ─── same-origin only ──────────────────────────────────────────────────
+// CodeQL flagged `fetch(url, init)` as js/request-forgery (critical), and
+// it was right to: the helper took any string and fetched it, so a server
+// caller passing user input would have had a textbook SSRF. Every one of
+// this helper's callers passes a same-origin path beginning `/api/`, so
+// that is now the only shape it accepts and the dangerous use is
+// unrepresentable rather than merely unused.
+//
+// `//evil.test/x` is rejected explicitly: it begins with a slash but is
+// protocol-relative, so the browser resolves it cross-origin.
+
+export class InvalidRequestUrlError extends Error {
+  readonly url: string
+
+  constructor(url: string) {
+    super('apiRequest only calls same origin paths. Pass a path beginning with a single slash.')
+    this.name = 'InvalidRequestUrlError'
+    this.url = url
+  }
+}
+
+export function assertSameOriginPath(url: string): string {
+  if (!url.startsWith('/') || url.startsWith('//') || url.startsWith('/\\')) {
+    throw new InvalidRequestUrlError(url)
+  }
+  return url
+}
+
 export class ApiError extends Error {
   readonly status: number
   readonly body: unknown
@@ -75,9 +103,11 @@ export async function apiRequest<T = unknown>(
   init?: RequestInit,
   fallbackErrorMessage = 'Could not complete the request. Try again.'
 ): Promise<T> {
+  const safeUrl = assertSameOriginPath(url)
+
   let response: Response
   try {
-    response = await fetch(url, init)
+    response = await fetch(safeUrl, init)
   } catch (err) {
     if (isAbortError(err)) throw err
     throw new NetworkError('Could not reach Funūn. Check your connection and try again.', err)
