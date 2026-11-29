@@ -6,6 +6,7 @@ import Link from 'next/link'
 import type { VerificationCheck, VerificationStatus } from '@/types'
 import type { AttentionSections, PartyProgressState } from '@/lib/contracts/locker-attention'
 import { FLAGGABLE_FIELDS, FLAGGABLE_FIELD_LABELS, type FlaggableField } from '@/lib/split-sheets/identity-flags'
+import { apiResponse } from '@/lib/api/request'
 
 export type ContractRow = {
   id: string
@@ -425,30 +426,40 @@ function AttachPanel({ row, projects }: { row: ContractRow; projects: { id: stri
 function HideFromViewButton({ row }: { row: ContractRow }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function hide() {
     setBusy(true)
+    setError(null)
     try {
-      await fetch(`/api/contracts/documents/${row.id}/hide`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hidden: true }),
-      })
+      await apiResponse(
+        fetch(`/api/contracts/documents/${encodeURIComponent(row.id)}/hide`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hidden: true }),
+        }),
+        'Not removed. Try again.'
+      )
       router.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Not removed. Try again.')
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <button
+    <span className="mt-4 block">
+      {error && <span className="mr-2 text-[12px] text-rose-400">{error}</span>}
+      <button
       onClick={hide}
       disabled={busy}
       title="Removes this from your own Locker only — it does not delete the signed agreement or remove it for anyone else."
-      className="mt-4 text-[12px] font-semibold text-lavdim underline decoration-dotted underline-offset-4 hover:text-lav disabled:opacity-50"
+      className="text-[12px] font-semibold text-lavdim underline decoration-dotted underline-offset-4 hover:text-lav disabled:opacity-50"
     >
       {busy ? 'Removing…' : 'Remove from your view'}
     </button>
+    </span>
   )
 }
 

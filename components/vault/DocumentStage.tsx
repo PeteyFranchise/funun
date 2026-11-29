@@ -13,6 +13,7 @@ import {
 import { DocumentCard } from '@/components/vault/DocumentCard'
 import { ToolSidePanel } from '@/components/vault/ToolSidePanel'
 import { SampleFlagToggle } from '@/components/vault/SampleFlagToggle'
+import { apiResponse } from '@/lib/api/request'
 
 type StageTrack = {
   id: string
@@ -47,6 +48,7 @@ export function DocumentStage({
   const router = useRouter()
   const [active, setActive] = useState<DocRequirement | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [patchError, setPatchError] = useState<string | null>(null)
   const [showComplete, setShowComplete] = useState(false)
   const [pendingOpen, setPendingOpen] = useState<PendingOpen | null>(null)
 
@@ -91,13 +93,19 @@ export function DocumentStage({
 
   async function patchProject(body: Record<string, unknown>, key: string) {
     setBusyKey(key)
+    setPatchError(null)
     try {
-      await fetch(`/api/vault/${projectId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
+      await apiResponse(
+        fetch(`/api/vault/${encodeURIComponent(projectId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+        'Not saved. Try again.'
+      )
       router.refresh()
+    } catch (err) {
+      setPatchError(err instanceof Error ? err.message : 'Not saved. Try again.')
     } finally {
       setBusyKey(null)
     }
@@ -215,6 +223,9 @@ export function DocumentStage({
                     >
                       Remind me in 30 days
                     </button>
+                    {patchError && busyKey === null && (
+                      <span className="self-center text-xs text-rose-300/90">{patchError}</span>
+                    )}
                   </div>
                 )}
               </div>
