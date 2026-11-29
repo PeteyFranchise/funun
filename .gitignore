@@ -65,3 +65,17 @@ docs/strategy/
 .planning/deliberations/funun-soundtracks-label-and-publishing-strategy.md
 .planning/quick/261006-funun-soundtracks-strategy/
 .planning/quick/261018-strategic-expansion-pilot-sequence/
+
+# Owner decision 2026-11-29: unannounced product doctrine and a pre-outreach
+# vendor evaluation. Same reasoning as the block above, same removal condition.
+# WARNING, read before trusting these two lines:
+#   - The Cookups doctrine is ALREADY PUBLIC on this remote. Branch
+#     cookups-product-doctrine (2308d067) carries the file, and the name also
+#     appears in two files committed on main. Ignoring the local copy stops it
+#     getting worse; it does not take anything back.
+#   - LabelGrid appears ZERO times on origin/main, so this line is real
+#     protection -- but .planning/ROADMAP.md:25 names it in a TRACKED file on
+#     phase46-finding-handoff, and .gitignore cannot protect a tracked file.
+#     That line must be lifted out before that branch is ever merged.
+.planning/deliberations/cookups-product-doctrine.md
+.planning/quick/261006-labelgrid-provider-evaluation/
