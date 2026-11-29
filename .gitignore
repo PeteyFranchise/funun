@@ -49,3 +49,19 @@ private/
 tests/e2e/.auth/
 playwright-report/
 test-results/
+
+# Funūn Soundtracks label/publishing strategy — owner decision 2026-10-08: not
+# public while this repository is. These three are untracked today, which is
+# NOT protection: one `git add -A` makes them permanent. The matching ROADMAP.md
+# section was lifted to private/strategy/ (already covered above) because
+# .gitignore cannot protect lines inside a TRACKED file.
+# 261018 added 2026-11-29: it SUMMARISES the soundtracks programme above, and
+# ROADMAP.md:51 already says "Do not re-add the content here, and do not
+# summarize it here." It also ranks five distribution vendors by funding
+# preference, which would publish a negotiating position before outreach.
+# Remove this block when the repository goes private — see
+# .planning/todos/pending/2026-09-20-make-repo-private-when-affordable.md
+docs/strategy/
+.planning/deliberations/funun-soundtracks-label-and-publishing-strategy.md
+.planning/quick/261006-funun-soundtracks-strategy/
+.planning/quick/261018-strategic-expansion-pilot-sequence/
