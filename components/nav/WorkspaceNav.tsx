@@ -4,6 +4,7 @@ import { SignOutButton } from '@/components/auth/SignOutButton'
 import { ReportProblemLink } from '@/components/nav/ReportProblemLink'
 import { WorkspaceContextSwitcher } from '@/components/nav/WorkspaceContextSwitcher'
 import { WorkspaceSectionLinks } from '@/components/nav/WorkspaceSectionLinks'
+import { BrandPronunciation } from '@/components/brand/BrandPronunciation'
 import type { ActiveWorkspaceContext } from '@/lib/workspaces/active-context'
 import {
   workspaceRoleLabel,
@@ -31,7 +32,10 @@ export function WorkspaceNav({
   return (
     <nav className="relative flex min-h-screen w-[252px] min-w-[252px] flex-none flex-col border-r border-hair bg-nav-rail px-[18px] pb-6 pt-[30px]">
       <Link href="/vault" className="mb-8 px-3">
-        <div className="gtext text-[25px] font-black tracking-[.04em]">FUNŪN</div>
+        <div className="flex items-baseline gap-2">
+          <div className="gtext text-[25px] font-black tracking-[.04em]">FUNŪN</div>
+          <BrandPronunciation className="text-[9.5px] font-medium tracking-normal text-lavdim" />
+        </div>
         <div className="mt-[3px] text-[10px] font-bold tracking-[.32em] text-lavdim">THE ARTS</div>
       </Link>
 

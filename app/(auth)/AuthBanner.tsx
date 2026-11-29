@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { BrandPronunciation } from '@/components/brand/BrandPronunciation'
 
 // ─── Auth surface banner ────────────────────────────────────────────────
 // Server component (no 'use client') — pure decoration, no interactivity.
@@ -82,7 +83,7 @@ export function AuthBanner() {
           ))}
         </span>
         Funūn
-        <span className="text-[9.5px] font-medium text-white/[0.62]">(fuh-NOON)</span>
+        <BrandPronunciation className="text-[9.5px] font-medium text-white/[0.62]" />
       </Link>
     </div>
   )
