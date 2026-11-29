@@ -28,7 +28,14 @@
 body {
   background-color: var(--bg);
   color: var(--white);
-  font-family: var(--font-sans), system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
+  /* One generated family per Inter subset (app/layout.tsx), each carrying
+     its own unicode-range. The browser walks this list per glyph, so latin
+     must stay first: it is the preloaded slice and it owns the codepoints
+     that appear in more than one slice. latin-ext is what renders `ū` in
+     Funūn. */
+  font-family: var(--font-sans), var(--font-sans-latin-ext), var(--font-sans-vietnamese),
+    var(--font-sans-greek), var(--font-sans-greek-ext), var(--font-sans-cyrillic),
+    var(--font-sans-cyrillic-ext), system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
     sans-serif;
   -webkit-font-smoothing: antialiased;
 }
