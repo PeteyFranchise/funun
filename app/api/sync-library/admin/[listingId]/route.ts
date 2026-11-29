@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/server'
 import { requireStaff } from '@/lib/admin/gate'
 import { logStaffAction } from '@/lib/staff/audit'
+import { CRATE_CAPTURE_ENABLED, captureAdmittedSong, enqueueCaptureOrphan } from '@/lib/sync-library/crate-capture'
 import { createNotification } from '@/lib/notifications'
 import {
   buildSyncLibraryAdmittedNotification,
@@ -185,6 +186,84 @@ export async function POST(
   }
 
   const nextStatus: 'admitted' | 'rejected' = decision === 'admit' ? 'admitted' : 'rejected'
+
+  // ─── MEDIUM (review 2026-11-28): the idempotent admit retry ───────────
+  //
+  // Capture and admission are one transaction, so a lost response leaves the
+  // listing ALREADY admitted. The transition guard below then refuses
+  // admitted -> admitted and returns 409, which is how "recovery from a lost
+  // response" came to exist in the RPC and never work through the route: staff
+  // saw a 503 followed by a 409 for an admission that had in fact succeeded.
+  //
+  // So an admit against an already-admitted listing gets one chance to prove it
+  // is THE SAME capture replaying, not a second decision. The RPC is the
+  // authority: it returns 'replayed' only when a captured song exists for this
+  // listing holding the same bytes AND the listing is still admitted. Anything
+  // else still falls through to the 409 below.
+  if (
+    decision === 'admit' &&
+    CRATE_CAPTURE_ENABLED &&
+    row.status === 'admitted' &&
+    !isValidTransition(row.status, 'admitted')
+  ) {
+    const { data: retryTrackRaw } = await service
+      .from('tracks')
+      .select('audio_file_url')
+      .eq('id', row.track_id)
+      .maybeSingle()
+
+    const replay = await captureAdmittedSong(service, {
+      listingId,
+      sourceAudioPath: (retryTrackRaw as { audio_file_url: string | null } | null)?.audio_file_url ?? null,
+      capturedBy: auth.user.id,
+    })
+
+    // MEDIUM (review 2026-11-28): A FAILED REPLAY STILL UPLOADED A COPY.
+    // This branch used to return `replay.ok` or fall through to the 409 without
+    // looking at orphanPath, so a definitively refused replay — different bytes,
+    // or a withdrawal landing before the RPC took its lock — left a private
+    // object that nothing referenced and nothing would ever clean up. The
+    // helper was classifying it correctly; the route was dropping the
+    // obligation. Same handling as the main capture path, for the same reason.
+    if (!replay.ok && replay.orphanPath) {
+      const swept = await enqueueCaptureOrphan(service, listingId, replay.orphanPath)
+      if (!swept.ok && !swept.deleted) {
+        await logStaffAction(service, {
+          actorId: auth.user.id,
+          action: swept.refusedAsLive
+            ? 'sync_library.capture_orphan_refused_live'
+            : 'sync_library.capture_orphan_untracked',
+          targetType: 'sync_listing',
+          targetId: listingId,
+          changes: { bucket: 'crate-audio', path: replay.orphanPath, source: 'admit_retry' },
+        })
+      }
+    }
+
+    if (replay.ok && replay.outcome === 'replayed') {
+      if (replay.strayPath) await enqueueCaptureOrphan(service, listingId, replay.strayPath)
+
+      // NOTIFICATION IS DELIBERATELY NOT RESENT, and that is a judgement with a
+      // cost. The admitted-notification fires only on an artist's FIRST
+      // admitted listing, so resending here would re-announce the same
+      // admission to the one artist most likely to notice. We cannot tell
+      // whether the original attempt got far enough to send it, so the choice
+      // is between a possible duplicate and a possible miss. A duplicate is a
+      // visible defect; a miss is recoverable, and the audit line below records
+      // that a retry happened so a human can check.
+      await logStaffAction(service, {
+        actorId: auth.user.id,
+        action: 'sync_library.admit_idempotent_retry',
+        targetType: 'sync_listing',
+        targetId: listingId,
+        changes: { crateSongId: replay.crateSongId, notificationResent: false },
+      })
+
+      return NextResponse.json({
+        data: { listingId, status: 'admitted', replayed: true, crateSongId: replay.crateSongId },
+      })
+    }
+  }
 
   // T-26-22: double-decide guard — the ONE authority for legal transitions.
   if (!isValidTransition(row.status, nextStatus)) {
@@ -390,18 +469,87 @@ export async function POST(
     // hardcoded predicate would break reject. `.select('id')` is required
     // because a Supabase update returns no rows unless asked, and without rows
     // the count is unobservable.
-    const { data: updatedRows, error: updateError } = await service
-      .from('sync_listings')
-      .update({
-        status: 'admitted',
-        admitted_at: nowIso,
-        decided_at: nowIso,
-        decided_by: auth.user.id,
-        updated_at: nowIso,
+    // ─── Phase 50.5B: CAPTURE BEFORE ADMITTING ───────────────────────
+    // D-16: an admitted song is captured, not pointed at. Storage and Postgres
+    // cannot share a transaction, so one of two bad outcomes is always
+    // reachable: an orphaned private copy, or an admitted song with no
+    // artifact. The second is worse, because a buyer could be shown a song The
+    // Crate holds nothing for, so capture runs FIRST and the status flip below
+    // happens only if it succeeded. A failure leaves a file to sweep, and the
+    // listing is untouched so staff can retry.
+    //
+    // Dark until 248, 251 and 252 are applied.
+    let capturedAndAdmitted = false
+    if (CRATE_CAPTURE_ENABLED) {
+      const captured = await captureAdmittedSong(service, {
+        listingId,
+        sourceAudioPath: track.audio_file_url,
+        capturedBy: auth.user.id,
       })
-      .eq('id', listingId)
-      .eq('status', row.status)
-      .select('id')
+      if (!captured.ok) {
+        // M3: only a DEFINITIVE failure carries an orphanPath. An ambiguous one
+        // deliberately does not, because we cannot tell whether the transaction
+        // committed, and deleting a possibly-live object is worse than leaving a
+        // possibly-stray one for a reconciling sweep.
+        if (captured.orphanPath) {
+          const swept = await enqueueCaptureOrphan(service, listingId, captured.orphanPath)
+          if (!swept.ok && !swept.deleted) {
+            await logStaffAction(service, {
+              actorId: auth.user.id,
+              action: swept.refusedAsLive
+                ? 'sync_library.capture_orphan_refused_live'
+                : 'sync_library.capture_orphan_untracked',
+              targetType: 'sync_listing',
+              targetId: listingId,
+              changes: { bucket: 'crate-audio', path: captured.orphanPath },
+            })
+          }
+        }
+
+        // A conflict a retry cannot cure is a 409. A transient or unknown
+        // outcome is a 503, which invites exactly the retry that can cure it.
+        const conflict =
+          captured.reason === 'digest_mismatch' ||
+          captured.reason === 'already_captured_different_bytes'
+        const message =
+          captured.reason === 'digest_mismatch'
+            ? 'The audio has changed since it was reviewed, so this song was not admitted. Review the current file first.'
+            : captured.reason === 'already_captured_different_bytes'
+              ? 'This song is already in The Crate holding different audio. It was not admitted again.'
+              : 'This song could not be captured, so it was not admitted. Nothing changed; try again.'
+        return NextResponse.json(
+          { error: message, data: { listingId, status: row.status, reason: captured.reason } },
+          { status: conflict ? 409 : 503 }
+        )
+      }
+
+      // M3: on a replay our own upload is unreferenced. Clean up the copy this
+      // attempt made rather than leaving it for nobody to find.
+      if (captured.strayPath) await enqueueCaptureOrphan(service, listingId, captured.strayPath)
+
+      // MEDIUM (review 2026-11-28): the capture transaction ALREADY performed
+      // the pending_admit -> admitted transition, atomically and under the same
+      // lock. Running the compare-and-set below as well would be a second,
+      // separate decision on a listing this request has already admitted. The
+      // whole point of moving it into the function was that the gap between the
+      // two was where a concurrent reject could land.
+      capturedAndAdmitted = true
+    }
+
+    const { data: updatedRows, error: updateError } = capturedAndAdmitted
+      ? { data: [{ id: listingId }], error: null }
+      : await service
+          .from('sync_listings')
+          .update({
+            status: 'admitted',
+            admitted_at: nowIso,
+            decided_at: nowIso,
+            decided_by: auth.user.id,
+            updated_at: nowIso,
+          })
+          .eq('id', listingId)
+          .eq('status', row.status)
+          .select('id')
     if (updateError) {
       return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
     }
