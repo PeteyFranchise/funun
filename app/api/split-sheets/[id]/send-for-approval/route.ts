@@ -71,11 +71,22 @@ export async function POST(
   expiresAt.setDate(expiresAt.getDate() + APPROVAL_TOKEN_EXPIRY_DAYS)
 
   // ── 5. Generate tokens + update each party row ────────────────────
+  // CHECKED, and the whole request fails before a single email goes out.
+  // The emails below build their /approve/<token> URLs from this in-memory
+  // map and used to send regardless, so a lost write mailed a collaborator
+  // a real approval link whose token existed in no database row —
+  // /approve/<token> could never resolve it, and the initiator was told
+  // `ok`. Each token enters the map only once its write has landed.
+  //
+  // Failing the whole request leaves nothing user-visible behind: no email
+  // was sent, the sheet keeps its previous status, and a retry regenerates
+  // every token from scratch. There is no transaction around the loop, so
+  // earlier parties may hold fresh tokens — harmless, because a token is
+  // only reachable through an email that was never sent.
   const tokenMap: Record<string, string> = {}
   for (const party of parties) {
     const token = generateApprovalToken()
-    tokenMap[party.id] = token
-    await service
+    const { error: tokenError } = await service
       .from('split_sheet_parties')
       .update({
         approval_token: token,
@@ -83,13 +94,24 @@ export async function POST(
         approval_status: 'pending',
       })
       .eq('id', party.id)
+
+    if (tokenError) {
+      return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+    }
+    tokenMap[party.id] = token
   }
 
-  // Update sheet status to pending_approval
-  await service
+  // Update sheet status to pending_approval — CHECKED: the `ok` below is
+  // the initiator's only signal that the sheet is out for approval, and a
+  // sheet that never left its previous status is not out for approval.
+  const { error: sheetStatusError } = await service
     .from('split_sheets')
     .update({ status: 'pending_approval' })
     .eq('id', id)
+
+  if (sheetStatusError) {
+    return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
 
   // ── 6. Send approval emails (best-effort) ─────────────────────────
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? ''

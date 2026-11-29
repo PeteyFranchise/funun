@@ -503,20 +503,55 @@ export async function POST(
   // rather than before it. Writing approval state ahead of a call that can
   // fail would leave a sheet claiming consensus with no envelope behind
   // it; the semantics ("the signature backfills approval") are unchanged
-  // either way, and this ordering has no failure window.
+  // either way.
+  //
+  // THE ORDERING HAS A FAILURE WINDOW, AND THESE WRITES WERE IT. This
+  // comment used to end "and this ordering has no failure window" while
+  // both writes below were unchecked — the one claim in this file that was
+  // false. They are what moves the sheet past the freeze boundary
+  // (lib/split-sheets/lifecycle.ts, which reads split_sheets.status and
+  // nothing else), so a swallowed failure left a real, billed DocuSeal
+  // envelope out for signature with the sheet still reading 'approved' or
+  // 'draft' — not frozen, so the artist could keep editing parties and
+  // percentages underneath a live signature request on a legal document.
+  //
+  // ON FAILURE the mint claim is deliberately NOT completed below: it keeps
+  // its provider_request_id, so claim_esign_mint() returns 'reconcile' and
+  // refuses a second billable mint (migration 216). The esign_envelopes row
+  // exists and is 'pending', which is exactly what the void route needs to
+  // withdraw the envelope — that is the way out of this state.
   const backfill = buildFastLaneBackfill(nowIso)
 
   if (isFastLane) {
-    await service
+    const { error: backfillError } = await service
       .from('split_sheet_parties')
       .update(backfill.partyUpdate)
       .eq('split_sheet_id', id)
-    await service.from('split_sheets').update(backfill.sheetUpdate).eq('id', id)
-  } else {
-    await service
-      .from('split_sheets')
-      .update({ status: 'esign_pending' })
-      .eq('id', id)
+
+    if (backfillError) {
+      return NextResponse.json(
+        {
+          error: 'Signature request created but requires reconciliation. Contact support.',
+        },
+        { status: 500 }
+      )
+    }
+  }
+
+  // One write for both lanes — buildFastLaneBackfill's sheetUpdate sets the
+  // same 'esign_pending' status, plus all_approved_at for the fast lane.
+  const { error: advanceError } = await service
+    .from('split_sheets')
+    .update(isFastLane ? backfill.sheetUpdate : { status: 'esign_pending' })
+    .eq('id', id)
+
+  if (advanceError) {
+    return NextResponse.json(
+      {
+        error: 'Signature request created but requires reconciliation. Contact support.',
+      },
+      { status: 500 }
+    )
   }
 
   // ── 8. Funūn's own invites (P17-10, ESIGN-18, T-17-36) ─────────────
@@ -539,7 +574,17 @@ export async function POST(
     existingTokenById.set(row.id, row.approval_token)
   }
 
+  // CHECKED, and the token is recorded in `tokens` only once its write has
+  // landed. The invite below builds its /approve/<token> link from this map,
+  // so an unchecked failure here mailed a collaborator a real signing link
+  // whose token existed in no database row — /approve/<token> could never
+  // resolve it. Found alongside the same defect in send-for-approval.
+  //
+  // A failure does NOT abort the mint: the envelope is already created and
+  // the spend committed (T-17-33). This party's invite is withheld and
+  // reported instead, because no email beats a dead link.
   const tokens: Record<string, string> = {}
+  const tokenWriteFailed: string[] = []
   for (const party of signableParties) {
     const existing = existingTokenById.get(party.id)
     if (existing) {
@@ -547,11 +592,16 @@ export async function POST(
       continue
     }
     const token = generateApprovalToken()
-    tokens[party.id] = token
-    await service
+    const { error: tokenError } = await service
       .from('split_sheet_parties')
       .update({ approval_token: token, token_expires_at: expiresAt.toISOString() })
       .eq('id', party.id)
+
+    if (tokenError) {
+      tokenWriteFailed.push(String(party.email))
+      continue
+    }
+    tokens[party.id] = token
   }
 
   const inviteParties = agreementParties.map(p => ({
@@ -564,6 +614,8 @@ export async function POST(
   // reported instead, and re-delivery is the nudge path's job (17-04).
   const inviteResults: SignatureInviteResult[] = []
   for (const party of signableParties) {
+    // No live token means the write above failed — withheld, not mailed.
+    if (!tokens[party.id]) continue
     inviteResults.push(
       await sendSignatureInvite({
         songName: String(sheet.song_name),
@@ -578,7 +630,13 @@ export async function POST(
   }
 
   const invitesSent = inviteResults.filter(r => r.ok).length
-  const invitesFailed = inviteResults.filter(r => !r.ok && !r.notConfigured).map(r => r.email)
+  // Withheld invites are reported as failed alongside the ones that were
+  // attempted and bounced — from the initiator's side both mean the same
+  // thing: that collaborator has no usable link yet.
+  const invitesFailed = [
+    ...inviteResults.filter(r => !r.ok && !r.notConfigured).map(r => r.email),
+    ...tokenWriteFailed,
+  ]
   const invitesNotConfigured = inviteResults.some(r => r.notConfigured)
 
   await service.rpc('complete_esign_mint_claim', {
