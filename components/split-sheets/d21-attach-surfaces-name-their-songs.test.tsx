@@ -50,6 +50,18 @@ function vaultSide(tracks = TRACKS) {
   )
 }
 
+// react-dom/server renders a true boolean `disabled` prop as the literal
+// attribute `disabled=""`. Checking for the bare substring `disabled`
+// against the whole button markup is NOT safe: both Attach buttons' own
+// className includes a `disabled:opacity-NN` Tailwind variant, which
+// contains that substring regardless of whether the prop is actually set.
+// Found by mutation-testing this exact check while fixing the Contract
+// Locker's AttachPanel (the third attach surface) — `toContain('disabled')`
+// passed even after the real disabled condition was removed.
+function isActuallyDisabled(buttonMarkup: string): boolean {
+  return /\sdisabled=""/.test(buttonMarkup) || /\sdisabled(?=[\s>])/.test(buttonMarkup)
+}
+
 describe.each([
   ['Locker-side AttachSheetPanel', lockerSide],
   ['Vault-side LinkSplitSheet', vaultSide],
@@ -80,7 +92,7 @@ describe.each([
     const markup = render()
     const attachButton = markup.slice(markup.lastIndexOf('<button'))
     expect(attachButton).toContain('Attach')
-    expect(attachButton).toContain('disabled')
+    expect(isActuallyDisabled(attachButton)).toBe(true)
   })
 
   // A release with no songs yet cannot produce a valid attachment, and the old
@@ -91,7 +103,7 @@ describe.each([
     const markup = render([])
     expect(markup).toContain('Add a song to this release first')
     const attachButton = markup.slice(markup.lastIndexOf('<button'))
-    expect(attachButton).toContain('disabled')
+    expect(isActuallyDisabled(attachButton)).toBe(true)
   })
 })
 

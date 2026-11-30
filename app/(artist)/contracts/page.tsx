@@ -181,7 +181,14 @@ export default async function ContractsPage({
   visibleRows.sort((a, b) => (a.needsFixing === b.needsFixing ? order[a.status] - order[b.status] : a.needsFixing ? -1 : 1))
 
   const verified = visibleRows.filter(r => r.status === 'verified' && !r.needsFixing).length
-  const projectOptions = projects.map(p => ({ id: p.id, title: p.title }))
+  // D-21: AttachPanel (the third attach surface) needs each project's
+  // tracks to offer a song picker rather than refusing every attach once
+  // the route started requiring track_id.
+  const projectOptions = projects.map(p => ({
+    id: p.id,
+    title: p.title,
+    tracks: (p.tracks ?? []).map(t => ({ id: t.id, title: t.title ?? 'Untitled' })),
+  }))
   const splitSheets: SplitSheetListItem[] = splitSheetRows.map(row => ({
     id: row.id,
     song_name: row.song_name,

@@ -10,7 +10,7 @@ blocks: Phase 50.5 clearance activation
 
 ## What this is
 
-Migration 255 and the two attach surfaces close the path that *creates*
+Migration 254 and the two attach surfaces close the path that *creates*
 `split_sheet_attachments` rows with a null `track_id`. They do nothing about the
 rows that already exist, and nothing should: **the schema cannot tell an explicit
 "covers the whole release" selection from an attachment whose track was deleted.**
@@ -28,7 +28,7 @@ Phase 50.5 clearance resolves split-sheet evidence only through a non-null
 `split_sheet_attachments.track_id` (`lib/sync-library/clearance-assessment.ts:97-115`).
 A null row is `not_applicable`: the authority refuses it. Until these rows are
 resolved, the songs they were meant to cover look undocumented to clearance, which is
-the honest reading but not a finished state. Migration 255 may apply before this
+the honest reading but not a finished state. Migration 254 may apply before this
 work; clearance must not be switched on until Query 4 reads zero.
 
 ## The buckets, in the order the inventory sorts them
@@ -53,7 +53,7 @@ Use the product, not SQL. Both paths already exist and both now require a named 
    Attach, or the project's Vault page → Link an existing split sheet. One row per song;
    a sheet covering three songs gets three rows.
 2. **Then detach the null row.** The Detach control on either surface. Detach is a DELETE
-   of the attachment row, which migration 255's CHECK does not block, and it never touches
+   of the attachment row, which migration 254's CHECK does not block, and it never touches
    the sheet itself: the document stays in the Locker exactly as before.
 
 Order matters. Attach the named rows **first**, so the songs are never momentarily
@@ -73,12 +73,12 @@ warning about it.
 - **Do not drop `idx_split_sheet_attachments_unique_project_only`** yet. It is the only
   remaining uniqueness guarantee over these rows. It goes in the same follow-up as
   `VALIDATE CONSTRAINT`.
-- **Do not delete tracks to make a row go away.** Migration 255 refuses that now
+- **Do not delete tracks to make a row go away.** Migration 254 refuses that now
   (deferred `NO ACTION`), which is the point.
 
 ## Order of operations
 
-1. Apply migration 255 by hand. It may apply dark; it changes no live behaviour by itself
+1. Apply migration 254 by hand. It may apply dark; it changes no live behaviour by itself
    beyond refusing a new null.
 2. Run Query 5. Confirm `convalidated = false` (correct, for now) and
    `confdeltype = 'a'` on the foreign key. If `confdeltype` still reads `'n'`, 067's
@@ -93,7 +93,7 @@ warning about it.
 ## Known residue, deliberately not in this change
 
 - **`split_sheets.track_id` is still `ON DELETE SET NULL`** (`supabase/migrations/067:46`).
-  Migration 255 changed the *attachment* foreign key, which is what D-21's work list names.
+  Migration 254 changed the *attachment* foreign key, which is what D-21's work list names.
   The origin column can still be blanked by a track deletion, though only for a track no
   attachment names, since those deletions are now refused. The demotion direction is
   fail-closed (a sheet stops covering a song, rather than starting to), so it manufactures

@@ -192,7 +192,7 @@ SELECT
 FROM public.split_sheet_attachments;
 
 
--- ─── Query 5. Confirm the two migration-255 constraints are actually live ─
+-- ─── Query 5. Confirm the two migration-254 constraints are actually live ─
 -- Names, actions and validation state, read from the catalog rather than
 -- inferred from the fact that the migration ran without error.
 --   split_sheet_attachments_names_its_song : contype 'c', convalidated FALSE

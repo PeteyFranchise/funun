@@ -1,8 +1,19 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 
+// HONEST SCOPE: every assertion below is a TEXT-LOCK against the migration's
+// SQL source. It proves the CHECK/FK/COMMENT statements are present in the
+// shape this file expects — it does NOT execute any of this SQL, so it
+// proves nothing about whether PostgreSQL actually refuses a NULL track_id
+// or actually accepts a real one at runtime. That behavioural proof lives in
+// scripts/d21-migration-254-verify/ (a sibling of scripts/crate-scratch-
+// verify/), which applies migrations 067 and 254 to a real embedded
+// PostgreSQL 17 instance and inserts both a NULL and a real track_id,
+// asserting the refusal and the success by SQLSTATE and constraint name.
+// Run its README's instructions to reproduce; this suite does not run it
+// automatically (no Postgres binary is assumed present in CI).
 const sql = readFileSync(
-  path.join(process.cwd(), 'supabase/migrations/255_split_sheet_attachments_name_their_songs.sql'),
+  path.join(process.cwd(), 'supabase/migrations/254_split_sheet_attachments_name_their_songs.sql'),
   'utf8'
 )
 
@@ -21,7 +32,7 @@ const statements = executable.replace(/COMMENT ON[\s\S]*?';/g, '')
 // `ON DELETE SET NULL` or `ON DELETE RESTRICT` is the DDL itself.
 const ddl = statements.replace(/'(?:[^']|'')*'/g, "''")
 
-describe('migration 255 — split sheet attachments name their songs (D-21)', () => {
+describe('migration 254 — split sheet attachments name their songs (D-21)', () => {
   it('is explicitly human-gated and wrapped in one transaction', () => {
     expect(sql).toContain('HUMAN-GATED')
     expect(executable.match(/\bBEGIN;/g)).toHaveLength(1)

@@ -2,6 +2,7 @@ import {
   suggestTrackMatches,
   detectTrackConflicts,
   describeSignedTitle,
+  buildAttachBody,
 } from '@/lib/split-sheets/attachment'
 import { POST as attachPOST } from '@/app/api/split-sheets/[id]/attach/route'
 import { POST as detachPOST } from '@/app/api/split-sheets/[id]/detach/route'
@@ -116,6 +117,23 @@ describe('describeSignedTitle', () => {
   it('never implies the document should be regenerated (no such field exists)', () => {
     const record = describeSignedTitle('Old Title', 'New Title')
     expect(Object.keys(record).sort()).toEqual(['currentTitle', 'diverges', 'signedAs'])
+  })
+})
+
+// ─── buildAttachBody (D-21) ──────────────────────────────────────────────
+// Every attach surface — including the Contract Locker's AttachPanel, the
+// third surface the D-21 branch missed — posts through this one shared
+// shape, so a surface can no longer silently drop track_id by omission.
+
+describe('buildAttachBody', () => {
+  it('always includes track_id alongside vault_project_id', () => {
+    const body = buildAttachBody('proj-1', 'track-1')
+    expect(body).toEqual({ vault_project_id: 'proj-1', track_id: 'track-1' })
+  })
+
+  it('the body has exactly two keys — never a third, never fewer', () => {
+    const body = buildAttachBody('proj-1', 'track-1')
+    expect(Object.keys(body).sort()).toEqual(['track_id', 'vault_project_id'])
   })
 })
 
@@ -466,7 +484,7 @@ describe('POST /api/split-sheets/[id]/attach — authorization matrix (T-17-12/T
   // .planning/deliberations/2026-11-29-split-sheets-name-their-songs.md.
   // This route used to insert the null straight through, and both attach
   // surfaces defaulted to sending it. These tests are the live-path half of
-  // the activation gate; migration 255's NOT VALID CHECK is the other half.
+  // the activation gate; migration 254's NOT VALID CHECK is the other half.
   it('D-21: 400s when no song is named, and writes nothing', async () => {
     const log: CallLog = []
     ;(createApiClient as jest.Mock).mockResolvedValue(

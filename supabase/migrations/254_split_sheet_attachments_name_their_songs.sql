@@ -1,4 +1,10 @@
--- 255_split_sheet_attachments_name_their_songs.sql
+-- 254_split_sheet_attachments_name_their_songs.sql
+--
+-- RENUMBERED 254 (was drafted as 255). This branch landed first against
+-- origin/main (ceiling 253 at merge time), and 50.5C2-DECOMPOSITION.md had
+-- reserved 254 for C2a and 255 for C2b — reservations the doc itself says
+-- are never binding ahead of merge time. C2a/C2b/C2c shift to 255/256/257
+-- accordingly; see that doc's note at the same table.
 --
 -- OWNER DECISION D-21 (2026-11-29) — "a split sheet names its songs".
 -- .planning/deliberations/2026-11-29-split-sheets-name-their-songs.md
@@ -123,7 +129,7 @@ BEGIN
   -- exercising what it claims to cover.
   IF fk_name IS NULL THEN
     RAISE EXCEPTION
-      'D-21/255: found no single-column foreign key on split_sheet_attachments.track_id referencing tracks. Refusing to proceed: skipping would leave 067''s ON DELETE SET NULL in force.';
+      'D-21/254: found no single-column foreign key on split_sheet_attachments.track_id referencing tracks. Refusing to proceed: skipping would leave 067''s ON DELETE SET NULL in force.';
   END IF;
 
   EXECUTE format('ALTER TABLE public.split_sheet_attachments DROP CONSTRAINT %I', fk_name);

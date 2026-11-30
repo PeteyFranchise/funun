@@ -21,7 +21,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { suggestTrackMatches, describeSignedTitle, type TrackCandidate } from '@/lib/split-sheets/attachment'
+import { suggestTrackMatches, describeSignedTitle, buildAttachBody, type TrackCandidate } from '@/lib/split-sheets/attachment'
 
 export type ProjectOption = { id: string; title: string; tracks: TrackCandidate[] }
 
@@ -78,10 +78,7 @@ export function AttachSheetPanel({
       const res = await fetch(`/api/split-sheets/${sheetId}/attach`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          vault_project_id: projectId,
-          track_id: trackChoice,
-        }),
+        body: JSON.stringify(buildAttachBody(projectId, trackChoice)),
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))

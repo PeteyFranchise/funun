@@ -136,3 +136,16 @@ export function describeSignedTitle(sheetSongName: string, currentTrackTitle: st
     diverges: normalizeTitle(sheetSongName) !== normalizeTitle(currentTrackTitle),
   }
 }
+
+// ─── Attach request body (D-21, 2026-11-29) ────────────────────────────
+// Every attach surface posts this exact shape to
+// /api/split-sheets/[id]/attach. track_id is REQUIRED — the route 400s on
+// a missing one — so this is the one place that shape is built, rather
+// than three call sites each free to drop it by omission the way the
+// Contract Locker's AttachPanel did before this fix.
+export function buildAttachBody(
+  vaultProjectId: string,
+  trackId: string
+): { vault_project_id: string; track_id: string } {
+  return { vault_project_id: vaultProjectId, track_id: trackId }
+}

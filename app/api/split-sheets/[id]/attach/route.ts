@@ -20,7 +20,7 @@ import { createApiClient, createServiceClient } from '@/lib/supabase/server'
 // agreement enumerates its songs: attach the same sheet once per song,
 // which is exactly what the join table is for.
 //
-// This is the live-path half of the gate. Migration 255 is the other half
+// This is the live-path half of the gate. Migration 254 is the other half
 // (a NOT VALID CHECK, so the database refuses a new null even if some
 // future caller forgets). Neither one can reconcile the null rows that
 // already exist — those need hand classification, because the schema
