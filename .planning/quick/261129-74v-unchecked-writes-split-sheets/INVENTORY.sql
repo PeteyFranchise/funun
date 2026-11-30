@@ -110,8 +110,25 @@ ORDER BY e.voided_at DESC NULLS LAST;
 --     different terms. Compare esign_envelopes.party_identity_snapshot (the
 --     exact identities the PDF was rendered from) against the current party
 --     rows before deciding anything.
--- `sheet_edited_after_mint` is the column that says whether that second case
--- is live. A true there is the serious one.
+--
+-- `identity_changed_after_mint` IS that comparison, not a stand-in for it.
+-- An earlier draft of this query used `(s.updated_at > e.created_at)` —
+-- CONFIRMED WRONG before this file shipped: `split_sheets.updated_at` is
+-- never maintained. It is a plain `DEFAULT NOW()` column from migration 018
+-- with no `BEFORE UPDATE` trigger ever attached to this table across any
+-- migration in this repo (the shared `update_updated_at()` from migration
+-- 001 is attached to vault_projects/artist_profiles/subscriptions/tracks,
+-- never split_sheets; migrations 079 and 237 add triggers that fire on
+-- split_sheets changes but neither one touches `updated_at`), and no
+-- application write sets it either. That expression was `false` on every
+-- row, every time — a named signal that nothing underneath it checked.
+-- `identity_changed_after_mint` instead reads the actual evidence D-17/D-18
+-- already point at: it unnests `party_identity_snapshot` (the identities the
+-- PDF was rendered from, migration 228) and compares each snapshotted
+-- party's legal_name/pro/ipi/publishing_designee/administrator against that
+-- same party's CURRENT row. NULL means "no snapshot to compare against" —
+-- read that as unknown, not as false; TRUE is the serious case this section
+-- exists to surface.
 SELECT
   s.id                        AS sheet_id,
   s.song_name,
@@ -121,8 +138,21 @@ SELECT
   e.docuseal_submission_id,
   e.created_at                AS envelope_created_at,
   e.billed,
-  s.updated_at                AS sheet_updated_at,
-  (s.updated_at > e.created_at) AS sheet_edited_after_mint,
+  CASE
+    WHEN e.party_identity_snapshot IS NULL THEN NULL
+    ELSE EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(e.party_identity_snapshot) AS snap
+      JOIN public.split_sheet_parties p2
+        ON p2.id = (snap->>'partyId')::uuid
+       AND p2.split_sheet_id = s.id
+      WHERE COALESCE(p2.legal_name, '')            IS DISTINCT FROM COALESCE(snap->'identity'->>'legal_name', '')
+         OR COALESCE(p2.pro, '')                    IS DISTINCT FROM COALESCE(snap->'identity'->>'pro', '')
+         OR COALESCE(p2.ipi, '')                     IS DISTINCT FROM COALESCE(snap->'identity'->>'ipi', '')
+         OR COALESCE(p2.publishing_designee, '')     IS DISTINCT FROM COALESCE(snap->'identity'->>'publishing_designee', '')
+         OR COALESCE(p2.administrator, '')           IS DISTINCT FROM COALESCE(snap->'identity'->>'administrator', '')
+    )
+  END                                                AS identity_changed_after_mint,
   COUNT(sg.id)                        AS signer_rows,
   COUNT(sg.id) FILTER (WHERE sg.status = 'completed') AS signers_completed
 FROM public.split_sheets s
@@ -131,8 +161,9 @@ LEFT JOIN public.esign_envelope_signers sg ON sg.envelope_id = e.id
 WHERE e.status IN ('pending', 'completing')
   AND s.status NOT IN ('esign_pending', 'executed')
 GROUP BY s.id, s.song_name, s.initiator_user_id, s.status,
-         e.id, e.docuseal_submission_id, e.created_at, e.billed, s.updated_at
-ORDER BY sheet_edited_after_mint DESC, e.created_at DESC;
+         e.id, e.docuseal_submission_id, e.created_at, e.billed,
+         e.party_identity_snapshot
+ORDER BY identity_changed_after_mint DESC NULLS LAST, e.created_at DESC;
 
 
 -- ─── C2. Mint claims left in reconcile (defect 3, the fix's own signal) ─────
