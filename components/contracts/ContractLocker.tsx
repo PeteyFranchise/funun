@@ -7,6 +7,7 @@ import type { VerificationCheck, VerificationStatus } from '@/types'
 import type { AttentionSections, PartyProgressState } from '@/lib/contracts/locker-attention'
 import { FLAGGABLE_FIELDS, FLAGGABLE_FIELD_LABELS, type FlaggableField } from '@/lib/split-sheets/identity-flags'
 import { apiResponse } from '@/lib/api/request'
+import { buildAttachBody, type TrackCandidate } from '@/lib/split-sheets/attachment'
 
 export type ContractRow = {
   id: string
@@ -36,6 +37,12 @@ export type ContractRow = {
   // sites/fixtures that predate this field keep compiling.
   ownPartyId?: string | null
 }
+
+// Project option carried by this page's project list, extended with the
+// release's tracks (D-21) so AttachPanel can offer a song picker without a
+// second fetch. Callers that have no track data for a project may omit
+// `tracks` entirely — it is read as empty, never as "whole release".
+export type ProjectOption = { id: string; title: string; tracks?: TrackCandidate[] }
 
 const STATUS_BADGE = {
   verified: { cls: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/30', text: 'Verified' },
@@ -358,21 +365,38 @@ function AskSlot() {
 // ─── Attach-to-project affordance (P17-05/P17-05a) ────────────────────────
 // A standalone executed sheet lands in the locker unattached; this offers a
 // one-tap attach to a project the artist owns, hitting Task 2's route.
-function AttachPanel({ row, projects }: { row: ContractRow; projects: { id: string; title: string }[] }) {
+//
+// D-21 (2026-11-29, .planning/deliberations/2026-11-29-split-sheets-name-
+// their-songs.md): this is the THIRD attach surface — the other two
+// (AttachSheetPanel.tsx, LinkSplitSheet.tsx) were fixed to require a named
+// song and this one was missed in that pass, which would have made every
+// attach from here 400 once the route started requiring track_id. Follows
+// the same shape those two established: project select, then a track
+// select scoped to that project, Attach disabled until both are chosen —
+// never a "whole release" fallback.
+function AttachPanel({ row, projects }: { row: ContractRow; projects: ProjectOption[] }) {
   const router = useRouter()
   const [projectId, setProjectId] = useState(projects[0]?.id ?? '')
+  // Empty, never a sentinel: the artist must name the song (D-21).
+  const [trackId, setTrackId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const selectedProject = projects.find(p => p.id === projectId) ?? null
+  const tracks = selectedProject?.tracks ?? []
+
   async function attach() {
-    if (!row.splitSheetId || !projectId) return
+    // D-21: no song named, nothing to attach. The API enforces this too —
+    // this guard only keeps the button from firing a request it knows the
+    // server will reject.
+    if (!row.splitSheetId || !projectId || !trackId) return
     setBusy(true)
     setError(null)
     try {
       const res = await fetch(`/api/split-sheets/${row.splitSheetId}/attach`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ vault_project_id: projectId }),
+        body: JSON.stringify(buildAttachBody(projectId, trackId)),
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -394,10 +418,13 @@ function AttachPanel({ row, projects }: { row: ContractRow; projects: { id: stri
       {projects.length === 0 ? (
         <p className="mt-3 text-[12.5px] text-lavdim">Create a Sound Vault project first to attach this sheet.</p>
       ) : (
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex flex-col gap-2">
           <select
             value={projectId}
-            onChange={e => setProjectId(e.target.value)}
+            onChange={e => {
+              setProjectId(e.target.value)
+              setTrackId('')
+            }}
             className="min-w-0 flex-1 rounded-[10px] border border-hair bg-card2 px-3 py-2 text-[13px] text-white"
           >
             {projects.map(p => (
@@ -406,13 +433,41 @@ function AttachPanel({ row, projects }: { row: ContractRow; projects: { id: stri
               </option>
             ))}
           </select>
-          <button
-            onClick={attach}
-            disabled={busy || !row.splitSheetId}
-            className="rounded-[10px] bg-brandindigo px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
-          >
-            {busy ? 'Attaching…' : 'Attach'}
-          </button>
+          {tracks.length > 0 ? (
+            <div className="flex items-center gap-2">
+              <select
+                value={trackId}
+                onChange={e => setTrackId(e.target.value)}
+                className="min-w-0 flex-1 rounded-[10px] border border-hair bg-card2 px-3 py-2 text-[13px] text-white"
+              >
+                <option value="" disabled>
+                  Pick the song this sheet covers
+                </option>
+                {tracks.map(t => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={attach}
+                disabled={busy || !row.splitSheetId || !trackId}
+                className="rounded-[10px] bg-brandindigo px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
+              >
+                {busy ? 'Attaching…' : 'Attach'}
+              </button>
+            </div>
+          ) : (
+            <>
+              <p className="text-[12.5px] text-lavdim">Add a song to this release first. A split sheet has to name the song it covers.</p>
+              <button
+                disabled
+                className="w-fit rounded-[10px] bg-brandindigo px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50"
+              >
+                Attach
+              </button>
+            </>
+          )}
         </div>
       )}
       {error && <p className="mt-2 text-[12px] text-rose-400">{error}</p>}
@@ -463,7 +518,7 @@ function HideFromViewButton({ row }: { row: ContractRow }) {
   )
 }
 
-function VerifyPanel({ row, projects }: { row: ContractRow | null; projects: { id: string; title: string }[] }) {
+function VerifyPanel({ row, projects }: { row: ContractRow | null; projects: ProjectOption[] }) {
   if (!row) {
     return (
       <div className="h-fit rounded-[18px] border border-hair bg-card p-6 text-[13px] text-lavdim">
@@ -577,7 +632,7 @@ export function ContractLocker({
   emptyMessage = 'No contracts yet — generate one from a release, or upload an existing agreement.',
 }: {
   rows: ContractRow[]
-  projects?: { id: string; title: string }[]
+  projects?: ProjectOption[]
   attention?: AttentionSections
   showCreate?: boolean
   showAsk?: boolean

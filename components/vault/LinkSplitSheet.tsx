@@ -8,8 +8,15 @@
 // the artist attach without leaving the page. Also surfaces every split
 // sheet already covering this release (via split_sheet_attachments, not
 // just vault_documents — design section 5) with the same section 7 edge
-// cases the Locker-side panel shows: divergent signed-as titles, a
-// track-removed hint, and a same-track conflict flag.
+// cases the Locker-side panel shows: divergent signed-as titles, an
+// unresolved-track hint, and a same-track conflict flag.
+//
+// D-21 (2026-11-29, .planning/deliberations/2026-11-29-split-sheets-name-
+// their-songs.md): a split sheet must resolve to one or more SPECIFICALLY
+// NAMED songs. The "this covers the whole release" option is gone from
+// this surface and is no longer what the picker initialises to, so
+// attaching without naming a song is unreachable from here. Sharing a
+// release never makes a sheet evidence for every song in it.
 //
 // Deliberately kept type-agnostic where it costs nothing: no split-sheet
 // vocabulary is baked into the attach/detach wiring itself (it's a plain
@@ -21,9 +28,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { suggestTrackMatches, describeSignedTitle, type TrackCandidate } from '@/lib/split-sheets/attachment'
-
-const WHOLE_RELEASE = '__whole_release__'
+import { suggestTrackMatches, describeSignedTitle, buildAttachBody, type TrackCandidate } from '@/lib/split-sheets/attachment'
 
 export type AvailableSheet = {
   id: string
@@ -56,7 +61,8 @@ export function LinkSplitSheet({
 }) {
   const router = useRouter()
   const [sheetId, setSheetId] = useState(availableSheets[0]?.id ?? '')
-  const [trackChoice, setTrackChoice] = useState<string>(WHOLE_RELEASE)
+  // Empty, never a sentinel: the artist must name the song (D-21).
+  const [trackChoice, setTrackChoice] = useState<string>('')
   const [busy, setBusy] = useState(false)
   const [detachingKey, setDetachingKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -68,17 +74,17 @@ export function LinkSplitSheet({
   )
 
   async function attach() {
-    if (!sheetId) return
+    // D-21: no song named, nothing to attach. The API enforces this too —
+    // this guard only keeps the button from firing a request it knows the
+    // server will reject.
+    if (!sheetId || !trackChoice) return
     setBusy(true)
     setError(null)
     try {
       const res = await fetch(`/api/split-sheets/${sheetId}/attach`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          vault_project_id: projectId,
-          track_id: trackChoice === WHOLE_RELEASE ? undefined : trackChoice,
-        }),
+        body: JSON.stringify(buildAttachBody(projectId, trackChoice)),
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
@@ -131,7 +137,7 @@ export function LinkSplitSheet({
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-white">{row.songName}</p>
                     <p className="mt-0.5 text-xs text-white/40">
-                      {row.trackTitle ? row.trackTitle : 'Whole release'} ·{' '}
+                      {row.trackTitle ? row.trackTitle : 'No song named'} ·{' '}
                       {row.source === 'uploaded' ? 'uploaded' : 'generated'} · {row.status.replace(/_/g, ' ')}
                     </p>
                   </div>
@@ -175,7 +181,7 @@ export function LinkSplitSheet({
                 value={sheetId}
                 onChange={e => {
                   setSheetId(e.target.value)
-                  setTrackChoice(WHOLE_RELEASE)
+                  setTrackChoice('')
                 }}
                 className="w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm text-white"
               >
@@ -186,13 +192,15 @@ export function LinkSplitSheet({
                 ))}
               </select>
 
-              {tracks.length > 0 && (
+              {tracks.length > 0 ? (
                 <select
                   value={trackChoice}
                   onChange={e => setTrackChoice(e.target.value)}
                   className="w-full rounded-lg border border-white/15 bg-black/20 px-3 py-2 text-sm text-white"
                 >
-                  <option value={WHOLE_RELEASE}>This covers the whole release</option>
+                  <option value="" disabled>
+                    Pick the song this sheet covers
+                  </option>
                   {matches.map(m => (
                     <option key={m.id} value={m.id}>
                       {m.title}
@@ -200,12 +208,16 @@ export function LinkSplitSheet({
                     </option>
                   ))}
                 </select>
+              ) : (
+                <p className="text-xs text-white/40">
+                  Add a song to this release first. A split sheet has to name the song it covers.
+                </p>
               )}
             </div>
 
             <button
               onClick={attach}
-              disabled={busy || !sheetId}
+              disabled={busy || !sheetId || !trackChoice}
               className="mt-3 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-black transition hover:bg-white/90 disabled:opacity-40"
             >
               {busy ? 'Attaching…' : 'Attach'}
