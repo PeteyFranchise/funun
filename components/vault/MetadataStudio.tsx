@@ -29,6 +29,7 @@ import {
   type VocalType,
 } from '@/lib/metadata/schema'
 import { validateRelease, type ValidationReport } from '@/lib/metadata/validate'
+import { apiResponse } from '@/lib/api/request'
 import { isValidIswc, isValidIswcShape } from '@/lib/metadata/identifiers'
 import { assessCwrReadiness, type CwrReadiness } from '@/lib/metadata/cwr'
 import type { EligibilityResult } from '@/lib/metadata/generate'
@@ -132,12 +133,9 @@ export function MetadataStudio({
   const [sources, setSources] = useState<Record<string, string>>(identifierSources ?? {})
   const [tracks, setTracks] = useState<StudioTrack[]>(initialTracks)
   const [savingRelease, setSavingRelease] = useState(false)
-  const [releaseSaveFailed, setReleaseSaveFailed] = useState(false)
+  const [releaseSaveError, setReleaseSaveError] = useState<string | null>(null)
   const [savingTrack, setSavingTrack] = useState<string | null>(null)
-  // Per-track save failure. The component previously declared no error state
-  // for this path, so there was nowhere to render a failure even if one had
-  // been caught.
-  const [trackSaveFailed, setTrackSaveFailed] = useState<Record<string, boolean>>({})
+  const [trackSaveErrors, setTrackSaveErrors] = useState<Record<string, string>>({})
   const [deliveryState, setDeliveryState] = useState<Record<string, DeliveryActionState>>({})
   const [isrcState, setIsrcState] = useState<Record<string, { busy: boolean; msg?: string; needsSetup?: boolean }>>({})
 
@@ -186,43 +184,37 @@ export function MetadataStudio({
     setRelease(prev => ({ ...prev, [k]: v }))
   }
 
-  // CHECKED, for the same reason as saveTrack below — found by enumerating
-  // every awaited fetch in this file rather than trusting a reported list.
-  // `release` is client state seeded once from initialRelease with no
-  // prop-sync effect, so router.refresh() cannot revert a failed save: the
-  // artist keeps seeing the C-line, P-line, publisher and UPC they typed and
-  // believes they persisted.
   async function saveRelease() {
     setSavingRelease(true)
-    setReleaseSaveFailed(false)
+    setReleaseSaveError(null)
     try {
-      const res = await fetch(`/api/vault/${projectId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          upc: release.upc || null,
-          label: release.label || null,
-          publisher: release.publisher || null,
-          c_line: release.c_line || null,
-          p_line: release.p_line || null,
-          copyright_year: release.copyright_year || null,
-          primary_language: release.primary_language || null,
-          contact_name: release.contact_name || null,
-          contact_email: release.contact_email || null,
-          contact_phone: release.contact_phone || null,
-          grid: release.grid || null,
-          catalog_number: release.catalog_number || null,
+      await apiResponse(
+        fetch(`/api/vault/${encodeURIComponent(projectId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            upc: release.upc || null,
+            label: release.label || null,
+            publisher: release.publisher || null,
+            c_line: release.c_line || null,
+            p_line: release.p_line || null,
+            copyright_year: release.copyright_year || null,
+            primary_language: release.primary_language || null,
+            contact_name: release.contact_name || null,
+            contact_email: release.contact_email || null,
+            contact_phone: release.contact_phone || null,
+            grid: release.grid || null,
+            catalog_number: release.catalog_number || null,
+          }),
         }),
-      })
-
-      // A 500 resolves, so a catch alone would never see one.
-      if (!res.ok) {
-        setReleaseSaveFailed(true)
-        return
-      }
+        'Not saved. Try again.'
+      )
       router.refresh()
-    } catch {
-      setReleaseSaveFailed(true)
+    } catch (err) {
+      // The fields above still hold what the artist typed — never cleared
+      // on failure. Surface the problem instead of refreshing, so a save
+      // that silently failed never looks the same as one that worked.
+      setReleaseSaveError(err instanceof Error ? err.message : 'Not saved. Try again.')
     } finally {
       setSavingRelease(false)
     }
@@ -251,9 +243,10 @@ export function MetadataStudio({
 
   async function saveTrack(t: StudioTrack) {
     setSavingTrack(t.id)
-    setTrackSaveFailed(prev => ({ ...prev, [t.id]: false }))
+    setTrackSaveErrors(prev => ({ ...prev, [t.id]: '' }))
     try {
-      const res = await fetch(`/api/vault/${projectId}/tracks/${t.id}`, {
+      await apiResponse(
+        fetch(`/api/vault/${encodeURIComponent(projectId)}/tracks/${encodeURIComponent(t.id)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -294,20 +287,15 @@ export function MetadataStudio({
                 : null,
           },
         }),
-      })
-
-      // CHECKED. `tracks` is client state seeded once from initialTracks
-      // (this file has no useEffect, so nothing syncs the prop back), which
-      // means router.refresh() cannot revert a failed save — the artist
-      // keeps looking at the value they typed and believes it persisted.
-      // A 500 also RESOLVES, so the catch below never saw one.
-      if (!res.ok) {
-        setTrackSaveFailed(prev => ({ ...prev, [t.id]: true }))
-        return
-      }
+        }),
+        'Not saved. Try again.'
+      )
       router.refresh()
-    } catch {
-      setTrackSaveFailed(prev => ({ ...prev, [t.id]: true }))
+    } catch (err) {
+      // Track state is seeded once from the server and never re-synced —
+      // the edited values stay exactly as the artist left them on failure,
+      // which is why a visible error here is load bearing, not cosmetic.
+      setTrackSaveErrors(prev => ({ ...prev, [t.id]: err instanceof Error ? err.message : 'Not saved. Try again.' }))
     } finally {
       setSavingTrack(null)
     }
@@ -433,16 +421,16 @@ export function MetadataStudio({
           >
             View all identifiers & code sheet →
           </Link>
-          <div className="flex items-center gap-3">
-            {!savingRelease && releaseSaveFailed && (
-              <span className="text-xs text-amber-300">Not saved. Try again.</span>
+          <div className="flex items-center gap-2">
+            {releaseSaveError && (
+              <span className="text-xs text-rose-300/90">{releaseSaveError} Your edits are still here.</span>
             )}
             <button
               onClick={saveRelease}
               disabled={savingRelease}
               className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-white/90 disabled:opacity-40"
             >
-              {savingRelease ? 'Saving…' : 'Save release info'}
+              {savingRelease ? 'Saving…' : releaseSaveError ? 'Retry save' : 'Save release info'}
             </button>
           </div>
         </div>
@@ -472,9 +460,6 @@ export function MetadataStudio({
                   {t.title}
                 </p>
                 {savingTrack === t.id && <span className="text-xs text-white/40">Saving…</span>}
-                {savingTrack !== t.id && trackSaveFailed[t.id] && (
-                  <span className="text-xs text-amber-300">Not saved. Try again.</span>
-                )}
               </div>
 
               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -600,8 +585,13 @@ export function MetadataStudio({
                   disabled={savingTrack === t.id}
                   className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-black transition hover:bg-white/90 disabled:opacity-40"
                 >
-                  Save track
+                  {trackSaveErrors[t.id] ? 'Retry save' : 'Save track'}
                 </button>
+                {trackSaveErrors[t.id] && (
+                  <span className="text-xs text-rose-300/90">
+                    {trackSaveErrors[t.id]} These changes are unsaved.
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => generateDelivery(t, 'metadata_sidecar')}
@@ -829,12 +819,6 @@ type PickedRow = {
   missingIpi: boolean
 }
 
-// The outcome of one save-to-profile write. Tri-state on purpose: the badge
-// used to be a boolean, which gave a failed write nowhere to land except the
-// same "Saved" that a successful one produced. Absent means "not attempted,
-// or cleared".
-type SaveOutcome = 'saved' | 'failed'
-
 function ComposerEditor({
   composers,
   onChange,
@@ -845,7 +829,10 @@ function ComposerEditor({
   // Track which rows were populated from the roster and whether their IPI was absent at pick time
   const [pickedRows, setPickedRows] = useState<Record<number, PickedRow>>({})
   // Track "saved" confirmation per row per field
-  const [savedState, setSavedState] = useState<Record<string, SaveOutcome>>({})
+  const [savedState, setSavedState] = useState<Record<string, boolean>>({})
+  // Track-to-profile save failures — keyed the same as savedState, shown in
+  // place of the "Saved" confirmation so a failed write never looks like one.
+  const [profileSaveErrors, setProfileSaveErrors] = useState<Record<string, string>>({})
   // Track nudge timeout refs to clear them
   const nudgeTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
 
@@ -906,45 +893,33 @@ function ComposerEditor({
   }
 
   // Save a rights-identity field back to the collaborator's profile (D-07)
-  //
-  // CHECKED. This writes rights identity — IPI, PRO, publisher, email,
-  // phone — which is what routes royalties, so a save that did not happen
-  // must not read as one that did. The previous version awaited the fetch
-  // without binding it and set the "Saved" badge unconditionally; a 500
-  // RESOLVES, so it never reached the catch, and the badge printed over a
-  // failed write. The old comment called that "non-blocking, silently
-  // ignore save failure", which is a defensible policy and is not what a
-  // green "Saved" delivers. Non-blocking is kept; silent is not.
   async function saveFieldToProfile(i: number, field: 'ipi' | 'pro' | 'publisher' | 'email' | 'phone', value: string) {
     const picked = pickedRows[i]
     if (!picked) return
     const key = `${i}-${field}`
-    if (nudgeTimers.current[key]) clearTimeout(nudgeTimers.current[key])
-
-    let outcome: SaveOutcome = 'failed'
+    setProfileSaveErrors(prev => ({ ...prev, [key]: '' }))
     try {
-      const res = await fetch(`/api/collaborators/${picked.collaboratorId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ [field]: value || null }),
-      })
-      if (res.ok) outcome = 'saved'
-    } catch {
-      // Network failure, reported through the same badge as a 500.
-    }
-
-    setSavedState(prev => ({ ...prev, [key]: outcome }))
-
-    // Clear "Saved" after 2s. A failure stays put until the next attempt —
-    // it is the only thing telling the artist to try again.
-    if (outcome === 'saved') {
+      // apiResponse throws on a non-2xx response — "Saved" below only ever
+      // runs once the write actually happened, never on an unchecked guess.
+      await apiResponse(
+        fetch(`/api/collaborators/${encodeURIComponent(picked.collaboratorId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [field]: value || null }),
+        }),
+        'Not saved to profile.'
+      )
+      setSavedState(prev => ({ ...prev, [key]: true }))
+      // Clear "Saved" after 2s
+      if (nudgeTimers.current[key]) clearTimeout(nudgeTimers.current[key])
       nudgeTimers.current[key] = setTimeout(() => {
-        setSavedState(prev => {
-          const next = { ...prev }
-          delete next[key]
-          return next
-        })
+        setSavedState(prev => ({ ...prev, [key]: false }))
       }, 2000)
+    } catch (err) {
+      // Non-blocking — this is a convenience write-back, not the record of
+      // truth on the track itself — but it must never claim success it
+      // didn't earn.
+      setProfileSaveErrors(prev => ({ ...prev, [key]: err instanceof Error ? err.message : 'Not saved to profile.' }))
     }
   }
 
@@ -1006,6 +981,7 @@ function ComposerEditor({
                     rowIndex={i}
                     savedKey={`${i}-ipi`}
                     savedState={savedState}
+                    errorState={profileSaveErrors}
                     onSave={() => saveFieldToProfile(i, 'ipi', c.ipi ?? '')}
                   />
                 )}
@@ -1049,6 +1025,7 @@ function ComposerEditor({
                     rowIndex={i}
                     savedKey={`${i}-email`}
                     savedState={savedState}
+                    errorState={profileSaveErrors}
                     onSave={() => saveFieldToProfile(i, 'email', c.email ?? '')}
                   />
                 )}
@@ -1069,6 +1046,7 @@ function ComposerEditor({
                     rowIndex={i}
                     savedKey={`${i}-phone`}
                     savedState={savedState}
+                    errorState={profileSaveErrors}
                     onSave={() => saveFieldToProfile(i, 'phone', c.phone ?? '')}
                   />
                 )}
@@ -1108,55 +1086,40 @@ function NudgeButton({
   rowIndex: _rowIndex,
   savedKey,
   savedState,
+  errorState,
   onSave,
 }: {
   name: string
   field: string
   rowIndex: number
   savedKey: string
-  savedState: Record<string, SaveOutcome>
+  savedState: Record<string, boolean>
+  /** Set only when the most recent save-to-profile write failed (D-07 fix) — never implies "Saved". */
+  errorState?: Record<string, string>
   onSave: () => void
 }) {
-  const outcome = savedState[savedKey]
-
-  if (outcome === 'saved') {
+  if (savedState[savedKey]) {
     return (
       <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-emerald-300">
         Saved
       </span>
     )
   }
-
-  // 'failed' keeps the button so the write can be retried, and says so
-  // rather than falling back to the same idle cloud icon that an untouched
-  // field shows. This badge is the only thing standing between a failed
-  // IPI or PRO write and an artist who thinks it landed.
-  const failed = outcome === 'failed'
-
+  const failure = errorState?.[savedKey]
   return (
     <button
       type="button"
       onClick={onSave}
-      title={failed ? `Could not save to ${name}'s profile. Click to try again.` : `Save to ${name}'s profile?`}
-      aria-label={
-        failed
-          ? `Retry saving ${field} to ${name}'s profile`
-          : `Save ${field} to ${name}'s profile`
-      }
-      className={
-        failed
-          ? 'absolute right-1.5 top-1/2 -translate-y-1/2 rounded px-1 py-0.5 text-xs text-amber-300 transition hover:text-amber-200'
-          : 'absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-white/30 transition hover:text-white/70'
-      }
+      title={failure ? `${failure} Try again?` : `Save to ${name}'s profile?`}
+      aria-label={failure ? `Retry saving ${field} to ${name}'s profile` : `Save ${field} to ${name}'s profile`}
+      className={`absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 transition hover:text-white/70 ${
+        failure ? 'text-rose-400/80' : 'text-white/30'
+      }`}
     >
-      {failed ? (
-        'Not saved'
-      ) : (
-        /* Cloud-upload icon — 14×14 */
-        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6h.1a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      )}
+      {/* Cloud-upload icon — 14×14 */}
+      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6h.1a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </button>
   )
 }
