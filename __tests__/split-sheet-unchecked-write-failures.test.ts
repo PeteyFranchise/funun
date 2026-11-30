@@ -310,6 +310,128 @@ describe('approve: the consensus flip is the irrecoverable one', () => {
   })
 })
 
+// ─── 1b. The freeze boundary — approve/counter must refuse a frozen sheet ──
+//
+// The approval-retry exemption above exists so a party whose row already
+// reads 'approved' can re-run the consensus flip after a failed write. That
+// exemption has no sheet-status check of its own — without the freeze gate
+// in route.ts, the exact same shape (party already 'approved', every party
+// already 'approved') is reachable on a sheet that has moved PAST 'approved'
+// into esign_pending or executed, and the allApproved branch would re-issue
+// `UPDATE split_sheets SET status = 'approved'` over a signed document.
+function frozenPartyRow(sheetStatus: string) {
+  return {
+    ...basePartyRow('approved'),
+    split_sheets: {
+      id: SHEET_ID,
+      song_name: 'Test Song',
+      status: sheetStatus,
+      initiator_user_id: USER_ID,
+    },
+  }
+}
+
+describe('approve/counter: the freeze boundary', () => {
+  it.each(['esign_pending', 'executed'])(
+    'refuses the approval-retry exploit on a %s sheet',
+    async sheetStatus => {
+      const { service, writes } = makeService({
+        partyRow: frozenPartyRow(sheetStatus),
+        allParties: [{ id: PARTY_ID, approval_status: 'approved' }],
+      })
+      mockCreateServiceClient.mockReturnValue(service)
+
+      const res = await approvePost(
+        new Request('http://x', { method: 'POST', body: JSON.stringify({ action: 'approve' }) }),
+        { params: Promise.resolve({ token: TOKEN }) }
+      )
+
+      expect(res.status).toBe(409)
+      // Never re-animate the sheet's status once frozen.
+      expect(writes.some(w => w.table === 'split_sheets')).toBe(false)
+      expect(writes.some(w => w.table === 'split_sheet_parties')).toBe(false)
+    }
+  )
+
+  it.each(['esign_pending', 'executed'])(
+    'refuses a counter-proposal on a %s sheet',
+    async sheetStatus => {
+      const { service, writes } = makeService({
+        partyRow: {
+          ...basePartyRow('pending'),
+          split_sheets: {
+            id: SHEET_ID,
+            song_name: 'Test Song',
+            status: sheetStatus,
+            initiator_user_id: USER_ID,
+          },
+        },
+      })
+      mockCreateServiceClient.mockReturnValue(service)
+
+      const res = await approvePost(
+        new Request('http://x', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'counter', counter_split: 40 }),
+        }),
+        { params: Promise.resolve({ token: TOKEN }) }
+      )
+
+      expect(res.status).toBe(409)
+      expect(writes.some(w => w.table === 'split_sheets')).toBe(false)
+      expect(writes.some(w => w.table === 'split_sheet_parties')).toBe(false)
+    }
+  )
+
+  // Must-succeed partner: the same approval-retry shape on an UNFROZEN sheet
+  // (pending_approval, via the default basePartyRow) must still complete —
+  // a refusal-only test here would pass just as well over a gate that
+  // refuses everything, frozen or not.
+  it('still lets the approval-retry exploit shape succeed on an unfrozen sheet', async () => {
+    const { service, writes } = makeService({
+      partyRow: basePartyRow('approved'),
+      allParties: [{ id: PARTY_ID, approval_status: 'approved' }],
+    })
+    mockCreateServiceClient.mockReturnValue(service)
+
+    const res = await approvePost(
+      new Request('http://x', { method: 'POST', body: JSON.stringify({ action: 'approve' }) }),
+      { params: Promise.resolve({ token: TOKEN }) }
+    )
+
+    expect(res.status).toBe(200)
+    expect((await res.json()).ok).toBe(true)
+    expect(writes.find(w => w.table === 'split_sheets')?.values.status).toBe('approved')
+  })
+
+  it('still lets a draft-sheet counter-proposal succeed', async () => {
+    const { service, writes } = makeService({
+      partyRow: {
+        ...basePartyRow('pending'),
+        split_sheets: {
+          id: SHEET_ID,
+          song_name: 'Test Song',
+          status: 'draft',
+          initiator_user_id: USER_ID,
+        },
+      },
+    })
+    mockCreateServiceClient.mockReturnValue(service)
+
+    const res = await approvePost(
+      new Request('http://x', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'counter', counter_split: 40 }),
+      }),
+      { params: Promise.resolve({ token: TOKEN }) }
+    )
+
+    expect(res.status).toBe(200)
+    expect((await res.json()).status).toBe('countered')
+    expect(writes.find(w => w.table === 'split_sheets')?.values.status).toBe('countered')
+  })
+})
+
 // ─── 2. POST /api/split-sheets/[id]/void ───────────────────────────────
 
 describe('void: the sheet reset, and the way back out', () => {

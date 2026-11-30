@@ -4,6 +4,7 @@ import { sendEmail } from '@/lib/email'
 import { buildInitiatorNotification } from '@/lib/split-sheets/initiator-notification'
 import { identityDigest } from '@/lib/split-sheets/identity-policy'
 import { resolvePartyIdentitiesForSheet } from '@/lib/split-sheets/resolve-party-identities.server'
+import { assertEditable, type SplitSheetStatus } from '@/lib/split-sheets/lifecycle'
 
 // ─── §7 identity-update allowlist ──────────────────────────────────────
 // Mass-assignment defense (V5): only these fields may be written by the
@@ -148,6 +149,30 @@ export async function POST(
     return NextResponse.json({ ok: true })
   }
 
+  // ── Freeze boundary (lib/split-sheets/lifecycle.ts) — applies to
+  // approve/counter the same way it applies to update_identity above. A
+  // minted (esign_pending) or signed (executed) sheet's consensus is
+  // frozen: nothing below this line may flip split_sheets.status again.
+  //
+  // This gate is why the approval-retry exemption below is safe. Without
+  // it, an `approve` POST from a party whose row already reads 'approved'
+  // on an EXECUTED sheet passes the already-used guard (the exemption
+  // exists precisely to let an already-approved party through), finds
+  // every party still 'approved' at the re-check, and re-runs the
+  // `allApproved` flip — UPDATE split_sheets SET status = 'approved' — on
+  // a sheet that had already moved to 'executed'. That is not a retry of
+  // an unresolved action, it is un-freezing a signed legal document via a
+  // request this route was never meant to treat as live. editsParties is
+  // `false` here (deliberately, unlike the identity-update check above):
+  // approve/counter never touch the party set or a split percentage, so
+  // the only outcome assertEditable can return for this call is the
+  // frozen-status refusal or an unconditional pass-through — it is not
+  // being asked to decide a consensus reset.
+  const editGate = assertEditable(sheet.status as SplitSheetStatus, false)
+  if (!editGate.ok) {
+    return NextResponse.json({ error: editGate.error }, { status: editGate.status })
+  }
+
   // Reject if already in a final state (already-used guard) — applies to
   // approve/counter only; an identity correction is handled above and
   // never reaches this gate.
@@ -161,7 +186,10 @@ export async function POST(
   // signature, and the collaborator had already been told "Split
   // approved". Re-running the flip writes the state the party row already
   // implies, so it is idempotent, and it is the only way a collaborator can
-  // clear that state themselves.
+  // clear that state themselves. The freeze gate above is what keeps this
+  // exemption from being exploitable once the sheet has moved past
+  // 'approved' into esign_pending/executed — this retry path is only ever
+  // reachable while the sheet is still unfrozen.
   //
   // 'countered' is NOT exempt: flipping a counter-proposal to an approval
   // is a change of position, not a retry. A countered party's sheet is
