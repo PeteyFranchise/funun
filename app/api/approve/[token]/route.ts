@@ -4,6 +4,7 @@ import { sendEmail } from '@/lib/email'
 import { buildInitiatorNotification } from '@/lib/split-sheets/initiator-notification'
 import { identityDigest } from '@/lib/split-sheets/identity-policy'
 import { resolvePartyIdentitiesForSheet } from '@/lib/split-sheets/resolve-party-identities.server'
+import { assertEditable, type SplitSheetStatus } from '@/lib/split-sheets/lifecycle'
 
 // ─── §7 identity-update allowlist ──────────────────────────────────────
 // Mass-assignment defense (V5): only these fields may be written by the
@@ -148,58 +149,126 @@ export async function POST(
     return NextResponse.json({ ok: true })
   }
 
+  // ── Freeze boundary (lib/split-sheets/lifecycle.ts) — applies to
+  // approve/counter the same way it applies to update_identity above. A
+  // minted (esign_pending) or signed (executed) sheet's consensus is
+  // frozen: nothing below this line may flip split_sheets.status again.
+  //
+  // This gate is why the approval-retry exemption below is safe. Without
+  // it, an `approve` POST from a party whose row already reads 'approved'
+  // on an EXECUTED sheet passes the already-used guard (the exemption
+  // exists precisely to let an already-approved party through), finds
+  // every party still 'approved' at the re-check, and re-runs the
+  // `allApproved` flip — UPDATE split_sheets SET status = 'approved' — on
+  // a sheet that had already moved to 'executed'. That is not a retry of
+  // an unresolved action, it is un-freezing a signed legal document via a
+  // request this route was never meant to treat as live. editsParties is
+  // `false` here (deliberately, unlike the identity-update check above):
+  // approve/counter never touch the party set or a split percentage, so
+  // the only outcome assertEditable can return for this call is the
+  // frozen-status refusal or an unconditional pass-through — it is not
+  // being asked to decide a consensus reset.
+  const editGate = assertEditable(sheet.status as SplitSheetStatus, false)
+  if (!editGate.ok) {
+    return NextResponse.json({ error: editGate.error }, { status: editGate.status })
+  }
+
   // Reject if already in a final state (already-used guard) — applies to
   // approve/counter only; an identity correction is handled above and
   // never reaches this gate.
+  //
+  // ONE EXEMPTION, and it is a recovery path rather than a loosening. An
+  // `approve` from a party whose own row ALREADY reads 'approved' is let
+  // through, to re-run the consensus flip below. The consensus writes used
+  // to be unchecked, so a failed flip left the party approved, the sheet
+  // stuck in 'pending_approval', and this gate refusing every retry — the
+  // sheet could never reach consensus and could never be minted for
+  // signature, and the collaborator had already been told "Split
+  // approved". Re-running the flip writes the state the party row already
+  // implies, so it is idempotent, and it is the only way a collaborator can
+  // clear that state themselves. The freeze gate above is what keeps this
+  // exemption from being exploitable once the sheet has moved past
+  // 'approved' into esign_pending/executed — this retry path is only ever
+  // reachable while the sheet is still unfrozen.
+  //
+  // 'countered' is NOT exempt: flipping a counter-proposal to an approval
+  // is a change of position, not a retry. A countered party's sheet is
+  // left editable by assertEditable(), so the initiator has a way forward.
   const finalStatuses = ['approved', 'countered']
-  if (finalStatuses.includes(party.approval_status)) {
+  const isApprovalRetry = action === 'approve' && party.approval_status === 'approved'
+  if (finalStatuses.includes(party.approval_status) && !isApprovalRetry) {
     return NextResponse.json({ error: 'This link has already been used' }, { status: 410 })
   }
 
   // ── 2. Apply action ───────────────────────────────────────────────
   if (action === 'approve') {
-    const { data: updatedParty, error: updateError } = await service
-      .from('split_sheet_parties')
-      .update({ approval_status: 'approved', approved_at: now })
-      .eq('id', party.id)
-      .eq('approval_status', 'pending')
-      .select('id')
-      .maybeSingle()
+    // Skipped on a retry: this row already reads 'approved', and
+    // re-stamping approved_at would move the recorded time of a decision
+    // the party made earlier.
+    if (!isApprovalRetry) {
+      const { data: updatedParty, error: updateError } = await service
+        .from('split_sheet_parties')
+        .update({ approval_status: 'approved', approved_at: now })
+        .eq('id', party.id)
+        .eq('approval_status', 'pending')
+        .select('id')
+        .maybeSingle()
 
-    if (updateError) {
-      return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
-    }
-    if (!updatedParty) {
-      return NextResponse.json({ error: 'This link has already been used' }, { status: 410 })
+      if (updateError) {
+        return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+      }
+      if (!updatedParty) {
+        return NextResponse.json({ error: 'This link has already been used' }, { status: 410 })
+      }
     }
 
-    // Re-check if ALL parties are now approved — if so, flip sheet to 'approved'
+    // Re-check if ALL parties are now approved — if so, flip sheet to 'approved'.
+    //
+    // CHECKED, not best-effort. This is the write that lets the sheet be
+    // minted for signature, and the party row beside it has already
+    // committed. A swallowed failure here returned `{ ok: true, status:
+    // 'approved' }` over a sheet that never left 'pending_approval' —
+    // SplitApprovalView's own res.ok check (components/split-sheets/
+    // SplitApprovalView.tsx:492) is correct and was useless, because it was
+    // handed a 200.
     const { data: allParties, error: partiesError } = await service
       .from('split_sheet_parties')
       .select('id, approval_status')
       .eq('split_sheet_id', sheet.id)
 
-    if (!partiesError && allParties) {
-      const allApproved = allParties.every(p => p.approval_status === 'approved')
-      if (allApproved) {
-        await service
+    // The re-read is part of the same decision: skipping the block on a
+    // failed read (the old `if (!partiesError && allParties)`) left the
+    // sheet exactly as unflipped as a failed write did.
+    if (partiesError || !allParties) {
+      return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+    }
+
+    const allApproved = allParties.every(p => p.approval_status === 'approved')
+    const { error: sheetStatusError } = allApproved
+      ? await service
           .from('split_sheets')
           .update({ status: 'approved', all_approved_at: now })
           .eq('id', sheet.id)
-      } else {
-        // Ensure sheet reflects pending state (may have been 'countered' before)
+      : // Ensure sheet reflects pending state (may have been 'countered' before)
         await service
           .from('split_sheets')
           .update({ status: 'pending_approval' })
           .eq('id', sheet.id)
-      }
+
+    if (sheetStatusError) {
+      return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
     }
 
-    // The gate's approval-time baseline (best-effort, see header comment).
-    await recordApprovalIdentityBaseline(service, sheet.id, party.id)
+    // Both side effects are skipped on a retry — the baseline was already
+    // recorded for this action, and the initiator has already been told
+    // this party approved. Re-sending would mail a duplicate.
+    if (!isApprovalRetry) {
+      // The gate's approval-time baseline (best-effort, see header comment).
+      await recordApprovalIdentityBaseline(service, sheet.id, party.id)
 
-    // Notify initiator (best-effort)
-    await notifyInitiator(service, sheet, party.name, 'approved', null)
+      // Notify initiator (best-effort)
+      await notifyInitiator(service, sheet, party.name, 'approved', null)
+    }
 
     return NextResponse.json({ ok: true, status: 'approved' })
   }
@@ -233,8 +302,22 @@ export async function POST(
     return NextResponse.json({ error: 'This link has already been used' }, { status: 410 })
   }
 
-  // Set sheet status to 'countered'
-  await service.from('split_sheets').update({ status: 'countered' }).eq('id', sheet.id)
+  // Set sheet status to 'countered' — CHECKED, for the same reason as the
+  // approve path above: the party row already committed its counter, so a
+  // swallowed failure here reported `{ ok: true, status: 'countered' }`
+  // over a sheet that still claimed the previous consensus state. Unlike
+  // the approve path this is recoverable without an exemption — the
+  // counter IS recorded on the party row, and a sheet in
+  // 'pending_approval' stays editable (CONSENSUS_RESET_STATUSES), so the
+  // initiator can still resolve it.
+  const { error: counterSheetError } = await service
+    .from('split_sheets')
+    .update({ status: 'countered' })
+    .eq('id', sheet.id)
+
+  if (counterSheetError) {
+    return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
 
   // The gate's approval-time baseline (best-effort, see header comment).
   await recordApprovalIdentityBaseline(service, sheet.id, party.id)
