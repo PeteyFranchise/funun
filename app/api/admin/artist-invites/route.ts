@@ -22,7 +22,8 @@ const NAME_MAX_LENGTH = 120
 
 const WAITLIST_COLUMNS =
   'id, email, name, note, unsubscribed_at, notified_reopen_at, converted_to_invite_at, created_at'
-const INVITE_COLUMNS = 'id, email, status, source, invited_by_user_id, accepted_at, created_at'
+const INVITE_COLUMNS =
+  'id, email, status, source, invited_by_user_id, accepted_at, token_expires_at, created_at'
 
 // ─── GET — list waitlist + invites (any staff) ────────────────────────────
 export async function GET() {

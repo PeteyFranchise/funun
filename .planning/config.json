@@ -1,5 +1,11 @@
 {
   "model_profile": "adaptive",
+  "models": {
+    "planning": "opus",
+    "research": "opus",
+    "execution": "sonnet",
+    "verification": "sonnet"
+  },
   "commit_docs": true,
   "parallelization": true,
   "search_gitignored": false,

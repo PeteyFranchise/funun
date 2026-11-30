@@ -1,0 +1,137 @@
+import {
+  apiResponse,
+  ApiError,
+  NetworkError,
+} from './request'
+
+describe('apiResponse', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('resolves with the parsed JSON body on a 2xx response', async () => {
+    const request = Promise.resolve(
+      new Response(JSON.stringify({ data: { id: 'abc' } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+
+    const result = await apiResponse<{ data: { id: string } }>(request)
+    expect(result).toEqual({ data: { id: 'abc' } })
+  })
+
+  it('resolves with undefined on a 204 No Content', async () => {
+    const request = Promise.resolve(new Response(null, { status: 204 }))
+
+    const result = await apiResponse(request)
+    expect(result).toBeUndefined()
+  })
+
+  it('resolves with undefined on a 2xx response with a non-JSON body', async () => {
+    const request = Promise.resolve(
+      new Response('ok', { status: 200, headers: { 'Content-Type': 'text/plain' } })
+    )
+
+    const result = await apiResponse(request)
+    expect(result).toBeUndefined()
+  })
+
+  it('throws ApiError on a non-2xx response, carrying status and the server message', async () => {
+    const request = Promise.resolve(
+      new Response(JSON.stringify({ error: 'That split sheet is already signed.' }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+
+    await expect(apiResponse(request)).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 409,
+      message: 'That split sheet is already signed.',
+    })
+  })
+
+  it('throws ApiError with a fallback message when the error body is absent', async () => {
+    const request = Promise.resolve(new Response(null, { status: 500 }))
+
+    await expect(apiResponse(request, 'Could not save. Try again.')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 500,
+      message: 'Could not save. Try again.',
+    })
+  })
+
+  it('throws ApiError with a fallback message when the error body is not JSON', async () => {
+    const request = Promise.resolve(
+      new Response('<html>500</html>', { status: 500, headers: { 'Content-Type': 'text/html' } })
+    )
+
+    await expect(apiResponse(request, 'Could not save. Try again.')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 500,
+      message: 'Could not save. Try again.',
+    })
+  })
+
+  it('throws ApiError with a fallback message when the error body has no usable "error" field', async () => {
+    const request = Promise.resolve(
+      new Response(JSON.stringify({ ok: false }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+
+    await expect(apiResponse(request, 'Could not save. Try again.')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 400,
+      message: 'Could not save. Try again.',
+    })
+  })
+
+  it('throws NetworkError when the request promise rejects for a non-abort reason', async () => {
+    const request = Promise.reject(new TypeError('Failed to fetch'))
+
+    await expect(apiResponse(request)).rejects.toMatchObject({
+      name: 'NetworkError',
+    })
+  })
+
+  it('re-throws the original AbortError unchanged, never wrapping it as NetworkError or ApiError', async () => {
+    const abortError = new DOMException('The operation was aborted.', 'AbortError')
+    const request = Promise.reject(abortError)
+
+    await expect(apiResponse(request)).rejects.toBe(abortError)
+  })
+
+  it('POSITIVE CONTROL: a genuinely different rejection (not an AbortError) is NOT mistaken for one — proves the abort check discriminates rather than passing everything through', async () => {
+    const plainRejection = new Error('ECONNRESET')
+    const request = Promise.reject(plainRejection)
+
+    const caught = await apiResponse(request).catch(e => e)
+    expect(caught).toBeInstanceOf(NetworkError)
+    expect(caught).not.toBe(plainRejection)
+  })
+
+  it('a resolved fetch promise alone never implies success — a 2xx check is required before trusting the body', async () => {
+    // This is the defect the whole module exists to prevent: fetch() only
+    // rejects on network failure or abort, so a non-2xx response is a
+    // RESOLVED promise. Confirm apiResponse does not treat resolution as
+    // success for a server error response.
+    const request = Promise.resolve(
+      new Response(JSON.stringify({ error: 'Validation failed' }), {
+        status: 422,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    )
+
+    let threw = false
+    try {
+      await apiResponse(request)
+    } catch (err) {
+      threw = true
+      expect(err).toBeInstanceOf(ApiError)
+    }
+    expect(threw).toBe(true)
+  })
+})

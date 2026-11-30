@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { apiResponse } from '@/lib/api/request'
 
 // Common independent distributors. "Other" covers anything not listed.
 const DISTRIBUTORS = [
@@ -27,17 +28,28 @@ export function DistributorPicker({
   const router = useRouter()
   const [value, setValue] = useState(initial ?? '')
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function save(next: string) {
+    const previous = value
     setValue(next)
     setSaving(true)
+    setError(null)
     try {
-      await fetch(`/api/vault/${projectId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ distributor: next || null }),
-      })
+      await apiResponse(
+        fetch(`/api/vault/${encodeURIComponent(projectId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ distributor: next || null }),
+        }),
+        'Not saved. Try again.'
+      )
       router.refresh() // re-pull the recomputed readiness score
+    } catch (err) {
+      // The select already shows `next` — revert it so the picker never
+      // claims a distributor that was never actually saved.
+      setValue(previous)
+      setError(err instanceof Error ? err.message : 'Not saved. Try again.')
     } finally {
       setSaving(false)
     }
@@ -50,6 +62,7 @@ export function DistributorPicker({
         <div className="mt-[3px] text-[13px] text-lavdim">
           Where this release gets uploaded to DSPs — required to reach 100%.
         </div>
+        {error && <div className="mt-[3px] text-[12px] text-rose-400">{error}</div>}
       </div>
       <select
         value={value}
