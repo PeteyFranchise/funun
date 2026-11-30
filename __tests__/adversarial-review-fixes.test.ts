@@ -48,6 +48,7 @@ type TestBuilder = {
   gt: jest.Mock
   is: jest.Mock
   maybeSingle: jest.Mock
+  then: (onFulfilled: (value: unknown) => unknown) => Promise<unknown>
 }
 type TestSelectInBuilder = {
   select: jest.Mock
@@ -93,6 +94,16 @@ function makeBuilder(result: unknown = { data: null, error: null }) {
       return builder
     }),
     maybeSingle: jest.fn(async () => result),
+    // A LIST read is awaited directly, with no .maybeSingle() to terminate
+    // the chain — `const { data, error } = await service.from(t).select(c)`.
+    // Without a `then` the await resolved to the BUILDER, so `data` and
+    // `error` both came back undefined and every list read silently looked
+    // like an empty success. That fixture gap is why the split-approval test
+    // below passed over a route that was swallowing its consensus flip: the
+    // `allParties` rows it carefully wired up were never reachable. Making
+    // the builder thenable is what lets that test assert what it claims to.
+    then: (onFulfilled: (value: unknown) => unknown) =>
+      Promise.resolve(result).then(onFulfilled),
   }
   return { builder, eqCalls, gtCalls, isCalls }
 }
