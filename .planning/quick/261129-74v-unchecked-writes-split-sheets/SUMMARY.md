@@ -107,21 +107,49 @@ route, was keeping it green.
 
 ## Gate
 
-Full CI `validate`, with the baseline captured on `origin/main` BEFORE any edit
-and the failing-suite lists diffed rather than eyeballed:
+**CORRECTION (2026-11-29, during the four-defect fix pass on this branch).**
+The table below originally reported `typecheck:strict 348 errors (all zod 4
+.guid())` and `38 failed suites ... entirely the pre-existing zod 4 breakage
+being fixed on deps/zod-4`, and called the commit it measured against,
+`605b96b5`, "origin/main". **All three of those were wrong**, and the
+mistake is left in place above (in "Verified before changed") rather than
+rewritten over, so the record of what was believed shows what actually
+happened — only this table and the two sentences under it are corrected.
 
-| Step | Baseline | After |
-|---|---|---|
-| `security:migrations:verify` | PASS | PASS |
-| `typecheck:strict` | 348 errors | **348** (all zod 4 `.guid()`, none in these files) |
-| `lint --max-warnings=0` | clean | clean |
-| `npm test` suites | 38 failed / 665 passed | 38 failed / 666 passed |
-| `npm test` tests | 35 failed / 8622 passed | 35 failed / **8636** passed |
-| `audit:gate` | clean | clean |
+- `605b96b5` is the merge BASE this branch forked from, not `origin/main`.
+  `origin/main` is `ea2d76b3` (and by 2026-11-29 has moved further, through
+  PR #221 and PR #223).
+- zod 4 is not "being fixed on `deps/zod-4`" — it is **already merged**, via
+  PR #215 at `09fa4fd3`. There is no outstanding zod-4 migration to land.
+- Main is, and was, green. `validate` is `success` on `ea2d76b3`, `0c96f4f7`,
+  and `a392c174`.
 
-The failing-suite NAME LISTS were diffed and are **identical**: no suite newly
-fails, none newly passes. The 38 are entirely the pre-existing zod 4 breakage
-being fixed on `deps/zod-4`.
+**Root cause of the wrong numbers:** the measurement that produced 348/38 ran
+inside a Claude Code worktree
+(`.claude/worktrees/charming-neumann-dfdeb0`) that has no `node_modules` of
+its own and resolves `require`/`import` up to the repo root's install — which
+at measurement time held **zod 3**, not the zod 4 this codebase's
+`.guid()`/`.email()` call sites require (zod 4 shipped in PR #215, the same
+`node_modules` a sibling worktree had already moved past). Every one of the
+348 typecheck errors and all 38 "failed" suites were that single stale
+dependency, misread as 38 pre-existing failures on a deps branch that had
+actually already landed.
+
+**Real numbers**, measured 2026-11-29 in a clean worktree
+(`/private/tmp/funun-ssfix`, confirmed on zod 4 via
+`typeof require('zod').guid === 'function'`) with this branch merged onto
+`origin/main` at `ea2d76b3`:
+
+| Step | Result |
+|---|---|
+| `security:migrations:verify` | PASS |
+| `typecheck:strict` | **0 errors** |
+| `lint --max-warnings=0` | **0 warnings** |
+| `npm test -- --runInBand` | **706 suites / 9123 tests, all passing** |
+| `audit:gate` | clean (no active deferrals) |
+
+No suite fails. There was never a pre-existing zod-4 breakage to diff
+against — that framing was itself downstream of the contaminated worktree.
 
 `npm run build` deliberately not run: it is not in CI's validate job and it
 clobbers `.next` under a live dev server.
@@ -139,7 +167,40 @@ Repair is deliberately not scripted. A and B are now self-healing through the
 product (the collaborator re-opens their link; the artist clicks Void again).
 Section C is the one to look at first: a live billed DocuSeal envelope over an
 editable sheet, which needs reconciling against the provider rather than a
-database patch. Its `sheet_edited_after_mint` column is the serious case.
+database patch.
+
+**CORRECTION (2026-11-29).** Section C's column used to be named
+`sheet_edited_after_mint` and computed as `(s.updated_at > e.created_at)`.
+That was wrong on every row, always: `split_sheets.updated_at` is never
+maintained anywhere in this schema (no `BEFORE UPDATE` trigger is ever
+attached to `split_sheets`, and no application write sets the column), so the
+comparison always evaluated to `false` — a named signal that nothing actually
+checked, the exact defect class CLAUDE.md's label-integrity note calls out.
+The column is now `identity_changed_after_mint` and compares each party's
+CURRENT `legal_name`/`pro`/`ipi`/`publishing_designee`/`administrator`
+against the identities captured in `esign_envelopes.party_identity_snapshot`
+at mint time — real evidence, not a timestamp nobody writes. `NULL` means no
+snapshot exists to compare against (read as unknown, not false); `TRUE` is
+the serious case.
+
+## A fifth defect found after this task shipped, fixed in the same branch
+
+**2026-11-29.** The approval-retry exemption described above under "The
+recovery paths" — letting an `approve` POST from an already-`approved` party
+re-run the consensus flip — had no sheet-status check of its own. On a sheet
+that had moved PAST `approved` into `esign_pending` or `executed`, the exact
+same request shape (party row already `approved`, every party already
+`approved`) reached the `allApproved` branch and re-issued `UPDATE
+split_sheets SET status = 'approved'` over a MINTED OR SIGNED document —
+unfreezing it. `app/api/approve/[token]/route.ts` now calls
+`assertEditable(sheet.status, false)` for both the approve and counter paths
+before the already-used guard runs, refusing with 409 on `esign_pending` or
+`executed`. Six new tests in
+`__tests__/split-sheet-unchecked-write-failures.test.ts`: a must-fail case
+per frozen status for both approve and counter, plus must-succeed partners
+on `pending_approval` and `draft` sheets — a refusal-only test proves
+nothing. Mutation-verified: removing the gate makes the four must-fail
+tests fail and only those four; restored, all 20 pass.
 
 ## Not done, and not claimed
 
