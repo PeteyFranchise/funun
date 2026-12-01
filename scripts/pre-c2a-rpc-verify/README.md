@@ -35,19 +35,28 @@ documents starting (same binaries, same running `pg_ctl` process at `/private/tm
 54329):
 
 ```bash
-cd /private/tmp/pgtest   # wherever that instance's node_modules (pg) live
-node -e "const {Client}=require('pg');(async()=>{const c=new Client({host:'/private/tmp/pgtest',port:54329,user:'postgres',database:'postgres'});await c.connect();await c.query('DROP DATABASE IF EXISTS \"preC2aTest\"');await c.query('CREATE DATABASE \"preC2aTest\"');await c.end()})()"
+# The only thing the repo lacks is the pg driver, which lives with the test
+# instance. Link it rather than adding a dependency (node_modules is ignored,
+# so this stays local):
+ln -sfn /private/tmp/pgtest/node_modules/pg node_modules/pg
 
-cp /path/to/repo/scripts/pre-c2a-rpc-verify/*.mjs .
-cp /path/to/repo/scripts/pre-c2a-rpc-verify/baseline.sql .
-export MIGRATIONS_DIR=/path/to/repo/supabase/migrations/
-export PGDATABASE=preC2aTest
-
-node run-all.mjs
+# Then run it IN PLACE, from the repo root:
+node scripts/pre-c2a-rpc-verify/run-all.mjs
 ```
 
-`run-all.mjs` itself recreates the database and re-applies the baseline before running every probe,
-so once the files are copied in, a single `node run-all.mjs` is enough for a repeat run.
+**Run it from the repo, and do not copy the scripts elsewhere.** `apply.mjs`
+resolves the migrations directory relative to its own file location, and
+`run-all.mjs` holds the scratch database name as a literal. Neither is
+configurable through the environment any more, because both were real CodeQL
+injection flows (`js/path-injection` and `js/sql-injection`) and `main`'s
+ruleset blocks a merge on any high alert. An earlier version of this file told
+you to copy the `.mjs` files into `/private/tmp/pgtest` and point
+`MIGRATIONS_DIR` at the repo; that workflow no longer resolves. The comments at
+the top of each constant say the same thing, so the constraint survives a
+future tidy-up.
+
+`run-all.mjs` recreates the `preC2aTest` database and re-applies the baseline
+itself before every probe, so a repeat run is just the single command above.
 
 ## The probes
 

@@ -9,7 +9,14 @@ import { readFileSync } from 'node:fs'
 
 const PGHOST = process.env.PGHOST ?? '/private/tmp/pgtest'
 const PGPORT = Number(process.env.PGPORT ?? 54329)
-const PGDATABASE = process.env.PGDATABASE ?? 'preC2aTest'
+// The scratch database name is a LITERAL and must stay one. It is
+// interpolated into DROP DATABASE / CREATE DATABASE below, and PostgreSQL has
+// no parameter form for an identifier, so an environment-sourced name is a
+// genuine SQL-injection flow rather than a theoretical one (CodeQL
+// js/sql-injection, and main's ruleset blocks a merge at high_or_higher).
+// Do not make this configurable. PGHOST and PGPORT stay overridable because
+// they only ever reach a connection config, never a query string.
+const PGDATABASE = 'preC2aTest'
 
 const admin = new Client({ host: PGHOST, port: PGPORT, user: 'postgres', database: 'postgres' })
 await admin.connect()

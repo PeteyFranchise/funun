@@ -1,7 +1,12 @@
 import { Client } from 'pg'
 import { readFileSync } from 'node:fs'
 
-const M = process.env.MIGRATIONS_DIR ?? new URL('../../supabase/migrations/', import.meta.url).pathname
+// Resolved from this module's own location and never from the environment:
+// the result is concatenated into a readFileSync path and the file's contents
+// are then executed as SQL, so an env-sourced directory is both
+// js/path-injection and a route to running arbitrary SQL. Do not make this
+// configurable.
+const M = new URL('../../supabase/migrations/', import.meta.url).pathname
 const files = [
   '066_split_sheet_identity_foundation.sql',
   '079_project_membership_auto.sql',
