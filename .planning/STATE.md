@@ -4,11 +4,11 @@ milestone: v1.2
 milestone_name: "— Wave 4: The Green Room"
 current_phase: 50.5
 current_phase_name: buyer-song-unit
-status: "PHASE 50.5 (Buyer Song Unit) is the active phase and the blocking gate on the rest of Phase 50 (NO-GO D-15). Plans are at REVISION 9, split across four files (01 = Tasks 1-4 ending at the migration gate, 02 = Tasks 5-15, 03 = the handback-gated integrations, 04 = backfill proof plus CONTRACT 250). The fourth plan exists because revision 8 placed CONTRACT 250 in plan 02 while its dual-writers sat in plan 03, which depends on plan 02 — a dependency cycle. THE WRITE-FREEZE HANDBACK HAS HAPPENED (e15b855d, 2026-11-21) and all ten Codex-owned paths are released; seven consecutive reviews had answered that question no, and plan 03's hard gate is now satisfied. Task 3 GO (c24efd20). Task 1 partial (cfafba74). Task 2 complete and reviewed. Task 16 complete at e15b855d and verified by three separate mutations on 2026-11-22, not by reading the handback summary. Withholding behavioural coverage is 14 of 14 surfaces, every one independently mutation-verified, with the inventory lock excluded from the count (it was 5 of 14 on 2026-11-21, and a first sweep misread it as 14 of 14 because one blanket assertion was failing for most flags). Both HIGH staff findings, the catalogue empty-state MEDIUM, the mis-named inventory test and the five non-frozen Task 2 items are closed. MIGRATION LEDGER: 243 is ABANDONED, 244-247 are on origin/main and are NOT ancestors of this branch, so 248 = expand, 249 = S5d, 250 = contract. Dependency repair sits on deps/audit-repair as PR 207 and clears both critical advisories; until it merges, CI validate fails on EVERY PR in the repo, not only on that branch. REMAINING IN 50.5: plan 03 Tasks 17 (dual-write) and 18 (execution and payment gates), the 50.5A-E decomposition the portfolio assessment recommended, and the owner browser UAT of the catalogue empty state."
-stopped_at: "MIGRATIONS 248, 251, 252, 253 ARE APPLIED IN PRODUCTION (2026-11-28, owner-pushed after six review rounds). The write boundary is VERIFIED against the real database on both halves: all 20 tables owned by funun_crate_evidence grant service_role SELECT and nothing else, AND all 20 have RLS enabled with ZERO policies, so no browser role can read a row regardless of grants. Both feature flags remain FALSE and no code path touches any of it. Two applies failed first and rolled back whole, both because the scratch harness was kinder than production (uuid-ossp in public; ALTER ROLE NOSUPERUSER needing superuser); the harness now applies as a non-superuser migration_runner, which would have caught both in seconds. 50.5B IS MERGED to main at faebbba5 (2026-11-29) - validate passed in 2m50s, and the merge was blocked only by two high CodeQL alerts in the scratch harness (js/path-injection and js/sql-injection on MIGRATIONS_DIR flowing into readFileSync then c.query), dismissed as 'used in tests' after a Codex review confirmed a path sanitiser would be cosmetic for the SQL half. ZOD 4 IS ALSO MERGED, at 09fa4fd3 (2026-11-29, PR 215), which EMPTIES the audit:gate deferral list - the dependency-repair blocker that gated six weeks of work is CLOSED, three weeks before the 2026-12-21 expiry. Its one Vercel failure was next/font failing to reach Google for Inter during the build, not application code; a clean redeploy passed all six checks. 50.5A BROWSER UAT: PASSED - owner-asserted 2026-11-29. Not independently verifiable here: there is no jsdom in this repo, so no test can observe the rendered empty state. Recorded as owner sign-off, not as a machine-checked fact. 50.5C1 IS BUILT (e830b1d1, branch exec/50.5C): the pure clearance authority, two files, 989 lines, no database and no migration, shipped dark with both flags still false. Gate green including 702 suites / 9077 tests, and verified by five source mutations rather than by reading the executor's report. 50.5C2 IS SPLIT THREE WAYS (50.5C2-DECOMPOSITION.md) after Codex NO-GO'd my add/remove rule and I verified the counterexample in source: has_sample flips false to true at tracks/[trackId]/route.ts:43-45 and stage3.ts:284 reads 'if (!t.has_sample) continue', so ADDING evidence makes clearance WORSE and event direction does not predict assessment direction. The replacement is one path for all six producers: a durable per-song invalidation written in the evidence mutation's own transaction, queued reassessment, and an assessment usable only when every committed invalidation is explicitly covered. NEXT: (1) C2a, the invalidation ledger plus triggers, needs NO further owner input and is the next buildable slice; (2) capture activation remains NO-GO, needing executable route coverage for the idempotent admit retry, which has only static assertions today. OWNER DECISION STILL NEEDED, for C2b only: how long a reassessment may remain uncovered before it is escalated rather than silently retried, since a terminal failure pins a song at Clearance required forever and nothing surfaces that. UNRESOLVED IN THE C2a PLAN: there is no enforced maximum songs per project, so the fan-out bound must be stated or admitted absent rather than assumed. UNVERIFIED: whether Supabase's migration role owns schema public - the baseline assumes it. STILL OPEN, unrelated: the four cover images on /sync are real album art of unknown provenance."
+status: "PHASE 50.5 (Buyer Song Unit) is the active phase and the blocking gate on the rest of Phase 50 (NO-GO D-15). Plans are at REVISION 9, split across four files (01 = Tasks 1-4 ending at the migration gate, 02 = Tasks 5-15, 03 = the handback-gated integrations, 04 = backfill proof plus CONTRACT 250). The fourth plan exists because revision 8 placed CONTRACT 250 in plan 02 while its dual-writers sat in plan 03, which depends on plan 02 — a dependency cycle. THE WRITE-FREEZE HANDBACK HAS HAPPENED (e15b855d, 2026-11-21) and all ten Codex-owned paths are released; seven consecutive reviews had answered that question no, and plan 03's hard gate is now satisfied. Task 3 GO (c24efd20). Task 1 partial (cfafba74). Task 2 complete and reviewed. Task 16 complete at e15b855d and verified by three separate mutations on 2026-11-22, not by reading the handback summary. Withholding behavioural coverage is 14 of 14 surfaces, every one independently mutation-verified, with the inventory lock excluded from the count (it was 5 of 14 on 2026-11-21, and a first sweep misread it as 14 of 14 because one blanket assertion was failing for most flags). Both HIGH staff findings, the catalogue empty-state MEDIUM, the mis-named inventory test and the five non-frozen Task 2 items are closed. MIGRATION LEDGER: 243 is ABANDONED, 244-247 are on origin/main and are NOT ancestors of this branch, so 248 = expand, 249 = S5d, 250 = contract. Dependency repair sits on deps/audit-repair as PR 207 and clears both critical advisories; until it merges, CI validate fails on EVERY PR in the repo, not only on that branch. [CORRECTION 2026-12-01: PR 207 merged long since, and zod 4 (PR 215) emptied the deferral list. A NEW repo-wide audit:gate failure appeared and was fixed on 2026-12-01: cross-spawn 7.0.6, GHSA-ghv9-86vm-4v8m (critical), patched to 7.1.2 in PR #230 at 67f72f1b. audit:gate is clean as of d30296cf. Note the recurring shape: audit:gate runs npm audit with NO --omit=dev at threshold high, so a dev-only advisory blocks every PR in the repo.] REMAINING IN 50.5: plan 03 Tasks 17 (dual-write) and 18 (execution and payment gates), the 50.5A-E decomposition the portfolio assessment recommended, and the owner browser UAT of the catalogue empty state."
+stopped_at: "MIGRATIONS 248, 251, 252, 253 ARE APPLIED IN PRODUCTION (2026-11-28, owner-pushed after six review rounds). The write boundary is VERIFIED against the real database on both halves: all 20 tables owned by funun_crate_evidence grant service_role SELECT and nothing else, AND all 20 have RLS enabled with ZERO policies, so no browser role can read a row regardless of grants. Both feature flags remain FALSE and no code path touches any of it. Two applies failed first and rolled back whole, both because the scratch harness was kinder than production (uuid-ossp in public; ALTER ROLE NOSUPERUSER needing superuser); the harness now applies as a non-superuser migration_runner, which would have caught both in seconds. 50.5B IS MERGED to main at faebbba5 (2026-11-29) - validate passed in 2m50s, and the merge was blocked only by two high CodeQL alerts in the scratch harness (js/path-injection and js/sql-injection on MIGRATIONS_DIR flowing into readFileSync then c.query), dismissed as 'used in tests' after a Codex review confirmed a path sanitiser would be cosmetic for the SQL half. ZOD 4 IS ALSO MERGED, at 09fa4fd3 (2026-11-29, PR 215), which EMPTIES the audit:gate deferral list - the dependency-repair blocker that gated six weeks of work is CLOSED, three weeks before the 2026-12-21 expiry. Its one Vercel failure was next/font failing to reach Google for Inter during the build, not application code; a clean redeploy passed all six checks. 50.5A BROWSER UAT: PASSED - owner-asserted 2026-11-29. Not independently verifiable here: there is no jsdom in this repo, so no test can observe the rendered empty state. Recorded as owner sign-off, not as a machine-checked fact. 50.5C1 IS BUILT (e830b1d1, branch exec/50.5C): the pure clearance authority, two files, 989 lines, no database and no migration, shipped dark with both flags still false. Gate green including 702 suites / 9077 tests, and verified by five source mutations rather than by reading the executor's report. 50.5C2 IS SPLIT THREE WAYS (50.5C2-DECOMPOSITION.md) after Codex NO-GO'd my add/remove rule and I verified the counterexample in source: has_sample flips false to true at tracks/[trackId]/route.ts:43-45 and stage3.ts:284 reads 'if (!t.has_sample) continue', so ADDING evidence makes clearance WORSE and event direction does not predict assessment direction. The replacement is one path for all six producers: a durable per-song invalidation written in the evidence mutation's own transaction, queued reassessment, and an assessment usable only when every committed invalidation is explicitly covered. NEXT: (1) C2a, the invalidation ledger plus triggers, needs NO further owner input and is the next buildable slice; (2) capture activation remains NO-GO, needing executable route coverage for the idempotent admit retry, which has only static assertions today. [CORRECTION 2026-12-01: C2a was NOT the next buildable slice. The pre-C2a RPC slice went first, and its Task 1 shipped as migration 255 at d30296cf (PR #231). C2a is now migration 256, not 254 -- 254 went to D-21 on 2026-11-29 and 255 to this slice. THE ACTUAL NEXT BUILDABLE WORK is Task 2 of the RPC slice (the four split-sheet routes call the five new RPCs); nothing calls them today, so migration 255 is inert, and it is committed but NOT APPLIED. C2a also remains behind its activation gate, whose first condition D-21 closed and whose second -- classifying existing null track_id rows -- is still open by design.] OWNER DECISION STILL NEEDED, for C2b only: how long a reassessment may remain uncovered before it is escalated rather than silently retried, since a terminal failure pins a song at Clearance required forever and nothing surfaces that. UNRESOLVED IN THE C2a PLAN: there is no enforced maximum songs per project, so the fan-out bound must be stated or admitted absent rather than assumed. UNVERIFIED: whether Supabase's migration role owns schema public - the baseline assumes it. STILL OPEN, unrelated: the four cover images on /sync are real album art of unknown provenance."
 
-last_updated: "2026-11-29T07:40:00.000Z"
-last_activity: 2026-11-29
+last_updated: "2026-12-01T00:00:00.000Z"
+last_activity: 2026-12-01
 progress:
   total_phases: 50
   completed_phases: 39
@@ -33,6 +33,74 @@ See: .planning/PROJECT.md (updated 2026-07-03)
 > **[Updated 2026-11-20.]** That sentence described the pointer as it stood on 2026-09-13. Phases 39 and 40 have since shipped and the frontmatter pointer is now Phase 50.5. Phase 31.2 is still genuinely unfinished on the same terms — its owner checkpoint/UAT is deferred to organic beta — and this record stands.
 
 ## Current Position
+
+### UPDATE 2026-12-01 — the pre-C2a RPC slice shipped Task 1; C2a is 256, not 254
+
+**Two merges to `main`, now at `d30296cf`.**
+
+| commit | PR | what |
+|---|---|---|
+| `67f72f1b` | #230 | `cross-spawn` 7.0.6 → 7.1.2, clearing GHSA-ghv9-86vm-4v8m (critical) |
+| `d30296cf` | #231 | `255_pre_c2a_split_sheet_transactional_rpcs.sql` plus its probe harness |
+
+**#230 first, because `audit:gate` was red repo-wide.** `cross-spawn@7.0.6` sits in the vulnerable
+range of a critical command-injection advisory. It is dev-only (absent from the `--omit=dev` tree,
+pulled in by `eslint`, `execa` and `foreground-child`) and Windows-only in effect, but `audit:gate`
+runs `npm audit --json` with **no** `--omit=dev` at threshold high, so it failed CI on `main` and on
+every open PR regardless of what those branches touched. All three dependents accept `^7`, so the
+whole fix is three lines of one lockfile entry. Patched rather than deferred: `AUDIT_DEFERRALS`
+stays deliberately empty, and a deferral is for an advisory with no fix.
+
+**#231 is Task 1 of the pre-C2a RPC slice: FIVE `SECURITY INVOKER` RPCs, not the four the plan
+described.** `split_sheet_approve_or_counter`, `split_sheet_send_for_approval`,
+`split_sheet_prepare_mint`, `split_sheet_finalize_mint`, `split_sheet_finalize_void`. All with
+`SET search_path = ''`, revoked from `PUBLIC, anon, authenticated`, granted to `service_role` only.
+
+**The fifth RPC exists because a Codex review returned a NO-GO.** Finding C-1: the original design
+rendered the e-sign PDF **before** taking the row locks, so a sheet edited mid-mint could receive a
+billed envelope describing splits nobody agreed to. `prepare_mint` now locks first and persists a
+digest over the sheet title and each party's id, name, email, role and split; `finalize_mint`
+recomputes it under the same locks and refuses with `snapshot_stale`. Call order is
+`prepare_mint` → render → provider → `finalize_mint`, and it is not interchangeable. Eight further
+findings (M-1..M-5, L-1..L-3) closed in the same commit; M-5, notification durability, is
+documented rather than built and is called out as such.
+
+**Verified independently after the executor reported, not from its report.** The C-1 guard is
+mutation-verified in the way that matters: disarming it does not merely change an outcome string,
+it writes a real envelope over a changed sheet, and the probe catches that consequence while its
+must-succeed control still passes. Gate: `security:migrations:verify` PASS, `typecheck:strict`
+clean, `lint` clean at `--max-warnings=0`, **709 suites / 9160 tests**, `audit:gate` clean, all
+probes green against embedded PostgreSQL 17.
+
+**NOT DONE, and not claimed.** Tasks 2 (routes call the RPCs), 3 (void intent) and 4 (tests) are not
+started. **No route calls any of the five RPCs**, so they are inert. **Migration 255 is committed
+but NOT APPLIED** to any database; that push is the owner's.
+
+**The merge was blocked by CodeQL, and the reason is worth recording.** `main` is protected by a
+*ruleset* ("Beta main security gates"), not legacy branch protection, so `/branches/main/protection`
+returns 404 and reads as unprotected. That ruleset carries a `code_scanning` rule at
+`security_alerts_threshold: high_or_higher` with **no bypass actors**, so `validate` passing is not
+sufficient. Five high alerts in the probe harness blocked it. Two had teeth and were fixed in
+`ffdcaf3a` (the scratch database name was read from `process.env` and interpolated into
+`DROP DATABASE`, and the migrations directory was env-sourced into a `readFileSync` path whose
+contents are executed as SQL); the remaining three reduced to two `query(readFileSync(...))` flows
+that cannot be engineered away, since `run-all.mjs` reads a FIXED repo-local `baseline.sql` and is
+still flagged. Those two were dismissed "used in tests", matching the owner's existing disposition
+of the same two rules on `scripts/crate-scratch-verify/apply.mjs` and
+`scripts/d21-migration-254-verify/apply.mjs`.
+
+**C2a IS 256. Its plan said 254, which was already taken.** `50.5C2a-PLAN.md` named
+`254_crate_clearance_invalidations.sql` in its frontmatter, `files_modified`, test name and verify
+script, and said "C2a may use 254" — while 254 had shipped as D-21's
+`254_split_sheet_attachments_name_their_songs.sql`. Executing it would have collided with a shipped
+migration. Corrected this session along with two other errors in that document: its activation
+gate's **first** condition is now closed by D-21 (the whole-release default is gone, enforced by
+`254`'s `CHECK (track_id IS NOT NULL) NOT VALID`), its **second** is still open (existing null rows
+are unclassified by design, so the gate stands), and it counted **two** attach surfaces where there
+are **three** (`ContractLocker.tsx` is the third).
+
+**NEXT:** Task 2 of the RPC slice, which is what makes the RPCs live. C2a stays NO-GO behind its
+activation gate.
 
 ### UPDATE 2026-11-23 — the handback landed, coverage is complete, and CI is the gate
 

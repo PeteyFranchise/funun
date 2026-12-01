@@ -5,7 +5,7 @@
 // the ones its own SQL names.
 //
 // split_sheet_finalize_mint with is_fast_lane=true is chosen deliberately:
-// it is the one call among the four that can touch every reachable
+// it is the one call among the five that can touch every reachable
 // participant in a single invocation --
 //   split_sheet_parties  (fast-lane backfill: approval_status -> approved)
 //   split_sheets          (freeze to esign_pending)
@@ -17,9 +17,9 @@
 //
 // work_diary_events is the sixth table the plan's gate names and is
 // asserted here too, as an always-zero-delta table: VERIFIED NOT
-// REACHABLE by any of the four RPCs in this migration, because its only
+// REACHABLE by any of the five RPCs in this migration, because its only
 // writer (138's trg_capture_split_sheet_party) fires on INSERT ON
-// split_sheet_parties, and none of the four RPCs ever inserts a party row.
+// split_sheet_parties, and none of the five RPCs ever inserts a party row.
 // The plan's "where reached" qualifier is honoured by checking it stays
 // unreached rather than by omitting it.
 //
