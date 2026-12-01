@@ -315,7 +315,20 @@ async function claimRow(sheetId) {
     )).rows[0]
     if (began.outcome !== 'ok') fail('Test 5c setup: begin_provider_mint (session A, uncommitted) did not return ok: ' + JSON.stringify(began))
 
+    // Session-level safety net, NOT the thing under test. The functions'
+    // own `SET LOCAL lock_timeout = '3s'` is what is actually being
+    // verified here, and in the healthy case it fires first (3s < 10s) so
+    // this statement_timeout never trips. It exists only so that if that
+    // guard regresses -- is removed from the function body, or a future
+    // edit drops the SET LOCAL -- session B blocks on the open row lock
+    // FOREVER instead of returning an error, and this test would hang
+    // rather than fail (the exact H-3 defect this probe closes). A bounded
+    // 57014 is a distinguishable, fast FAIL; an unbounded hang is a CI
+    // timeout that reads as flakiness and never names the cause.
+    await sessionB.query("SET statement_timeout = '10s'")
+
     let caught = null
+    const startedAt = Date.now()
     try {
       await sessionB.query(
         `SELECT * FROM public.split_sheet_approve_or_counter($1,'counter',$2)`,
@@ -325,13 +338,16 @@ async function claimRow(sheetId) {
     } catch (e) {
       caught = e
     }
+    const elapsedMs = Date.now() - startedAt
 
     if (caught && caught.code === '55P03') {
-      ok("Test 5c: session B's counter blocks on the still-open session A and then loses cleanly on lock_timeout (55P03)")
+      ok(`Test 5c: session B's counter blocks on the still-open session A and then loses cleanly on lock_timeout (55P03) after ${elapsedMs}ms`)
+    } else if (caught && caught.code === '57014') {
+      fail(`Test 5c: session B's counter hit the statement_timeout safety net (57014) after ${elapsedMs}ms instead of the function's own lock_timeout (55P03) -- the function's SET LOCAL lock_timeout is missing or no longer fires, so without this safety net the test would have hung forever rather than failed`)
     } else if (caught && caught.code === '40P01') {
-      fail("Test 5c: session B's counter raised a DEADLOCK (40P01) -- the shared lock order between these functions is broken")
+      fail(`Test 5c: session B's counter raised a DEADLOCK (40P01) after ${elapsedMs}ms -- the shared lock order between these functions is broken`)
     } else {
-      fail('Test 5c: expected error code 55P03, got: ' + JSON.stringify(caught && { code: caught.code, message: caught.message }))
+      fail(`Test 5c: expected error code 55P03, got: ${JSON.stringify(caught && { code: caught.code, message: caught.message })} after ${elapsedMs}ms`)
     }
 
     await sessionA.query('COMMIT')
