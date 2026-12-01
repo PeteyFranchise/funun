@@ -1,0 +1,47 @@
+// Orchestrator: recreate the scratch database, apply the baseline + the
+// real migration files (066, 079, 216, 237, then 255 under test), then run
+// every probe in order, stopping at the first failure. Mirrors
+// scripts/d21-migration-254-verify/run-all.mjs and
+// scripts/crate-scratch-verify/run-all.mjs.
+import { execSync } from 'node:child_process'
+import { Client } from 'pg'
+import { readFileSync } from 'node:fs'
+
+const PGHOST = process.env.PGHOST ?? '/private/tmp/pgtest'
+const PGPORT = Number(process.env.PGPORT ?? 54329)
+// The scratch database name is a LITERAL and must stay one. It is
+// interpolated into DROP DATABASE / CREATE DATABASE below, and PostgreSQL has
+// no parameter form for an identifier, so an environment-sourced name is a
+// genuine SQL-injection flow rather than a theoretical one (CodeQL
+// js/sql-injection, and main's ruleset blocks a merge at high_or_higher).
+// Do not make this configurable. PGHOST and PGPORT stay overridable because
+// they only ever reach a connection config, never a query string.
+const PGDATABASE = 'preC2aTest'
+
+const admin = new Client({ host: PGHOST, port: PGPORT, user: 'postgres', database: 'postgres' })
+await admin.connect()
+await admin.query(`DROP DATABASE IF EXISTS "${PGDATABASE}"`)
+await admin.query(`CREATE DATABASE "${PGDATABASE}"`)
+await admin.end()
+
+const db = new Client({ host: PGHOST, port: PGPORT, user: 'postgres', database: PGDATABASE })
+await db.connect()
+await db.query(readFileSync(new URL('./baseline.sql', import.meta.url), 'utf8'))
+await db.end()
+
+const steps = [
+  'apply.mjs',
+  'probe-happy-paths.mjs',
+  'probe-lifecycle-gate.mjs',
+  'probe-cas.mjs',
+  'probe-rollback.mjs',
+  'probe-c1-findings.mjs',
+]
+for (const s of steps) {
+  console.log('── ' + s + ' ──')
+  execSync('node ' + new URL(s, import.meta.url).pathname, {
+    stdio: 'inherit',
+    env: { ...process.env, PGHOST, PGPORT: String(PGPORT), PGDATABASE },
+  })
+}
+console.log('\nAll steps passed.')
