@@ -170,7 +170,7 @@ ALTER TABLE public.esign_mint_claims
   ADD COLUMN IF NOT EXISTS prepared_at TIMESTAMPTZ;
 
 COMMENT ON COLUMN public.esign_mint_claims.agreement_digest IS
-  'sha256(hex) over the sheet title and every party''s id/name/email/role/split_percentage, as locked by split_sheet_prepare_mint. split_sheet_finalize_mint recomputes this under the same locks and refuses (outcome snapshot_stale) if it no longer matches -- the direct fix for review finding C-1. Deliberately does NOT cover legal_name/pro/ipi/publishing_designee/administrator: those are resolved live by resolvePartyIdentitiesForSheet() in TypeScript (collaborator claims, user_profiles overlays), and a second SQL re-implementation of that resolution would be the exact multiple-sources-of-truth defect migration 228 fixed. That drift has its own existing gate (the route''s identityDriftSinceLastAction check, run fresh immediately before prepare).';
+  'sha256(hex) over every split_sheets field the rendered PDF prints -- song_name, artist_name, album_project_title, record_label -- plus every party''s id/name/email/role/split_percentage, as locked by split_sheet_prepare_mint. The three descriptive columns were added 2026-12-01 after a route survey found the PDF prints them while the digest did not cover them, so an edit in the prepare/render/finalize window produced a billed envelope whose signed document disagreed with the sheet and finalize still returned ok. split_sheet_finalize_mint recomputes this under the same locks and refuses (outcome snapshot_stale) if it no longer matches -- the direct fix for review finding C-1. Deliberately does NOT cover legal_name/pro/ipi/publishing_designee/administrator: those are resolved live by resolvePartyIdentitiesForSheet() in TypeScript (collaborator claims, user_profiles overlays), and a second SQL re-implementation of that resolution would be the exact multiple-sources-of-truth defect migration 228 fixed. That drift has its own existing gate (the route''s identityDriftSinceLastAction check, run fresh immediately before prepare).';
 COMMENT ON COLUMN public.esign_mint_claims.required_party_ids IS
   'Every split_sheet_parties.id on this sheet, ascending, as locked by split_sheet_prepare_mint. split_sheet_finalize_mint validates p_signers against this exact set: one signer per id, no missing, no duplicate, no id from a different sheet (impossible by construction, since this array is built from THIS sheet''s locked rows).';
 COMMENT ON COLUMN public.esign_mint_claims.party_identity_snapshot IS
@@ -726,6 +726,20 @@ BEGIN
   SELECT pg_catalog.encode(
     extensions.digest(
       v_sheet.song_name || '|' ||
+      -- The three descriptive split_sheets columns the rendered PDF prints
+      -- alongside the splits (renderSplitSheet's artistName, albumProjectTitle
+      -- and recordLabel, built into agreementInput by mint-envelope). Omitting
+      -- them let an edit in the prepare -> render -> finalize window produce a
+      -- BILLED, recorded envelope whose signed document named a different
+      -- artist, album or label than the sheet held, with split_sheet_finalize_mint
+      -- still returning 'ok'. No money moved, splits and party identity being
+      -- covered already, but the signed document is the artifact C-1 exists to
+      -- protect. coalesce because all three are nullable TEXT (063:50-52) and a
+      -- NULL anywhere in a || chain makes the WHOLE digest NULL -- which would
+      -- compare equal on both sides and silently disarm the check.
+      coalesce(v_sheet.artist_name, '') || '|' ||
+      coalesce(v_sheet.album_project_title, '') || '|' ||
+      coalesce(v_sheet.record_label, '') || '|' ||
       string_agg(
         p.id::text || ':' || p.name || ':' || coalesce(p.email, '') || ':' ||
         coalesce(p.role, '') || ':' || p.split_percentage::text,
@@ -951,6 +965,20 @@ BEGIN
   SELECT pg_catalog.encode(
     extensions.digest(
       v_sheet.song_name || '|' ||
+      -- The three descriptive split_sheets columns the rendered PDF prints
+      -- alongside the splits (renderSplitSheet's artistName, albumProjectTitle
+      -- and recordLabel, built into agreementInput by mint-envelope). Omitting
+      -- them let an edit in the prepare -> render -> finalize window produce a
+      -- BILLED, recorded envelope whose signed document named a different
+      -- artist, album or label than the sheet held, with split_sheet_finalize_mint
+      -- still returning 'ok'. No money moved, splits and party identity being
+      -- covered already, but the signed document is the artifact C-1 exists to
+      -- protect. coalesce because all three are nullable TEXT (063:50-52) and a
+      -- NULL anywhere in a || chain makes the WHOLE digest NULL -- which would
+      -- compare equal on both sides and silently disarm the check.
+      coalesce(v_sheet.artist_name, '') || '|' ||
+      coalesce(v_sheet.album_project_title, '') || '|' ||
+      coalesce(v_sheet.record_label, '') || '|' ||
       string_agg(
         p.id::text || ':' || p.name || ':' || coalesce(p.email, '') || ':' ||
         coalesce(p.role, '') || ':' || p.split_percentage::text,

@@ -112,6 +112,17 @@ CREATE TABLE public.split_sheets (
   vault_project_id  UUID REFERENCES public.vault_projects ON DELETE SET NULL,
   work_id           UUID REFERENCES public.works ON DELETE SET NULL,
   song_name         TEXT NOT NULL,
+  -- Added 2026-12-01. These three came from 063:50-52 and were missing from
+  -- this hand-written baseline, so the harness could not exercise the real
+  -- split_sheets at all. They are not decoration: renderSplitSheet prints all
+  -- three into the signed PDF, and migration 255's agreement_digest now covers
+  -- them, so without them split_sheet_prepare_mint fails at runtime with a
+  -- plpgsql datum-type error rather than running. A baseline that has drifted
+  -- from the schema under test verifies the wrong thing, which is the standing
+  -- lesson here; this one at least failed loudly instead of passing green.
+  artist_name         TEXT,
+  album_project_title TEXT,
+  record_label        TEXT,
   status            TEXT NOT NULL DEFAULT 'draft'
                     CHECK (status IN ('draft', 'pending_approval', 'approved', 'countered', 'esign_pending', 'executed')),
   all_approved_at   TIMESTAMPTZ,
