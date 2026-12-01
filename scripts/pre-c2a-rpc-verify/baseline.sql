@@ -48,6 +48,40 @@
 -- (crate-scratch-verify's own lesson: uuid-ossp lives in `extensions` in
 -- production, not `public`).
 
+-- Added 2026-12-01 per the H-1 harness-coverage finding
+-- (REVIEW-261201-fence-adversarial.md). Migration 255's GRANT/REVOKE
+-- statements target service_role, anon and authenticated by name, but
+-- this baseline never created them -- they were only ever present as
+-- CLUSTER-level state (roles are cluster-wide in Postgres, so they
+-- survive `DROP DATABASE` / `CREATE DATABASE` and outlive this scratch
+-- database being torn down and rebuilt). That made the whole harness
+-- quietly dependent on out-of-band state on this one developer's local
+-- instance: on a fresh machine (or a fresh CI runner) `GRANT EXECUTE ...
+-- TO service_role` inside migration 255 would ERROR with "role
+-- service_role does not exist" and apply.mjs would fail before any probe
+-- ever ran. Created directly here so the harness is reproducible from
+-- nothing. `CREATE ROLE` has no IF NOT EXISTS form, and roles are
+-- cluster-wide, so a bare CREATE ROLE would itself fail the second time
+-- this file runs on a machine that already has them -- hence the
+-- existence check. NOLOGIN: nothing in this harness authenticates AS
+-- these roles over a real connection; every probe calls the RPCs via
+-- SET ROLE from a postgres superuser session (see probe-privileges.mjs).
+-- service_role gets BYPASSRLS to match production, measured live against
+-- the real database on 2026-12-01 (service_role there has rolbypassrls).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    CREATE ROLE service_role NOLOGIN BYPASSRLS;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    CREATE ROLE anon NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    CREATE ROLE authenticated NOLOGIN;
+  END IF;
+END
+$$;
+
 CREATE SCHEMA IF NOT EXISTS auth;
 CREATE TABLE auth.users (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), email TEXT);
 
@@ -262,6 +296,28 @@ DROP TRIGGER IF EXISTS trg_capture_split_sheet_party ON public.split_sheet_parti
 CREATE TRIGGER trg_capture_split_sheet_party
   AFTER INSERT ON public.split_sheet_parties
   FOR EACH ROW EXECUTE FUNCTION public.capture_split_sheet_party_event();
+
+-- ─── Table-level grants for service_role ────────────────────────────────
+-- Found while building probe-privileges.mjs for H-1, same shape as the
+-- role-creation reproducibility hole above: this harness was passing
+-- every function call under the postgres superuser, which bypasses ALL
+-- table-level ACLs, so nothing here ever surfaced that service_role had
+-- no table-level privileges at all. Measured directly: running
+-- split_sheet_approve_or_counter as `service_role` (SET ROLE) without
+-- this grant fails with "permission denied for table split_sheet_parties"
+-- (42501) at the function's FIRST SELECT -- a fixture gap, not a defect
+-- in migration 255, because that is not the privilege check this probe
+-- is verifying. Real Supabase projects grant service_role blanket table
+-- access this way (it is how service_role can act as the application's
+-- privileged backend role while anon/authenticated stay RLS-gated), so
+-- this restores parity with production rather than inventing a new grant
+-- migration 255 itself does not make. ALTER DEFAULT PRIVILEGES covers
+-- esign_mint_claims, created later by migration 216 (applied by
+-- apply.mjs AFTER this file runs) -- without it, that one table would
+-- silently fall back to no grant and reintroduce the same gap one table
+-- at a time as migrations are added upstream of 255.
+GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO service_role;
 
 -- ─── Seed data the probes use ───────────────────────────────────────────
 INSERT INTO auth.users (id) VALUES

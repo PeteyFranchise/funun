@@ -40,6 +40,15 @@ const steps = [
   'probe-cas.mjs',
   'probe-rollback.mjs',
   'probe-c1-findings.mjs',
+  // Declarative + behavioural EXECUTE-privilege check (H-1,
+  // REVIEW-261201-fence-adversarial.md). Runs as both service_role and
+  // authenticated/anon via SET ROLE, so this is the only step that
+  // exercises the migration's GRANT/REVOKE as the grant, rather than
+  // every other probe above calling these RPCs as the postgres
+  // superuser. Placed after probe-c1-findings.mjs and before the
+  // concurrency suite so a privilege regression fails fast, before the
+  // slower session-pair tests below run.
+  'probe-privileges.mjs',
   // The eight required concurrency tests at the mint/counter billing
   // boundary, registered last. Added 2026-12-01, same ruling as above.
   'probe-mint-counter-fence.mjs',
