@@ -47,8 +47,8 @@ async function newParty(sheetId, collaboratorId, pct, approvalStatus = 'pending'
   const pA = await newParty(sheet, COLLAB_A, 60)
   const pB = await newParty(sheet, COLLAB_B, 40)
   const { rows } = await c.query(
-    'SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,NULL)',
-    [sheet, INITIATOR, expIso()]
+    'SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,$4)',
+    [sheet, INITIATOR, expIso(), 'draft']
   )
   if (rows.length === 2 && rows.every(r => r.outcome === 'ok' && r.approval_token?.length === 64)) {
     ok('send_for_approval happy path: two 64-char tokens, outcome ok')
@@ -64,8 +64,8 @@ async function newParty(sheetId, collaboratorId, pct, approvalStatus = 'pending'
 {
   const sheet = await newSheet('draft')
   const { rows } = await c.query(
-    'SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,NULL)',
-    [sheet, INITIATOR, expIso()]
+    'SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,$4)',
+    [sheet, INITIATOR, expIso(), 'draft']
   )
   if (rows.length === 1 && rows[0].outcome === 'empty') ok('send_for_approval refuses a sheet with no parties')
   else fail('send_for_approval did not refuse an empty sheet: ' + JSON.stringify(rows))
@@ -76,7 +76,7 @@ async function newParty(sheetId, collaboratorId, pct, approvalStatus = 'pending'
   const sheet = await newSheet('draft')
   const pA = await newParty(sheet, COLLAB_A, 60)
   const pB = await newParty(sheet, COLLAB_B, 40)
-  const sent = await c.query('SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,NULL)', [sheet, INITIATOR, expIso()])
+  const sent = await c.query('SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,$4)', [sheet, INITIATOR, expIso(), 'draft'])
   const tokenA = sent.rows.find(r => r.party_id === pA).approval_token
   const tokenB = sent.rows.find(r => r.party_id === pB).approval_token
 
@@ -110,7 +110,7 @@ async function newParty(sheetId, collaboratorId, pct, approvalStatus = 'pending'
 {
   const sheet = await newSheet('draft')
   const pA = await newParty(sheet, COLLAB_A, 100)
-  const sent = await c.query('SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,NULL)', [sheet, INITIATOR, expIso()])
+  const sent = await c.query('SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,$4)', [sheet, INITIATOR, expIso(), 'draft'])
   const token = sent.rows[0].approval_token
   await c.query('SELECT * FROM public.split_sheet_approve_or_counter($1,$2,$3)', [token, 'counter', 30])
   const second = (await c.query('SELECT * FROM public.split_sheet_approve_or_counter($1,$2,$3)', [token, 'counter', 50])).rows[0]
@@ -118,21 +118,36 @@ async function newParty(sheetId, collaboratorId, pct, approvalStatus = 'pending'
   else fail('expected already_used on a second counter, got: ' + JSON.stringify(second))
 }
 
-// ── split_sheet_finalize_mint + split_sheet_finalize_void: happy path ──
+// ── split_sheet_prepare_mint + split_sheet_finalize_mint + finalize_void:
+// happy path ─────────────────────────────────────────────────────────
 let mintedSheet, mintedEnvelope
 {
   const sheet = await newSheet('approved')
   const pA = await newParty(sheet, COLLAB_A, 100, 'approved')
   const claimToken = '55555555-0000-0000-0000-000000000001'
-  await c.query(
-    `INSERT INTO public.esign_mint_claims (instrument_kind, subject_id, actor_user_id, claim_token, provider_request_id, provider_template_id, provider_recorded_at)
-     VALUES ('split_sheet', $1, $2, $3, 'req-happy', 'tmpl-happy', now())`,
-    [sheet, INITIATOR, claimToken]
-  )
+
+  const prepared = (await c.query(
+    'SELECT * FROM public.split_sheet_prepare_mint($1,$2,$3,$4,$5)',
+    [sheet, INITIATOR, claimToken, JSON.stringify([{ partyId: pA, identity: {} }]), 900]
+  )).rows[0]
+  if (prepared.outcome === 'ok' && prepared.required_party_ids?.length === 1 && prepared.agreement_digest) {
+    ok('prepare_mint happy path: claim created, required party set and digest returned')
+  } else {
+    fail('prepare_mint happy path unexpected: ' + JSON.stringify(prepared))
+  }
+
+  // Between prepare and finalize the real route calls DocuSeal and then
+  // record_esign_mint_provider() (migration 216) to attach the provider
+  // request id to the claim prepare_mint created -- finalize_mint's claim
+  // match requires it.
+  await c.query('SELECT public.record_esign_mint_provider($1,$2,$3,$4,$5)', [
+    'split_sheet', sheet, claimToken, 'req-happy', 'tmpl-happy',
+  ])
+
   const signers = JSON.stringify([{ party_id: pA, docuseal_submitter_id: 'sub-1', signer_slug: 'slug-1' }])
   const { rows } = await c.query(
-    'SELECT * FROM public.split_sheet_finalize_mint($1,$2,$3,$4,$5,$6,$7,$8)',
-    [sheet, claimToken, 'req-happy', 'tmpl-happy', JSON.stringify([{ partyId: pA }]), signers, false, expIso()]
+    'SELECT * FROM public.split_sheet_finalize_mint($1,$2,$3,$4,$5,$6,$7)',
+    [sheet, claimToken, 'req-happy', 'tmpl-happy', signers, false, expIso()]
   )
   const mint = rows[0]
   mintedSheet = sheet
@@ -157,8 +172,8 @@ let mintedSheet, mintedEnvelope
   const sheet = await newSheet('approved')
   await newParty(sheet, COLLAB_A, 100, 'approved')
   const { rows } = await c.query(
-    'SELECT * FROM public.split_sheet_finalize_mint($1,$2,$3,$4,$5,$6,$7,$8)',
-    [sheet, '66666666-0000-0000-0000-000000000099', 'req-ghost', null, JSON.stringify([]), JSON.stringify([]), false, expIso()]
+    'SELECT * FROM public.split_sheet_finalize_mint($1,$2,$3,$4,$5,$6,$7)',
+    [sheet, '66666666-0000-0000-0000-000000000099', 'req-ghost', null, JSON.stringify([]), false, expIso()]
   )
   if (rows[0].outcome === 'claim_mismatch') ok('finalize_mint refuses a claim token with no matching claim row')
   else fail('expected claim_mismatch, got: ' + JSON.stringify(rows[0]))
@@ -166,7 +181,7 @@ let mintedSheet, mintedEnvelope
 
 // ── split_sheet_finalize_void: happy path + refusal half (completed) ───
 {
-  const voidRes = (await c.query('SELECT * FROM public.split_sheet_finalize_void($1,$2,$3,$4)', [mintedSheet, mintedEnvelope, 'pending', false])).rows[0]
+  const voidRes = (await c.query('SELECT * FROM public.split_sheet_finalize_void($1,$2,$3,$4)', [mintedSheet, INITIATOR, mintedEnvelope, 'pending'])).rows[0]
   if (voidRes.outcome === 'ok' && voidRes.envelope_status === 'voided' && voidRes.sheet_status === 'pending_approval') {
     ok('finalize_void happy path: envelope voided, sheet reset to pending_approval')
   } else {
@@ -175,9 +190,16 @@ let mintedSheet, mintedEnvelope
 
   const sheet2 = await newSheet('esign_pending')
   const env2 = (await c.query(`INSERT INTO public.esign_envelopes (split_sheet_id, status) VALUES ($1,'completed') RETURNING id`, [sheet2])).rows[0].id
-  const refused = (await c.query('SELECT * FROM public.split_sheet_finalize_void($1,$2,$3,$4)', [sheet2, env2, 'completed', false])).rows[0]
+  const refused = (await c.query('SELECT * FROM public.split_sheet_finalize_void($1,$2,$3,$4)', [sheet2, INITIATOR, env2, 'completed'])).rows[0]
   if (refused.outcome === 'frozen') ok('finalize_void refuses to void a completed envelope')
   else fail('expected frozen refusal on a completed envelope, got: ' + JSON.stringify(refused))
+
+  const sheet3 = await newSheet('esign_pending')
+  const env3 = (await c.query(`INSERT INTO public.esign_envelopes (split_sheet_id, status) VALUES ($1,'pending') RETURNING id`, [sheet3])).rows[0].id
+  const stranger = '99999999-0000-0000-0000-000000000099'
+  const forbidden = (await c.query('SELECT * FROM public.split_sheet_finalize_void($1,$2,$3,$4)', [sheet3, stranger, env3, 'pending'])).rows[0]
+  if (forbidden.outcome === 'forbidden') ok('finalize_void refuses an actor who is neither initiator nor a named party (L-1)')
+  else fail('expected forbidden for a stranger actor, got: ' + JSON.stringify(forbidden))
 }
 
 await c.end()

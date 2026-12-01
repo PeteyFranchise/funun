@@ -32,7 +32,7 @@ async function newSheet(status) {
 for (const frozenStatus of ['esign_pending', 'executed']) {
   const sheet = await newSheet(frozenStatus)
   await c.query(`INSERT INTO public.split_sheet_parties (split_sheet_id, name, email, split_percentage) VALUES ($1,'P','p@example.com',100)`, [sheet])
-  const { rows } = await c.query('SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,NULL)', [sheet, INITIATOR, expIso()])
+  const { rows } = await c.query('SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,$4)', [sheet, INITIATOR, expIso(), frozenStatus])
   if (rows[0].outcome === 'frozen') ok(`send_for_approval refuses a ${frozenStatus} sheet`)
   else fail(`send_for_approval did not refuse a ${frozenStatus} sheet: ${JSON.stringify(rows[0])}`)
 
@@ -45,7 +45,7 @@ for (const frozenStatus of ['esign_pending', 'executed']) {
 for (const livingStatus of ['draft', 'pending_approval', 'approved', 'countered']) {
   const sheet = await newSheet(livingStatus)
   await c.query(`INSERT INTO public.split_sheet_parties (split_sheet_id, name, email, split_percentage) VALUES ($1,'P','p@example.com',100)`, [sheet])
-  const { rows } = await c.query('SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,NULL)', [sheet, INITIATOR, expIso()])
+  const { rows } = await c.query('SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,$4)', [sheet, INITIATOR, expIso(), livingStatus])
   if (rows[0].outcome === 'ok') ok(`send_for_approval permits a ${livingStatus} sheet`)
   else fail(`send_for_approval refused a ${livingStatus} sheet: ${JSON.stringify(rows[0])}`)
 }

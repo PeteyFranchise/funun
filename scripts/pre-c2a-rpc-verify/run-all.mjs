@@ -28,6 +28,7 @@ const steps = [
   'probe-lifecycle-gate.mjs',
   'probe-cas.mjs',
   'probe-rollback.mjs',
+  'probe-c1-findings.mjs',
 ]
 for (const s of steps) {
   console.log('── ' + s + ' ──')

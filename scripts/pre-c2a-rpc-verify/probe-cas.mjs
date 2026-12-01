@@ -72,7 +72,7 @@ function fail(msg) { console.log('FAIL  ' + msg); failures++ }
 
   const stale = (await c.query(
     'SELECT * FROM public.split_sheet_finalize_void($1,$2,$3,$4)',
-    [sheet, envelope, 'completing', false] // envelope is actually 'pending'
+    [sheet, INITIATOR, envelope, 'completing'] // envelope is actually 'pending'
   )).rows[0]
   if (stale.outcome === 'stale') ok('finalize_void: a stale p_expected_envelope_status is refused')
   else fail('finalize_void did not refuse a stale expected envelope status: ' + JSON.stringify(stale))
@@ -87,7 +87,7 @@ function fail(msg) { console.log('FAIL  ' + msg); failures++ }
 
   const correct = (await c.query(
     'SELECT * FROM public.split_sheet_finalize_void($1,$2,$3,$4)',
-    [sheet, envelope, 'pending', false]
+    [sheet, INITIATOR, envelope, 'pending']
   )).rows[0]
   if (correct.outcome === 'ok') ok('finalize_void: the correct expected envelope status succeeds')
   else fail('finalize_void refused the correct expected envelope status: ' + JSON.stringify(correct))

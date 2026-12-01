@@ -100,12 +100,31 @@ const { rows: partyRows } = await c.query(
   [SHEET, COLLAB_A, COLLAB_C]
 )
 const partyA = partyRows.find(p => p.collaborator_id === COLLAB_A).id
+const partyC = partyRows.find(p => p.collaborator_id === COLLAB_C).id
 
+// prepare_mint (outside the BEGIN below -- its own committed transaction,
+// matching the real flow, where prepare happens before the route ever
+// opens the window this probe forces a failure inside of) creates the
+// claim with the real agreement_digest/required_party_ids finalize_mint
+// now checks under lock, rather than a hand-rolled INSERT that would skip
+// those checks entirely.
 const CLAIM_TOKEN = '77777777-0000-0000-0000-000000000001'
+const snapshotJson = JSON.stringify([
+  { partyId: partyA, identity: {} },
+  { partyId: partyC, identity: {} },
+])
+const prepared = await c.query(
+  'SELECT * FROM public.split_sheet_prepare_mint($1,$2,$3,$4,$5)',
+  [SHEET, INITIATOR, CLAIM_TOKEN, snapshotJson, 900]
+)
+if (prepared.rows[0].outcome !== 'ok') {
+  fail('prepare_mint inside the rollback probe did not return ok: ' + JSON.stringify(prepared.rows[0]))
+}
 await c.query(
-  `INSERT INTO public.esign_mint_claims (instrument_kind, subject_id, actor_user_id, claim_token, provider_request_id, provider_template_id, provider_recorded_at)
-   VALUES ('split_sheet', $1, $2, $3, 'req-rollback', 'tmpl-rollback', now())`,
-  [SHEET, INITIATOR, CLAIM_TOKEN]
+  `UPDATE public.esign_mint_claims
+      SET provider_request_id = 'req-rollback', provider_template_id = 'tmpl-rollback', provider_recorded_at = now()
+    WHERE instrument_kind = 'split_sheet' AND subject_id = $1`,
+  [SHEET]
 )
 
 async function snapshot() {
@@ -124,10 +143,13 @@ console.log('BEFORE ' + JSON.stringify(before))
 
 await c.query('BEGIN')
 
-const signers = JSON.stringify([{ party_id: partyA, docuseal_submitter_id: 'sub-rollback', signer_slug: 'slug-rollback' }])
+const signers = JSON.stringify([
+  { party_id: partyA, docuseal_submitter_id: 'sub-rollback-a', signer_slug: 'slug-rollback-a' },
+  { party_id: partyC, docuseal_submitter_id: 'sub-rollback-c', signer_slug: 'slug-rollback-c' },
+])
 const mintResult = await c.query(
-  'SELECT * FROM public.split_sheet_finalize_mint($1,$2,$3,$4,$5,$6,$7,$8)',
-  [SHEET, CLAIM_TOKEN, 'req-rollback', 'tmpl-rollback', JSON.stringify([]), signers, true, expIso()]
+  'SELECT * FROM public.split_sheet_finalize_mint($1,$2,$3,$4,$5,$6,$7)',
+  [SHEET, CLAIM_TOKEN, 'req-rollback', 'tmpl-rollback', signers, true, expIso()]
 )
 if (mintResult.rows[0].outcome !== 'ok') {
   fail('finalize_mint inside the rollback probe did not return ok: ' + JSON.stringify(mintResult.rows[0]))
