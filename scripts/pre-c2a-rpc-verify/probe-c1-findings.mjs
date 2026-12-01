@@ -4,6 +4,12 @@
 //
 //   C-1a  a mint whose sheet changed between prepare and finalize is
 //         REFUSED (snapshot_stale); an unchanged one succeeds.
+//   C-1c  an edit to artist_name, album_project_title or record_label --
+//         the three descriptive split_sheets columns the signed PDF
+//         prints -- is ALSO refused (snapshot_stale), one probe per
+//         column; and a sheet leaving all three NULL still finalizes,
+//         which proves the coalesce rather than a NULL digest that
+//         would compare equal on both sides.
 //   C-1b  a p_signers set missing a party, carrying a duplicate, or
 //         naming a party from another sheet is each refused
 //         (signer_mismatch); the correct set still succeeds.
@@ -112,6 +118,73 @@ async function recordProvider(sheetId, claimToken, requestId, templateId = 'tmpl
   )).rows[0]
   if (succeeded.outcome === 'ok' && succeeded.envelope_id) ok('C-1a: finalize_mint succeeds when nothing changed since prepare_mint')
   else fail('C-1a: an unchanged sheet was unexpectedly refused: ' + JSON.stringify(succeeded))
+}
+
+// ── C-1c: the THREE descriptive columns the PDF prints are covered too ──
+//
+// Added 2026-12-01. The digest covered song_name and the party rows but NOT
+// artist_name, album_project_title or record_label -- all three of which
+// renderSplitSheet prints into the signed PDF (mint-envelope builds them into
+// agreementInput). Editing one in the prepare -> render -> finalize window
+// therefore produced a BILLED, recorded envelope whose signed document named a
+// different artist, album or label than the sheet held, and finalize_mint
+// still returned 'ok'. No money moved -- splits and party identity were
+// already covered -- but the signed document is the artifact C-1 exists to
+// protect.
+//
+// One probe PER COLUMN on purpose: a partial fix covering only one of the
+// three would pass a single combined probe.
+for (const column of ['artist_name', 'album_project_title', 'record_label']) {
+  const sheet = await newSheet()
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = '11110000-0000-0000-0000-00000000000c'
+  const reqId = 'req-c1c-' + column
+
+  const prepared = await prepare(sheet, [pA], claimToken)
+  if (prepared.outcome !== 'ok') fail(`C-1c ${column} setup: prepare_mint did not return ok: ` + JSON.stringify(prepared))
+  await recordProvider(sheet, claimToken, reqId)
+
+  // Edit ONLY this column. The splits and every party row are untouched, so
+  // the pre-fix digest cannot see this at all.
+  await c.query(`UPDATE public.split_sheets SET ${column} = 'changed after prepare' WHERE id = $1`, [sheet])
+
+  const signers = JSON.stringify([{ party_id: pA, docuseal_submitter_id: 'sub-a', signer_slug: 'slug-a' }])
+  const refused = (await c.query(
+    'SELECT * FROM public.split_sheet_finalize_mint($1,$2,$3,$4,$5,$6,$7)',
+    [sheet, claimToken, reqId, 'tmpl', signers, false, expIso()]
+  )).rows[0]
+  if (refused.outcome === 'snapshot_stale') ok(`C-1c: finalize_mint refuses when ${column} changed since prepare_mint`)
+  else fail(`C-1c: expected snapshot_stale after editing ${column}, got: ` + JSON.stringify(refused))
+
+  const envelopeCount = (await c.query('SELECT count(*)::int AS n FROM public.esign_envelopes WHERE split_sheet_id=$1', [sheet])).rows[0].n
+  if (envelopeCount === 0) ok(`C-1c: no envelope was written after a ${column} edit`)
+  else fail(`C-1c: an envelope was BILLED and written despite the ${column} edit`)
+}
+
+// ── C-1c (paired success): a NULL descriptive column is not a false stale ──
+//
+// All three columns are nullable TEXT (063:50-52). A NULL anywhere in a ||
+// chain makes the WHOLE digest NULL, and NULL = NULL compares equal on both
+// sides, which would silently disarm the check rather than fail it. This
+// asserts the coalesce actually works: a sheet that leaves all three NULL and
+// is then NOT edited must still finalize.
+{
+  const sheet = await newSheet()
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = '11110000-0000-0000-0000-00000000000d'
+  const prepared = await prepare(sheet, [pA], claimToken)
+  if (prepared.outcome !== 'ok') fail('C-1c null setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  if (!prepared.agreement_digest) fail('C-1c: the digest is NULL with nullable columns unset -- the coalesce is missing, and a NULL digest compares equal on both sides so the whole check is disarmed')
+  else ok('C-1c: the digest is non-NULL when all three descriptive columns are NULL (coalesce works)')
+  await recordProvider(sheet, claimToken, 'req-c1c-null')
+
+  const signers = JSON.stringify([{ party_id: pA, docuseal_submitter_id: 'sub-a', signer_slug: 'slug-a' }])
+  const succeeded = (await c.query(
+    'SELECT * FROM public.split_sheet_finalize_mint($1,$2,$3,$4,$5,$6,$7)',
+    [sheet, claimToken, 'req-c1c-null', 'tmpl', signers, false, expIso()]
+  )).rows[0]
+  if (succeeded.outcome === 'ok' && succeeded.envelope_id) ok('C-1c: an unedited sheet with three NULL descriptive columns still finalizes')
+  else fail('C-1c: a NULL descriptive column produced a false refusal: ' + JSON.stringify(succeeded))
 }
 
 // ── C-1b: p_signers missing a required party is refused ────────────────
