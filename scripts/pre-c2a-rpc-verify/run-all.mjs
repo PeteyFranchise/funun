@@ -31,11 +31,18 @@ await db.end()
 
 const steps = [
   'apply.mjs',
+  // A cheap text check, registered first so it fails before a database is
+  // built -- added 2026-12-01 per
+  // CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D).
+  'check-digest-identity.mjs',
   'probe-happy-paths.mjs',
   'probe-lifecycle-gate.mjs',
   'probe-cas.mjs',
   'probe-rollback.mjs',
   'probe-c1-findings.mjs',
+  // The eight required concurrency tests at the mint/counter billing
+  // boundary, registered last. Added 2026-12-01, same ruling as above.
+  'probe-mint-counter-fence.mjs',
 ]
 for (const s of steps) {
   console.log('── ' + s + ' ──')
