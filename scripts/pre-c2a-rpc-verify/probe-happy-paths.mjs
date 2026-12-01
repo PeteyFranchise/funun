@@ -1,0 +1,189 @@
+// Behavioural probe: each of the four RPCs' happy path, AND a refusal half
+// for each -- a refusal-only probe proves nothing (the plan's own words),
+// so every RPC gets at least one 'ok' outcome and one non-'ok' outcome
+// exercised here.
+import { Client } from 'pg'
+
+const c = new Client({
+  host: process.env.PGHOST ?? '/private/tmp/pgtest',
+  port: Number(process.env.PGPORT ?? 54329),
+  user: 'postgres',
+  database: process.env.PGDATABASE ?? 'preC2aTest',
+})
+await c.connect()
+
+const INITIATOR = '11111111-1111-1111-1111-111111111111'
+const PROJECT = 'aaaaaaaa-0000-0000-0000-000000000001'
+const WORK = 'aaaaaaaa-0000-0000-0000-000000000002'
+const COLLAB_A = 'aaaaaaaa-0000-0000-0000-000000000003'
+const COLLAB_B = 'aaaaaaaa-0000-0000-0000-000000000004'
+const expIso = () => new Date(Date.now() + 30 * 86400000).toISOString()
+
+let failures = 0
+function ok(msg) { console.log('OK    ' + msg) }
+function fail(msg) { console.log('FAIL  ' + msg); failures++ }
+
+async function newSheet(status = 'draft') {
+  const { rows } = await c.query(
+    `INSERT INTO public.split_sheets (initiator_user_id, vault_project_id, work_id, song_name, status)
+     VALUES ($1, $2, $3, 'Song', $4) RETURNING id`,
+    [INITIATOR, PROJECT, WORK, status]
+  )
+  return rows[0].id
+}
+
+async function newParty(sheetId, collaboratorId, pct, approvalStatus = 'pending') {
+  const { rows } = await c.query(
+    `INSERT INTO public.split_sheet_parties (split_sheet_id, collaborator_id, name, email, split_percentage, approval_status)
+     VALUES ($1, $2, 'Party', 'p@example.com', $3, $4) RETURNING id`,
+    [sheetId, collaboratorId, pct, approvalStatus]
+  )
+  return rows[0].id
+}
+
+// ── split_sheet_send_for_approval: happy path ───────────────────────────
+{
+  const sheet = await newSheet('draft')
+  const pA = await newParty(sheet, COLLAB_A, 60)
+  const pB = await newParty(sheet, COLLAB_B, 40)
+  const { rows } = await c.query(
+    'SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,NULL)',
+    [sheet, INITIATOR, expIso()]
+  )
+  if (rows.length === 2 && rows.every(r => r.outcome === 'ok' && r.approval_token?.length === 64)) {
+    ok('send_for_approval happy path: two 64-char tokens, outcome ok')
+  } else {
+    fail('send_for_approval happy path did not return two ok rows with tokens: ' + JSON.stringify(rows))
+  }
+  const sheetRow = (await c.query('SELECT status FROM public.split_sheets WHERE id=$1', [sheet])).rows[0]
+  if (sheetRow.status === 'pending_approval') ok('send_for_approval flips sheet to pending_approval')
+  else fail('send_for_approval left sheet at ' + sheetRow.status)
+}
+
+// ── split_sheet_send_for_approval: refusal half (empty sheet) ───────────
+{
+  const sheet = await newSheet('draft')
+  const { rows } = await c.query(
+    'SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,NULL)',
+    [sheet, INITIATOR, expIso()]
+  )
+  if (rows.length === 1 && rows[0].outcome === 'empty') ok('send_for_approval refuses a sheet with no parties')
+  else fail('send_for_approval did not refuse an empty sheet: ' + JSON.stringify(rows))
+}
+
+// ── split_sheet_approve_or_counter: happy path (approve both -> approved) ─
+{
+  const sheet = await newSheet('draft')
+  const pA = await newParty(sheet, COLLAB_A, 60)
+  const pB = await newParty(sheet, COLLAB_B, 40)
+  const sent = await c.query('SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,NULL)', [sheet, INITIATOR, expIso()])
+  const tokenA = sent.rows.find(r => r.party_id === pA).approval_token
+  const tokenB = sent.rows.find(r => r.party_id === pB).approval_token
+
+  const a = (await c.query('SELECT * FROM public.split_sheet_approve_or_counter($1,$2,NULL)', [tokenA, 'approve'])).rows[0]
+  if (a.outcome === 'ok' && a.party_transitioned === true && a.sheet_status === 'pending_approval') {
+    ok('approve_or_counter: first approval transitions, sheet stays pending_approval')
+  } else {
+    fail('first approval unexpected: ' + JSON.stringify(a))
+  }
+
+  const b = (await c.query('SELECT * FROM public.split_sheet_approve_or_counter($1,$2,NULL)', [tokenB, 'approve'])).rows[0]
+  if (b.outcome === 'ok' && b.party_transitioned === true && b.sheet_status === 'approved') {
+    ok('approve_or_counter: second approval flips sheet to approved')
+  } else {
+    fail('second approval unexpected: ' + JSON.stringify(b))
+  }
+
+  // Retry exemption: re-approving A (already approved) must not re-stamp
+  // approved_at and must report party_transitioned = false.
+  const before = (await c.query('SELECT approved_at FROM public.split_sheet_parties WHERE id=$1', [pA])).rows[0].approved_at
+  const retry = (await c.query('SELECT * FROM public.split_sheet_approve_or_counter($1,$2,NULL)', [tokenA, 'approve'])).rows[0]
+  const afterAt = (await c.query('SELECT approved_at FROM public.split_sheet_parties WHERE id=$1', [pA])).rows[0].approved_at
+  if (retry.outcome === 'ok' && retry.party_transitioned === false && String(before) === String(afterAt)) {
+    ok('approve_or_counter: retry exemption does not transition or re-stamp approved_at')
+  } else {
+    fail('retry exemption behaved unexpectedly: ' + JSON.stringify(retry))
+  }
+}
+
+// ── split_sheet_approve_or_counter: refusal half (already_used for counter) ─
+{
+  const sheet = await newSheet('draft')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const sent = await c.query('SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,NULL)', [sheet, INITIATOR, expIso()])
+  const token = sent.rows[0].approval_token
+  await c.query('SELECT * FROM public.split_sheet_approve_or_counter($1,$2,$3)', [token, 'counter', 30])
+  const second = (await c.query('SELECT * FROM public.split_sheet_approve_or_counter($1,$2,$3)', [token, 'counter', 50])).rows[0]
+  if (second.outcome === 'already_used') ok('approve_or_counter refuses a second counter on an already-countered party')
+  else fail('expected already_used on a second counter, got: ' + JSON.stringify(second))
+}
+
+// ── split_sheet_finalize_mint + split_sheet_finalize_void: happy path ──
+let mintedSheet, mintedEnvelope
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100, 'approved')
+  const claimToken = '55555555-0000-0000-0000-000000000001'
+  await c.query(
+    `INSERT INTO public.esign_mint_claims (instrument_kind, subject_id, actor_user_id, claim_token, provider_request_id, provider_template_id, provider_recorded_at)
+     VALUES ('split_sheet', $1, $2, $3, 'req-happy', 'tmpl-happy', now())`,
+    [sheet, INITIATOR, claimToken]
+  )
+  const signers = JSON.stringify([{ party_id: pA, docuseal_submitter_id: 'sub-1', signer_slug: 'slug-1' }])
+  const { rows } = await c.query(
+    'SELECT * FROM public.split_sheet_finalize_mint($1,$2,$3,$4,$5,$6,$7,$8)',
+    [sheet, claimToken, 'req-happy', 'tmpl-happy', JSON.stringify([{ partyId: pA }]), signers, false, expIso()]
+  )
+  const mint = rows[0]
+  mintedSheet = sheet
+  if (mint.outcome === 'ok' && mint.sheet_status === 'esign_pending' && mint.envelope_id) {
+    ok('finalize_mint happy path: envelope created, sheet esign_pending')
+  } else {
+    fail('finalize_mint happy path unexpected: ' + JSON.stringify(mint))
+  }
+  mintedEnvelope = mint.envelope_id
+
+  const claimGone = (await c.query('SELECT 1 FROM public.esign_mint_claims WHERE subject_id=$1', [sheet])).rows
+  if (claimGone.length === 0) ok('finalize_mint completes (deletes) the mint claim')
+  else fail('mint claim row still present after finalize_mint')
+
+  const signerRow = (await c.query('SELECT docuseal_submitter_id FROM public.esign_envelope_signers WHERE envelope_id=$1', [mintedEnvelope])).rows[0]
+  if (signerRow?.docuseal_submitter_id === 'sub-1') ok('finalize_mint persists the signer row')
+  else fail('finalize_mint did not persist the expected signer row: ' + JSON.stringify(signerRow))
+}
+
+// ── split_sheet_finalize_mint: refusal half (claim mismatch) ────────────
+{
+  const sheet = await newSheet('approved')
+  await newParty(sheet, COLLAB_A, 100, 'approved')
+  const { rows } = await c.query(
+    'SELECT * FROM public.split_sheet_finalize_mint($1,$2,$3,$4,$5,$6,$7,$8)',
+    [sheet, '66666666-0000-0000-0000-000000000099', 'req-ghost', null, JSON.stringify([]), JSON.stringify([]), false, expIso()]
+  )
+  if (rows[0].outcome === 'claim_mismatch') ok('finalize_mint refuses a claim token with no matching claim row')
+  else fail('expected claim_mismatch, got: ' + JSON.stringify(rows[0]))
+}
+
+// ── split_sheet_finalize_void: happy path + refusal half (completed) ───
+{
+  const voidRes = (await c.query('SELECT * FROM public.split_sheet_finalize_void($1,$2,$3,$4)', [mintedSheet, mintedEnvelope, 'pending', false])).rows[0]
+  if (voidRes.outcome === 'ok' && voidRes.envelope_status === 'voided' && voidRes.sheet_status === 'pending_approval') {
+    ok('finalize_void happy path: envelope voided, sheet reset to pending_approval')
+  } else {
+    fail('finalize_void happy path unexpected: ' + JSON.stringify(voidRes))
+  }
+
+  const sheet2 = await newSheet('esign_pending')
+  const env2 = (await c.query(`INSERT INTO public.esign_envelopes (split_sheet_id, status) VALUES ($1,'completed') RETURNING id`, [sheet2])).rows[0].id
+  const refused = (await c.query('SELECT * FROM public.split_sheet_finalize_void($1,$2,$3,$4)', [sheet2, env2, 'completed', false])).rows[0]
+  if (refused.outcome === 'frozen') ok('finalize_void refuses to void a completed envelope')
+  else fail('expected frozen refusal on a completed envelope, got: ' + JSON.stringify(refused))
+}
+
+await c.end()
+
+if (failures > 0) {
+  console.log(`\n${failures} failure(s).`)
+  process.exit(1)
+}
+console.log('\nAll happy-path probes passed.')
