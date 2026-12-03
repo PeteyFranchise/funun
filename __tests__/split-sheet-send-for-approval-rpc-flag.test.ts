@@ -4,8 +4,12 @@
 //
 // Covers BOTH flag states:
 //   - FLAG OFF (default export, no mock): the legacy branch (everything
-//     from "Service client" onward) is diffed verbatim against
-//     origin/main's route body, proving nothing moved.
+//     from "Service client" onward) is checked against a committed
+//     sha256 hash of its body, proving nothing moved. (A git-based diff
+//     against the upstream default branch used to stand in for this, but
+//     that ref does not resolve under CI's depth-1 checkout, so that
+//     version failed every PR build. The hash detects the same drift
+//     with no git dependency.)
 //   - FLAG ON  (forced true via a module mock): every RPC outcome the
 //     route maps, the three load-bearing jobs of the kept pre-read
 //     (CAS token, song name, malformed-id 404), and the M-1
@@ -15,65 +19,38 @@
 // split-sheet-unchecked-write-failures.test.ts. Node env, no jsdom needed —
 // these are route handlers, not components.
 
-import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
+import { createHash } from 'node:crypto'
+import { extractLegacyBody, legacyBodyHash } from '@/lib/testing/legacy-body'
 
-const ROUTE_PATH = path.join(process.cwd(), 'app/api/split-sheets/[id]/send-for-approval/route.ts')
+const ROUTE_REL_PATH = 'app/api/split-sheets/[id]/send-for-approval/route.ts'
+const START_MARKER = 'const service = createServiceClient()'
 
-// ─── FLAG OFF — the legacy branch is unchanged, verified by diff ───────
-describe('FLAG OFF — the legacy branch is unchanged, verified by diff', () => {
-  it("handleLegacy's body is byte-identical to the body origin/main shipped", () => {
-    const mainSource = execFileSync(
-      'git',
-      ['show', 'origin/main:app/api/split-sheets/[id]/send-for-approval/route.ts'],
-      { cwd: process.cwd(), encoding: 'utf8' }
-    )
-    const mainLines = mainSource.split('\n')
+// Computed from the legacy body as it shipped before Task 2 slice B
+// (+165/-0 for this route's whole diff, all additive — the legacy span
+// itself is untouched). Recompute and update in the same commit as any
+// intentional change to this route's legacy branch.
+const EXPECTED_LEGACY_HASH = '62b75cb921ac8076a130abaeddd7d423400c1db7a78ab647d42b2738cfb78dc0'
 
-    // origin/main: `const service = createServiceClient()` opens the
-    // "Service client" step; the final return of the whole route is the
-    // last line of what this test calls the legacy span. Located by
-    // content, not a hardcoded line number, so this test fails loudly
-    // (not silently) if main ever moves.
-    const mainStart = mainLines.findIndex(l => l.trim() === 'const service = createServiceClient()')
-    const mainEnd = mainLines.findIndex(
-      l => l.trim() === 'return NextResponse.json({ ok: true, sent, ...(failed.length > 0 ? { failed } : {}) })'
-    )
-    expect(mainStart).toBeGreaterThan(-1)
-    expect(mainEnd).toBeGreaterThan(mainStart)
-    const mainBody = mainLines.slice(mainStart, mainEnd + 1).join('\n')
-
-    const currentSource = readFileSync(ROUTE_PATH, 'utf8')
-    const currentLines = currentSource.split('\n')
-    const curStart = currentLines.findIndex(l => l.trim() === 'const service = createServiceClient()')
-    const curEnd = currentLines.findIndex(
-      l => l.trim() === 'return NextResponse.json({ ok: true, sent, ...(failed.length > 0 ? { failed } : {}) })'
-    )
-    expect(curStart).toBeGreaterThan(-1)
-    expect(curEnd).toBeGreaterThan(curStart)
-    const currentBody = currentLines.slice(curStart, curEnd + 1).join('\n')
-
-    // Exact equality — any refactor, reformat or "tidy" of the legacy
-    // branch fails this immediately, which is the point. NOTE: the
-    // current file's legacy span appears TWICE textually (once as the
-    // RPC path's own near-identical email loop) — findIndex locates the
-    // FIRST match in each file, which is handleLegacy's body in both
-    // cases (it is declared before handleSendForApprovalViaRpc).
-    expect(currentBody).toBe(mainBody)
+// ─── FLAG OFF — the legacy branch is unchanged, verified by hash ───────
+describe('FLAG OFF — the legacy branch is unchanged, verified by hash', () => {
+  it("handleLegacy's body hash matches the committed baseline", () => {
+    // NOTE: the current file's legacy span appears TWICE textually (once
+    // as the RPC path's own near-identical email loop) — extractLegacyBody
+    // locates the FIRST match, which is handleLegacy's body (it is
+    // declared before handleSendForApprovalViaRpc).
+    expect(legacyBodyHash(ROUTE_REL_PATH, START_MARKER)).toBe(EXPECTED_LEGACY_HASH)
   })
 
-  it('MUTATION CHECK (meta): the diff assertion actually discriminates — a changed body fails it', () => {
-    const mainSource = execFileSync(
-      'git',
-      ['show', 'origin/main:app/api/split-sheets/[id]/send-for-approval/route.ts'],
-      { cwd: process.cwd(), encoding: 'utf8' }
+  it('MUTATION CHECK (meta): the hash assertion actually discriminates — a changed body fails it', () => {
+    const realBody = extractLegacyBody(ROUTE_REL_PATH, START_MARKER)
+    const tamperedBody = realBody.replace(
+      'return NextResponse.json({ ok: true, sent, ...(failed.length > 0 ? { failed } : {}) })',
+      'return NextResponse.json({ ok: true, sent, tampered: true })'
     )
-    const tampered = mainSource.replace(
-      "return NextResponse.json({ ok: true, sent, ...(failed.length > 0 ? { failed } : {}) })",
-      "return NextResponse.json({ ok: true, sent, tampered: true })"
-    )
-    expect(tampered).not.toBe(mainSource)
+    expect(tamperedBody).not.toBe(realBody)
+
+    const tamperedHash = createHash('sha256').update(tamperedBody).digest('hex')
+    expect(tamperedHash).not.toBe(EXPECTED_LEGACY_HASH)
   })
 })
 

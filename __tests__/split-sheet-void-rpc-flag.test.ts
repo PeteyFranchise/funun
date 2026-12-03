@@ -7,8 +7,12 @@
 // wholesale rather than reimplementing it.
 //
 // Covers BOTH flag states:
-//   - FLAG OFF (default export, no mock): handleLegacy is diffed verbatim
-//     against origin/main's whole POST body, proving nothing moved.
+//   - FLAG OFF (default export, no mock): handleLegacy is checked against
+//     a committed sha256 hash of its body, proving nothing moved. (A
+//     git-based diff against the upstream default branch used to stand in
+//     for this, but that ref does not resolve under CI's depth-1
+//     checkout, so that version failed every PR build. The hash detects
+//     the same drift with no git dependency.)
 //   - FLAG ON  (forced true via a module mock): every RPC outcome the
 //     route maps, archive-before-RPC ordering (trap 3), the resume
 //     delegation, and the RLS fix — a non-initiator party's void must
@@ -20,65 +24,43 @@
 // .test.ts and split-sheet-unchecked-write-failures.test.ts. Node env, no
 // jsdom needed — these are route handlers, not components.
 
-import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
+import { createHash } from 'node:crypto'
+import { extractLegacyBody, legacyBodyHash } from '@/lib/testing/legacy-body'
 
-const ROUTE_PATH = path.join(process.cwd(), 'app/api/split-sheets/[id]/void/route.ts')
+const ROUTE_REL_PATH = 'app/api/split-sheets/[id]/void/route.ts'
+const START_MARKER = 'const apiClient = await createApiClient()'
 
-// ─── FLAG OFF — the legacy branch is unchanged, verified by diff ───────
-describe('FLAG OFF — the legacy branch is unchanged, verified by diff', () => {
-  it("handleLegacy's body is byte-identical to the whole POST body origin/main shipped", () => {
-    const mainSource = execFileSync(
-      'git',
-      ['show', 'origin/main:app/api/split-sheets/[id]/void/route.ts'],
-      { cwd: process.cwd(), encoding: 'utf8' }
-    )
-    const mainLines = mainSource.split('\n')
+// Computed from the legacy body as it shipped before Task 2 slice C
+// (+212/-1 for this route's whole diff — the one removed line is the
+// POST signature itself, not anything inside handleLegacy). Recompute
+// and update in the same commit as any intentional change to this
+// route's legacy branch.
+const EXPECTED_LEGACY_HASH = '284eccf12bd11547ddbb0418e98f364adab6cc52039c64ee51637823fa073240'
 
-    // origin/main: `const apiClient = await createApiClient()` opens the
-    // function body (step 1); the function's own closing brace — the
-    // FIRST line that is exactly "}" at column 0 after that point, since
-    // every OTHER closing brace inside the function body is indented —
-    // closes it. Located by content, not a hardcoded line number, so this
-    // test fails loudly (not silently) if main ever moves. (An earlier
-    // revision of this test used the "voidedBy: ..." line as the end
-    // marker instead, which excluded everything typed between that line
-    // and the function's actual closing brace — a mutation adding a field
-    // to the final response passed it silently. Caught and fixed in this
-    // slice's own mutation-verification pass.)
-    const mainStart = mainLines.findIndex(l => l.trim() === 'const apiClient = await createApiClient()')
-    const mainEnd = mainLines.findIndex((l, i) => i > mainStart && l === '}')
-    expect(mainStart).toBeGreaterThan(-1)
-    expect(mainEnd).toBeGreaterThan(mainStart)
-    const mainBody = mainLines.slice(mainStart, mainEnd + 1).join('\n')
-
-    const currentSource = readFileSync(ROUTE_PATH, 'utf8')
-    const currentLines = currentSource.split('\n')
-    const curStart = currentLines.findIndex(l => l.trim() === 'const apiClient = await createApiClient()')
-    // handleLegacy is declared first, so the FIRST column-0 "}" after
-    // curStart is its own closing brace, not handleVoidViaRpc's.
-    const curEnd = currentLines.findIndex((l, i) => i > curStart && l === '}')
-    expect(curStart).toBeGreaterThan(-1)
-    expect(curEnd).toBeGreaterThan(curStart)
-    const currentBody = currentLines.slice(curStart, curEnd + 1).join('\n')
-
-    // Exact equality — any refactor, reformat or "tidy" of the legacy
-    // branch fails this immediately, which is the point.
-    expect(currentBody).toBe(mainBody)
+// ─── FLAG OFF — the legacy branch is unchanged, verified by hash ───────
+describe('FLAG OFF — the legacy branch is unchanged, verified by hash', () => {
+  it("handleLegacy's body hash matches the committed baseline", () => {
+    // handleLegacy is declared first, so extractLegacyBody's "first
+    // column-0 `}` after the start marker" rule lands on its own closing
+    // brace, not handleVoidViaRpc's.
+    expect(legacyBodyHash(ROUTE_REL_PATH, START_MARKER)).toBe(EXPECTED_LEGACY_HASH)
   })
 
-  it('MUTATION CHECK (meta): the diff assertion actually discriminates — a changed body fails it', () => {
-    const mainSource = execFileSync(
-      'git',
-      ['show', 'origin/main:app/api/split-sheets/[id]/void/route.ts'],
-      { cwd: process.cwd(), encoding: 'utf8' }
-    )
-    const tampered = mainSource.replace(
+  it('MUTATION CHECK (meta): the hash assertion actually discriminates — a changed body fails it', () => {
+    const realBody = extractLegacyBody(ROUTE_REL_PATH, START_MARKER)
+    // An earlier revision of this test used the "voidedBy: ..." line as
+    // the end marker, which excluded everything typed between that line
+    // and the function's actual closing brace — a mutation adding a
+    // field to the final response passed it silently. The tamper below
+    // targets exactly that trailing span to prove the fix holds.
+    const tamperedBody = realBody.replace(
       "voidedBy: isInitiator ? 'initiator' : 'party',\n  })\n}",
       "voidedBy: isInitiator ? 'initiator' : 'party',\n    tampered: true,\n  })\n}"
     )
-    expect(tampered).not.toBe(mainSource)
+    expect(tamperedBody).not.toBe(realBody)
+
+    const tamperedHash = createHash('sha256').update(tamperedBody).digest('hex')
+    expect(tamperedHash).not.toBe(EXPECTED_LEGACY_HASH)
   })
 })
 

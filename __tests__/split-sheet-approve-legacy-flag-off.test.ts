@@ -6,66 +6,42 @@
 // owner applies migration 255 and flips it.
 //
 // Two jobs:
-//   1. Prove the legacy branch is byte-for-byte what origin/main shipped —
-//      by diff, not by reading (plan's own instruction). A reader who
-//      trusts a comment saying "unchanged" has trusted nothing; this test
-//      extracts both bodies and asserts textual equality.
+//   1. Prove the legacy branch is byte-for-byte what it was before Task 2 —
+//      a committed sha256 hash of handleLegacy's body stands in for the
+//      git-based diff this test used to run. Same drift detection power
+//      (any character changed inside the body changes the hash), no git
+//      dependency, so it actually runs under CI's depth-1 checkout.
 //   2. Cover the outcomes this route maps, with the flag off, so neither
 //      flag state is the only one carrying test weight.
 
-import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
+import { createHash } from 'node:crypto'
+import { extractLegacyBody, legacyBodyHash } from '@/lib/testing/legacy-body'
 
-const ROUTE_PATH = path.join(process.cwd(), 'app/api/approve/[token]/route.ts')
+const ROUTE_REL_PATH = 'app/api/approve/[token]/route.ts'
+const START_MARKER = 'const service = createServiceClient()'
 
-describe('FLAG OFF — the legacy branch is unchanged, verified by diff', () => {
-  it('handleLegacy\'s body is byte-identical to the POST body origin/main shipped', () => {
-    const mainSource = execFileSync(
-      'git',
-      ['show', 'origin/main:app/api/approve/[token]/route.ts'],
-      { cwd: process.cwd(), encoding: 'utf8' }
-    )
-    const mainLines = mainSource.split('\n')
+// Computed from the legacy body as it shipped on main before Task 2 —
+// +0/-0 in this route's diff stat for the legacy span itself (Task 2
+// slice A only added the RPC branch above it and left handleLegacy
+// untouched). If this route's legacy branch is intentionally changed,
+// recompute and update this constant in the same commit.
+const EXPECTED_LEGACY_HASH = '360928ec4b6405e67169e437d3b44c7ffea8684d070806acc2adf3647142cf2d'
 
-    // origin/main: `const service = createServiceClient()` opens the POST
-    // body; the line before the function's closing brace is the counter
-    // path's final return. Located by content, not a hardcoded line
-    // number, so this test fails loudly (not silently) if main ever moves.
-    const mainStart = mainLines.findIndex(l => l.trim() === 'const service = createServiceClient()')
-    const mainEnd = mainLines.findIndex(
-      l => l.trim() === "return NextResponse.json({ ok: true, status: 'countered' })"
-    )
-    expect(mainStart).toBeGreaterThan(-1)
-    expect(mainEnd).toBeGreaterThan(mainStart)
-    const mainBody = mainLines.slice(mainStart, mainEnd + 1).join('\n')
-
-    const currentSource = readFileSync(ROUTE_PATH, 'utf8')
-    const currentLines = currentSource.split('\n')
-    const curStart = currentLines.findIndex(l => l.trim() === 'const service = createServiceClient()')
-    const curEnd = currentLines.findIndex(
-      l => l.trim() === "return NextResponse.json({ ok: true, status: 'countered' })"
-    )
-    expect(curStart).toBeGreaterThan(-1)
-    expect(curEnd).toBeGreaterThan(curStart)
-    const currentBody = currentLines.slice(curStart, curEnd + 1).join('\n')
-
-    // Exact equality — any refactor, reformat or "tidy" of the legacy
-    // branch fails this immediately, which is the point.
-    expect(currentBody).toBe(mainBody)
+describe('FLAG OFF — the legacy branch is unchanged, verified by hash', () => {
+  it('handleLegacy\'s body hash matches the committed baseline', () => {
+    expect(legacyBodyHash(ROUTE_REL_PATH, START_MARKER)).toBe(EXPECTED_LEGACY_HASH)
   })
 
-  it('MUTATION CHECK (meta): the diff assertion actually discriminates — a changed body fails it', () => {
-    const mainSource = execFileSync(
-      'git',
-      ['show', 'origin/main:app/api/approve/[token]/route.ts'],
-      { cwd: process.cwd(), encoding: 'utf8' }
-    )
-    const tampered = mainSource.replace(
+  it('MUTATION CHECK (meta): the hash assertion actually discriminates — a changed body fails it', () => {
+    const realBody = extractLegacyBody(ROUTE_REL_PATH, START_MARKER)
+    const tamperedBody = realBody.replace(
       "return NextResponse.json({ ok: true, status: 'approved' })",
       "return NextResponse.json({ ok: true, status: 'tampered' })"
     )
-    expect(tampered).not.toBe(mainSource)
+    expect(tamperedBody).not.toBe(realBody)
+
+    const tamperedHash = createHash('sha256').update(tamperedBody).digest('hex')
+    expect(tamperedHash).not.toBe(EXPECTED_LEGACY_HASH)
   })
 })
 
