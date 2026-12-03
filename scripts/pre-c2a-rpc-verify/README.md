@@ -10,6 +10,35 @@ behaving wrong, a trigger firing in an unexpected order, or whether a rollback a
 what it claims to. This harness applies the real migrations to a real PostgreSQL 17 instance and
 proves the runtime behaviour.
 
+**Revised again 2026-12-03 to close a Codex Medium finding: `split_sheets.all_approved_at` was
+never cleared by any reset path, so a sheet could assert consensus it no longer had.** The
+invariant: `all_approved_at IS NOT NULL` if and only if every party on the sheet currently reads
+`approval_status = 'approved'`, and when it stays non-NULL across a write the original value is
+preserved (`coalesce(all_approved_at, v_now)`), never re-stamped. Five write sites in the migration
+needed a change: `split_sheet_approve_or_counter`'s approve branch now uses `coalesce(...)` instead
+of an unconditional `v_now` and clears to `NULL` when not all approved (previously it left a stale
+value standing); its counter branch now also clears `all_approved_at` to `NULL` (previously it never
+touched the column at all); `split_sheet_send_for_approval` now clears it on the same write that
+resets every party's cycle (previously never touched); `split_sheet_finalize_mint`'s fast lane now
+uses `coalesce(...)` instead of an unconditional `v_now` (previously could re-stamp an existing
+consensus); and `split_sheet_finalize_void` now derives `v_all_approved` fresh under its own lock
+and uses the same three-branch status reducer `approve_or_counter` uses (`countered` > `approved` >
+`pending_approval`), with `all_approved_at` set accordingly -- **this is a behaviour change**: a void
+on a fully-approved sheet with no counters now returns the sheet to `approved` (timestamp intact)
+rather than demoting it to `pending_approval`, per the owner's ruling that a void withdraws the
+signature request, not the approvals already given. A backfill `UPDATE`, added as its own numbered
+section at the end of the migration, repairs every pre-existing stale row at apply time -- scoped to
+clear a sheet with any non-approved party OR zero party rows, not merely a sheet with one specific
+kind of staleness. `probe-all-approved-at-invariant.mjs` is the new probe file this revision adds
+(eight required tests plus must-succeed partners); `probe-invariant-sweep.mjs` is a second new file,
+registered absolutely last in `run-all.mjs`, that asserts the invariant directly across every row
+every probe file in the suite left behind. `probe-happy-paths.mjs`'s `finalize_void` happy-path
+assertion was updated for the status/timestamp behaviour change (see that file's own comment for
+why). All five site changes were mutation-verified: each was reverted to its pre-fix shape in a
+scratch `CREATE OR REPLACE FUNCTION` against the running test database (never committed), the exact
+named probe confirmed to fail, then the real migration file was re-applied via `run-all.mjs` and the
+full suite reconfirmed green.
+
 **Revised again 2026-12-03 after `CODEX-RESPONSE-261203-fence-and-route-wiring.md`'s Critical
 finding and the owner's ruling.** The flag cutover could run migration-216's `claim_esign_mint()`
 and migration-255's `split_sheet_prepare_mint()` concurrently against the same subject, because a
@@ -148,6 +177,8 @@ itself before every probe, so a repeat run is just the single command above.
 | `check-digest-identity.mjs` | a text check (not a database probe): all `agreement_digest` computation sites in migration 255 (`prepare_mint`, `begin_provider_mint`, `finalize_mint` — three after this revision) are byte-identical, asserted automatically from the file text rather than by eye; prints a line-by-line diff and exits 1 on any divergence |
 | `probe-mint-counter-fence.mjs` | the eight required concurrency tests from `CODEX-RESPONSE-261201-counter-during-mint.md`, ruling (D) — see "Results, 2026-12-01 (the mint-counter fence)" below for the full list — plus a must-fail/must-succeed pair for the `release_esign_mint_claim` re-declaration |
 | `probe-legacy-cutover-fence.mjs` | the nine required mixed-protocol/cutover tests from `CODEX-RESPONSE-261203-fence-and-route-wiring.md`'s Critical finding and the owner's ruling — see "Results, 2026-12-03 (the legacy-cutover fence)" below for the full list — each paired with a must-succeed (or, for Test 7, must-fail) partner |
+| `probe-all-approved-at-invariant.mjs` | the eight required tests closing the `all_approved_at` Codex Medium finding — see "Results, 2026-12-03 (the all_approved_at invariant)" below for the full list — each paired with a must-succeed partner; the clock-sensitive "value unchanged, not merely non-NULL" assertions use a deliberately backdated timestamp (e.g. `2020-01-01`) rather than a tight wall-clock comparison, because two RPC calls issued back-to-back can land within the same `now()` tick and a naive before/after diff passed vacuously under a real mutation during verification |
+| `probe-invariant-sweep.mjs` | registered absolutely last in `run-all.mjs`: one query asserting the `all_approved_at` invariant directly across every `split_sheets` row left behind by every OTHER probe file in the suite, not just its own -- worth more than any single probe's assertion because it catches a write site nobody thought to name a dedicated test for |
 
 A refusal-only probe proves nothing (a function that refuses everything would pass it too), so every
 probe above pairs a refusal with a success, or a mutation with its reversion.
@@ -575,6 +606,49 @@ and reported zero failures, because every `finalize_mint` call site in those thr
 **Restore, confirmed after every mutation:** the scratch copy was diffed against the real committed
 file (`IDENTICAL` each time) before the next mutation was applied, and `run-all.mjs` was re-run
 against the real, unmodified committed file after all five: exit code 0, 180 `OK`, 0 `FAIL`.
+
+## Results, 2026-12-03 (the all_approved_at invariant), PostgreSQL 17.12
+
+All five write sites plus the backfill, mutation-verified one at a time (scratch
+`CREATE OR REPLACE FUNCTION` against the running test database, never committed to the migration
+file, each targeted at the exact replaced text with its match count asserted as exactly 1):
+
+1. `split_sheet_approve_or_counter`'s approve branch reverted to the pre-fix
+   `CASE WHEN v_all_approved THEN v_now ELSE all_approved_at END` — `Test 4 (clock-proof)` failed
+   (`the backdated timestamp was overwritten`), confirming the unconditional `v_now` re-stamps a
+   preserved value. The plain (non-clock-proof) `Test 4` assertion did NOT fail under this mutation
+   on the first attempt — two RPC calls issued back-to-back can land within the same `now()` tick,
+   so a before/after string comparison passed vacuously even under the real bug. This is why the
+   clock-proof variant (a deliberately backdated timestamp, e.g. `2020-01-01`, that no `now()` call
+   in this run could ever produce) was added for Tests 4, 5, and 6 rather than relying on wall-clock
+   timing.
+2. `split_sheet_approve_or_counter`'s counter branch reverted to never touch `all_approved_at` —
+   `Test 1` failed (`all_approved_at survived the counter`).
+3. `split_sheet_send_for_approval` reverted to never touch `all_approved_at` — `Test 2` failed
+   (`expected pending_approval / all_approved_at NULL, got: {...all_approved_at: "<a real
+   timestamp>"}`).
+4. `split_sheet_finalize_mint`'s fast lane reverted to an unconditional `v_now` — `Test 5 (coalesce
+   check)` failed (`the fast lane overwrote an existing all_approved_at`). The plain fast-lane
+   assertion (`Test 5`) did not fail under this mutation either, for the same reason as (1): that
+   sub-case starts from `all_approved_at IS NULL`, so `coalesce(NULL, v_now)` and a bare `v_now`
+   are indistinguishable. `Test 5 (coalesce check)` was added specifically to close that gap, using
+   a pre-set backdated value rather than NULL.
+5. `split_sheet_finalize_void` reverted to the two-branch `CASE WHEN v_has_counter THEN 'countered'
+   ELSE 'pending_approval' END` with no `all_approved_at` write at all — both `Test 6` (`expected
+   outcome ok / sheet_status approved, got: {...sheet_status: "pending_approval"...}`) and `Test 7`
+   (`all_approved_at survived`) failed, confirming the reducer AND the timestamp write both need
+   the fix independently.
+
+The backfill (site 6) was not mutation-tested the same way (there is no runtime refusal to flip);
+instead its exact text was diffed programmatically against the probe file's standalone copy and
+confirmed byte-identical modulo the trailing semicolon the standalone copy omits, and both the
+pre-seeded-stale and legitimately-consensual rows in `Test 8` exercise its actual logic directly.
+
+**Restore, confirmed after every mutation:** `run-all.mjs` was re-run against the real, unmodified
+committed file after each of the five mutations above: exit code 0 every time. Final full-suite run
+after restoring from the last mutation: exit code 0, **210 `OK`, 0 `FAIL`** (the prior baseline of
+180, plus 28 new `OK` lines across `probe-all-approved-at-invariant.mjs`'s revised Test 4/5/6 and
+`probe-invariant-sweep.mjs`).
 
 ## Operator reconciliation inventory (read-only)
 
