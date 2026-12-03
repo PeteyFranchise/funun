@@ -10,6 +10,46 @@ behaving wrong, a trigger firing in an unexpected order, or whether a rollback a
 what it claims to. This harness applies the real migrations to a real PostgreSQL 17 instance and
 proves the runtime behaviour.
 
+**Revised again 2026-12-03 after `CODEX-RESPONSE-261203-fence-and-route-wiring.md`'s Critical
+finding and the owner's ruling.** The flag cutover could run migration-216's `claim_esign_mint()`
+and migration-255's `split_sheet_prepare_mint()` concurrently against the same subject, because a
+migration-216 split-sheet claim writes `claim_state`/`lease_expires_at`/`fence_token` as NULL and
+`provider_request_id` as NULL until the provider call returns -- a shape every claim_state check in
+this file treated as abandoned and safely reclaimable, even while a legacy DocuSeal call might be in
+flight. The owner ruled: treat a migration-216 split-sheet claim as potentially provider-in-flight,
+unconditionally -- never auto-reclaimable, always requiring reconciliation. Migration 216's FILE is
+untouched (checksum-pinned); the fix lives entirely in unapplied migration 255:
+
+- A new `claim_state` value, `'legacy_provider_pending'`, added to the CHECK constraint (now
+  DROP-then-ADD rather than the narrower IF-NOT-EXISTS guard, so it correctly widens an
+  already-applied narrower constraint too).
+- A backfill `UPDATE` that tags every existing `split_sheet` claim with `claim_state IS NULL` as
+  `'legacy_provider_pending'` at apply time -- scoped to `split_sheet` only; `blanket_agreement`
+  rows are untouched.
+- `claim_esign_mint()` is re-declared from migration 255 (the same discipline
+  `release_esign_mint_claim()` already used): new split-sheet claims it writes are tagged
+  `'legacy_provider_pending'` instead of staying NULL, and a NEW guard refuses to auto-reclaim ANY
+  claim whose `claim_state` is already non-NULL -- closing the symmetric flag-ROLLBACK direction,
+  where this function is what a reverted legacy route calls next against a still-outstanding
+  migration-255 claim.
+- `split_sheet_prepare_mint`'s reconcile check, both counter-refusal arms
+  (`split_sheet_approve_or_counter`'s Arm 1 and `split_sheet_send_for_approval`'s combined
+  condition), now treat `'legacy_provider_pending'` exactly like `'provider_in_flight'`.
+- `split_sheet_finalize_mint` now REQUIRES `claim_state = 'provider_in_flight'` before writing
+  anything -- closing the review's own Low finding that the durable fence was previously only a
+  route convention.
+- `release_esign_mint_claim()` needed NO change: its existing refusal arm only blocks
+  `'provider_in_flight'`, so a token-matched release of a `'legacy_provider_pending'` claim -- the
+  legacy route's only cleanup path after a failed provider call -- keeps working exactly as before.
+
+`probe-legacy-cutover-fence.mjs` is the new probe file this revision adds, covering the nine
+required regression tests and their must-succeed partners. `probe-happy-paths.mjs`,
+`probe-c1-findings.mjs`, `probe-rollback.mjs`, and `probe-mint-counter-fence.mjs` were all updated to
+call `split_sheet_begin_provider_mint` before every `finalize_mint` call that expects to reach the
+digest/signer/objection checks (previously several of them stopped at `record_esign_mint_provider`
+and never fenced the claim, which the new `claim_state='provider_in_flight'` requirement now
+refuses as `claim_mismatch`).
+
 **Revised after `CODEX-RESPONSE-261130-rpc-code-review.md` (NO-GO on commit d3daa0e7).**
 `split_sheet_prepare_mint` is new in this revision and closes that review's C-1 finding (a mint
 could bind a stale legal document to newer database state); `split_sheet_finalize_mint` and
@@ -48,14 +88,39 @@ documents starting (same binaries, same running `pg_ctl` process at `/private/tm
 54329):
 
 ```bash
-# The only thing the repo lacks is the pg driver, which lives with the test
-# instance. Link it rather than adding a dependency (node_modules is ignored,
-# so this stays local):
-ln -sfn /private/tmp/pgtest/node_modules/pg node_modules/pg
+# The repo lacks the pg driver, which lives with the test instance. COPY it in.
+# node_modules is gitignored, so the copy stays local.
+for p in pg pg-pool pg-protocol pg-types pgpass pg-connection-string \
+         pg-cloudflare pg-int8 postgres-array postgres-bytea postgres-date \
+         postgres-interval xtend; do
+  cp -R "/private/tmp/pgtest/node_modules/$p" node_modules/
+done
 
 # Then run it IN PLACE, from the repo root:
 node scripts/pre-c2a-rpc-verify/run-all.mjs
 ```
+
+> ### NEVER symlink `node_modules/pg` into a worktree. It destroys the shared instance.
+>
+> **An earlier version of this file told you to run
+> `ln -sfn /private/tmp/pgtest/node_modules/pg node_modules/pg`. That instruction
+> was wrong and it caused real damage on 2026-12-03.**
+>
+> `npm ci` deletes `node_modules` before installing. It follows a symlink that
+> points out of the tree and wipes the TARGET's contents, not just the link. So
+> any later `npm ci` in a worktree carrying that symlink silently guts
+> `/private/tmp/pgtest/node_modules/pg` for every other worktree on the machine.
+>
+> It is quiet, which is the worst part. The symlink survives, `ls node_modules/pg`
+> still looks right, and the next harness run fails with
+> `ERR_MODULE_NOT_FOUND ... pg/esm/index.mjs` — an error that points at the
+> importing script rather than at the gutted install, so the obvious reading is
+> "the harness is broken" rather than "the driver was deleted from under it".
+>
+> `cp -R` cannot do this. `npm ci` deletes the copy, which costs one re-copy and
+> damages nothing shared. If `pg` is ever added to `package.json` as a real
+> devDependency this whole step disappears, which would be the better long-term
+> fix.
 
 **Run it from the repo, and do not copy the scripts elsewhere.** `apply.mjs`
 resolves the migrations directory relative to its own file location, and
@@ -82,6 +147,7 @@ itself before every probe, so a repeat run is just the single command above.
 | `probe-c1-findings.mjs` | **C-1a**: a mint whose sheet changed between `prepare_mint` and `finalize_mint` is refused (`snapshot_stale`), writes no envelope, and an unchanged one still succeeds. **C-1b**: a `p_signers` set missing a required party, carrying a duplicate party id, or naming a party from a different sheet is each refused (`signer_mismatch`); the exact correct set succeeds. **M-2**: `finalize_void` derives `has_counter` fresh under its own lock, reflecting a counter-proposal that lands strictly after any pre-call read. **M-3**: a second `finalize_mint` call with the same provider request id, issued after the first already committed and deleted its claim row, returns the original envelope as `ok` rather than `claim_mismatch`, and writes no second envelope row. |
 | `check-digest-identity.mjs` | a text check (not a database probe): all `agreement_digest` computation sites in migration 255 (`prepare_mint`, `begin_provider_mint`, `finalize_mint` — three after this revision) are byte-identical, asserted automatically from the file text rather than by eye; prints a line-by-line diff and exits 1 on any divergence |
 | `probe-mint-counter-fence.mjs` | the eight required concurrency tests from `CODEX-RESPONSE-261201-counter-during-mint.md`, ruling (D) — see "Results, 2026-12-01 (the mint-counter fence)" below for the full list — plus a must-fail/must-succeed pair for the `release_esign_mint_claim` re-declaration |
+| `probe-legacy-cutover-fence.mjs` | the nine required mixed-protocol/cutover tests from `CODEX-RESPONSE-261203-fence-and-route-wiring.md`'s Critical finding and the owner's ruling — see "Results, 2026-12-03 (the legacy-cutover fence)" below for the full list — each paired with a must-succeed (or, for Test 7, must-fail) partner |
 
 A refusal-only probe proves nothing (a function that refuses everything would pass it too), so every
 probe above pairs a refusal with a success, or a mutation with its reversion.
@@ -343,20 +409,210 @@ this is the name a reader would most likely over-trust.
 
 ### Stated residuals
 
-- **Migration 216's `claim_esign_mint()` remains the only writer the un-migrated routes call**, and
-  it never populates `lease_expires_at`, `claim_state`, or `fence_token` at all. A `split_sheet`
-  claim it writes stays a NULL-lease, NULL-state row for as long as those routes keep calling it;
-  the counter refusals' lease arm and claim_state arm are both unreachable for such a row by design
-  (NULL never counts as live). This closes only when Task 2 of the parent slice plan switches the
-  routes over to `split_sheet_prepare_mint` / `split_sheet_begin_provider_mint`. Searched: every
-  caller of `claim_esign_mint`, `record_esign_mint_provider`, and `release_esign_mint_claim` across
-  `app/` and `lib/` (grep for each function name) — all are the un-migrated split-sheet mint route
-  and the blanket-agreement route; neither is touched by this migration.
-- **Nothing calls any of these six RPCs today.** Searched: grep for `split_sheet_prepare_mint`,
-  `split_sheet_begin_provider_mint`, `split_sheet_finalize_mint`, `split_sheet_approve_or_counter`,
-  `split_sheet_send_for_approval`, `split_sheet_finalize_void` across `app/` and `lib/` — zero
-  matches outside `supabase/migrations/` and `scripts/pre-c2a-rpc-verify/`. The migration remains
-  inert until Task 2 of the parent slice plan wires the routes to call it.
+- **CORRECTED 2026-12-03 — this bullet's own claim was wrong, and the wrongness was a real,
+  measured duplicate-billing path, not a cosmetic gap.** This originally said migration 216's
+  `claim_esign_mint()` leaves a `split_sheet` claim as a NULL-lease, NULL-state row for as long as
+  the un-migrated routes keep calling it, and that "the counter refusals' lease arm and claim_state
+  arm are both unreachable for such a row by design (NULL never counts as live)" — stated as if
+  that were safe. `CODEX-RESPONSE-261203-fence-and-route-wiring.md`'s Critical finding showed it is
+  NOT safe: `split_sheet_prepare_mint` read that same NULL/NULL/NULL shape as "abandoned" and
+  reclaimed it, even while the legacy route's own DocuSeal call might still be in flight. Fixed in
+  this same file: `claim_esign_mint()` is now re-declared to tag every split-sheet claim it writes
+  `claim_state = 'legacy_provider_pending'` instead of leaving it NULL, and the lease arm and
+  claim_state arm (both counter refusals, `prepare_mint`'s reconcile branch, and `claim_esign_mint`'s
+  own reclaim check) now all treat that value as live — reachable and refusing, not unreachable.
+  Nothing in migration 216's own FILE changed; it remains checksum-pinned.
+- **STALE as of a later commit, correction added 2026-12-03, out of scope for this revision to
+  resolve further.** This originally said nothing calls any of these RPCs. That is no longer true:
+  `app/api/approve/[token]/route.ts` and `app/api/split-sheets/[id]/mint-envelope/route.ts` now call
+  them, behind `SPLIT_SHEET_RPC_WRITES` (false in production). This is exactly
+  `CODEX-RESPONSE-261203-fence-and-route-wiring.md`'s Low finding #8 ("the phase plan and state
+  still say Task 2 has not started") — reconciling the plan/state documents is a separate task from
+  this migration's own fix and is not done here; named so a future reader does not trust this
+  sentence over `git grep`.
 - **`lint` covers `.js,.jsx,.ts,.tsx` only** (per `package.json`'s lint script), so neither
   `probe-mint-counter-fence.mjs` nor `check-digest-identity.mjs` is linted by `npm run lint`. Stated
   here rather than implied otherwise.
+
+## Results, 2026-12-03 (the legacy-cutover fence), PostgreSQL 17.12
+
+Revised after `CODEX-RESPONSE-261203-fence-and-route-wiring.md`'s Critical finding and the owner's
+ruling. `node scripts/pre-c2a-rpc-verify/run-all.mjs` reported exit code 0. 180 `OK` lines, 0 `FAIL`
+lines, across all ten steps including the new `probe-legacy-cutover-fence.mjs`.
+
+`probe-legacy-cutover-fence.mjs`'s nine required tests, all green (each cited back to the task's own
+numbering; a tenth, `Test 2b`, was added for `split_sheet_send_for_approval`'s own copy of the
+claim_state extension, which none of the nine named tests exercised):
+
+- **Test 1** — a legacy claim (`claim_esign_mint`, provider not recorded) is NOT reclaimed by
+  `prepare_mint` (`reconcile`, row untouched); a clean sheet with no claim still prepares normally.
+- **Test 2** — a counter against a live legacy claim is refused (`mint_in_progress`, party row
+  untouched); an APPROVAL still lands against the same legacy claim (`ok`, `party_transitioned`
+  true) — approvals are additive assent regardless of protocol vintage.
+- **Test 2b** — `send_for_approval`'s own, separately-written claim_state condition refuses a
+  re-send while the same legacy claim is live (`mint_in_progress`); an unrelated, unclaimed sheet
+  still sends.
+- **Test 3** — `prepare_mint` refuses (as in Test 1); a fabricated claim/fence pair handed directly
+  to `begin_provider_mint` against the legacy claim's subject is refused `claim_mismatch` — no new
+  mint can reach the provider-call boundary by any path; a clean sheet still completes
+  prepare → begin → finalize end to end.
+- **Test 4** — the one counter-writing RPC this schema has refuses a counter while a NEW
+  (migration-255) provider fence is active, regardless of caller; an unrelated sheet's counter
+  lands fine.
+- **Test 5** — `claim_esign_mint()` (what a reverted legacy route calls next) refuses to reclaim a
+  still-`'prepared'` migration-255 claim (5a) and a `'provider_in_flight'` one (5b) after a
+  simulated flag rollback, both `reconcile`; a fresh sheet with no claim still claims normally
+  through the same function.
+- **Test 6** — a manually inserted, pre-migration-shaped row (`claim_state IS NULL`) is tagged
+  `'legacy_provider_pending'` by running the migration's own backfill `UPDATE` statement verbatim;
+  `prepare_mint` then refuses it exactly like a freshly claimed legacy row; re-running the same
+  backfill statement a second time is confirmed a no-op (idempotent).
+- **Test 7** — `release_esign_mint_claim` still releases a legacy claim with its own matching
+  token (`true`, row gone) — the legacy route's only cleanup path after a failed provider call; the
+  must-fail partner confirms a legacy claim with an attached `provider_request_id` is still refused
+  release, unchanged from migration 216's original behaviour.
+- **Test 8** — the full `blanket_agreement` regression suite: `claim_esign_mint` still claims and
+  age-reclaims a `blanket_agreement` subject with `claim_state` staying NULL throughout both the
+  original claim and the reclaim; the split_sheet-scoped backfill statement never touches it;
+  `release_esign_mint_claim` still releases a NULL-state `blanket_agreement` claim exactly as
+  migration 216 did.
+- **Test 9** — `finalize_mint` refuses a prepared-but-never-fenced claim (claim created by
+  `prepare_mint`, provider recorded, but `begin_provider_mint` never called) with `claim_mismatch`,
+  writing no envelope; the must-succeed partner is the real prepare → begin → record → finalize
+  sequence.
+
+`check-digest-identity.mjs` confirmed the three `agreement_digest` computation sites (now at lines
+1138, 1438, 1708 after this revision's insertions) stayed byte-identical. `npm run
+security:migrations:verify` passed, confirming migration 216's checksum-pinned file was not touched.
+
+### Mutation verification (five guards, five printed diffs, five exact failures)
+
+Per the task's verification requirement, each of the five guards this revision adds or extends was
+disarmed via a **scratch copy of the migration file outside the repo** (`/private/tmp/claude-mutant-
+scratch/255_mutant.sql`, never a write to the committed file), applied against a SEPARATE scratch
+database (`preC2aMutant`, never `preC2aTest`), and the named probe file(s) were run alone against the
+mutant. The committed file on disk was never modified by this process — confirmed after each
+mutation by diffing the scratch copy against the real committed file (`IDENTICAL` every time) and by
+re-running `run-all.mjs` after all five mutations, which reported exit code 0 again with all 180
+`OK` lines and 0 `FAIL` lines.
+
+**Mutation A — `split_sheet_prepare_mint`'s reconcile check: drop `'legacy_provider_pending'`,
+leaving `'provider_in_flight'` only.**
+
+```diff
+-  IF v_claim.claim_state IN ('provider_in_flight', 'legacy_provider_pending') THEN
++  -- MUTATED FOR TESTING: legacy_provider_pending removed from this arm.
++  IF v_claim.claim_state = 'provider_in_flight' THEN
+```
+
+`probe-legacy-cutover-fence.mjs` run alone against the mutant: **5 failures**, exactly the tests that
+exercise `prepare_mint`'s reconcile branch against a legacy claim: `Test 1: expected reconcile, got:
+{"outcome":"ok",...,"claim_state":"prepared"}`; `Test 1: the claim row was mutated despite the
+refusal: {...,"claim_state":"prepared",...}`; `Test 3: expected reconcile from prepare_mint, got:
+{"outcome":"ok",...}`; `Test 6: expected reconcile after the backfill, got: {"outcome":"ok",...}`;
+`Test 6: the row changed on a second backfill run: {...,"claim_state":"prepared",...}`. Every other
+test, including the full `blanket_agreement` suite (Test 8) and the counter/approval tests (Tests
+2, 2b, 4), stayed green.
+
+**Mutation B — `claim_esign_mint`'s new `v_claim.claim_state IS NOT NULL` guard: removed entirely.**
+
+```diff
+-  IF v_claim.claim_state IS NOT NULL THEN RETURN 'reconcile'; END IF;
++  -- MUTATED FOR TESTING: the claim_state IS NOT NULL guard removed entirely.
+```
+
+`probe-legacy-cutover-fence.mjs` run alone: **2 failures** — `Test 5a: expected reconcile, got:
+busy`; `Test 5b: expected reconcile, got: busy` (the claimed_at-age busy check still catches both in
+this particular scenario, since the claim was only just prepared, but the outcome string diverges
+from what the guard is supposed to produce, which is exactly what a mutation test needs to prove the
+guard is exercised). Every other test stayed green.
+
+**Mutation C — `split_sheet_approve_or_counter`'s Arm 1: drop `'legacy_provider_pending'`.**
+
+```diff
+-         AND claim_state IN ('provider_in_flight', 'legacy_provider_pending')
++         -- MUTATED FOR TESTING: legacy_provider_pending removed from Arm 1.
++         AND claim_state = 'provider_in_flight'
+```
+
+`probe-legacy-cutover-fence.mjs` run alone: **2 failures** — `Test 2: expected mint_in_progress, got:
+{"outcome":"ok",...,"sheet_status":"countered",...}`; `Test 2: the party row was mutated despite the
+refusal: {"approval_status":"countered","counter_proposal":"40.000"}`. `Test 2b`
+(`send_for_approval`'s OWN, separate condition) stayed green, proving the two guards are independent
+— exactly the point of testing them with separate mutations.
+
+**Mutation D — `split_sheet_send_for_approval`'s claim_state condition: drop
+`'legacy_provider_pending'`.**
+
+```diff
+-         claim_state IN ('provider_in_flight', 'legacy_provider_pending')
++         -- MUTATED FOR TESTING: legacy_provider_pending removed.
++         claim_state = 'provider_in_flight'
+```
+
+`probe-legacy-cutover-fence.mjs` run alone: **1 failure** — `Test 2b: expected mint_in_progress, got:
+{"outcome":"ok","sheet_status":"pending_approval",...}`. `Test 2` (the sibling function's own
+condition) stayed green, confirming independence in the other direction too.
+
+**Mutation E — `split_sheet_finalize_mint`'s new `claim_state = 'provider_in_flight'`
+requirement: removed.**
+
+```diff
+-     OR v_claim.provider_request_id IS DISTINCT FROM p_provider_request_id
+-     OR v_claim.claim_state IS DISTINCT FROM 'provider_in_flight' THEN
++     -- MUTATED FOR TESTING: the claim_state='provider_in_flight' requirement removed.
++     OR v_claim.provider_request_id IS DISTINCT FROM p_provider_request_id THEN
+```
+
+`probe-legacy-cutover-fence.mjs` run alone: **2 failures** — `Test 9: expected claim_mismatch, got:
+{"outcome":"ok","sheet_status":"esign_pending","envelope_id":"..."}`; `Test 9: an envelope was
+written despite the missing fence: 1`. Confirmed isolated: `probe-happy-paths.mjs`,
+`probe-c1-findings.mjs`, and `probe-mint-counter-fence.mjs` were also run against this same mutant
+and reported zero failures, because every `finalize_mint` call site in those three files now calls
+`begin_provider_mint` first (this revision's own fix to those files), so `claim_state` is already
+`'provider_in_flight'` regardless of the mutation.
+
+**Restore, confirmed after every mutation:** the scratch copy was diffed against the real committed
+file (`IDENTICAL` each time) before the next mutation was applied, and `run-all.mjs` was re-run
+against the real, unmodified committed file after all five: exit code 0, 180 `OK`, 0 `FAIL`.
+
+## Operator reconciliation inventory (read-only)
+
+Per the owner's accepted cost ("a legacy claim orphaned by process death will block counters until
+someone reconciles it"), an orphaned claim needs a way to be FOUND. This query is read-only and is
+documented here rather than executed against any real database by this revision:
+
+```sql
+-- Every split_sheet claim currently requiring reconciliation before it can
+-- be auto-reclaimed by prepare_mint, counted/countered, or re-sent --
+-- either a migration-216 legacy claim (claim_state='legacy_provider_pending')
+-- or a migration-255 claim whose provider call may already be in flight
+-- (claim_state='provider_in_flight'). Ordered oldest-claimed-first so an
+-- operator triages the longest-stuck claims first.
+SELECT instrument_kind,
+       subject_id,          -- split_sheets.id for instrument_kind='split_sheet'
+       claim_token,
+       claim_state,
+       claimed_at,
+       provider_request_id,
+       provider_template_id,
+       provider_recorded_at,
+       prepared_at,
+       lease_expires_at,
+       fence_token,
+       provider_in_flight_at,
+       now() - claimed_at AS age
+  FROM public.esign_mint_claims
+ WHERE instrument_kind = 'split_sheet'
+   AND claim_state IN ('legacy_provider_pending', 'provider_in_flight')
+ ORDER BY claimed_at ASC;
+```
+
+A row with `provider_request_id IS NOT NULL` has a recorded DocuSeal object and should be checked
+against the provider's own dashboard before any action; a row with `provider_request_id IS NULL` may
+still be mid-call (do not assume it failed) or may be a genuinely abandoned attempt (check `age`
+against a reasonable timeout for a DocuSeal createRequest call, then decide between
+`complete_esign_mint_claim` — if the provider object is confirmed to exist and should be
+recorded — and `release_esign_mint_claim` — if the provider call is confirmed to have failed or the
+provider object is confirmed voided). Neither of those two writes is performed by this query; it is
+read-only by design.

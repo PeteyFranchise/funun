@@ -120,6 +120,19 @@ const prepared = await c.query(
 if (prepared.rows[0].outcome !== 'ok') {
   fail('prepare_mint inside the rollback probe did not return ok: ' + JSON.stringify(prepared.rows[0]))
 }
+
+// split_sheet_begin_provider_mint, required 2026-12-03 so finalize_mint's
+// claim_state='provider_in_flight' requirement (closing the Low finding)
+// does not refuse this probe before it ever reaches the transaction under
+// test. Mirrors the real route, which calls this immediately before its
+// DocuSeal call.
+const began = await c.query(
+  'SELECT * FROM public.split_sheet_begin_provider_mint($1,$2,$3,$4)',
+  [SHEET, INITIATOR, CLAIM_TOKEN, prepared.rows[0].fence_token]
+)
+if (began.rows[0].outcome !== 'ok') {
+  fail('begin_provider_mint inside the rollback probe did not return ok: ' + JSON.stringify(began.rows[0]))
+}
 await c.query(
   `UPDATE public.esign_mint_claims
       SET provider_request_id = 'req-rollback', provider_template_id = 'tmpl-rollback', provider_recorded_at = now()

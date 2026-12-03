@@ -24,6 +24,28 @@ $B/initdb -D /private/tmp/pgdata -U postgres --auth=trust -E UTF8
 $B/pg_ctl -D /private/tmp/pgdata -o "-p 54329 -k /private/tmp/pgtest" -l /private/tmp/pg.log start
 ```
 
+> ### Keep `/private/tmp/pgtest/package.json`, and never run `npm i --no-save` there
+>
+> The `npm init -y` above is not decoration. Without a `package.json` in that
+> directory, `npm i <pkg> --no-save` treats the tree as "only this package
+> belongs here" and **prunes everything else, including
+> `@embedded-postgres`** — which is where the PostgreSQL binaries live. It
+> leaves `node_modules/@embedded-postgres/` behind as an empty directory, so the
+> damage is invisible to `ls`.
+>
+> That happened on 2026-12-03 while repairing an unrelated problem. The symptom
+> was `pg_ctl: directory "/private/tmp/pgdata" is not a database cluster
+> directory`, which reads like data-directory corruption rather than a missing
+> binary. Recovery is the two commands above: reinstall
+> `embedded-postgres@17.12.0-beta.19`, then `initdb` into a fresh data directory.
+>
+> **Re-running `initdb` costs nothing.** Every harness recreates its own scratch
+> database from its `baseline.sql` plus the real migration files on each run, so
+> there is no state in that cluster worth preserving. That is by design and it is
+> what makes this class of accident a ten minute inconvenience rather than lost
+> work. Move the old directory aside rather than deleting it if you want to
+> inspect it, but you will not need it.
+
 `pg` is deliberately NOT a dependency of this repository — it is a verification tool, not shipped
 code — so the probes must be run from the scratch directory, with this repo's migrations passed in:
 
