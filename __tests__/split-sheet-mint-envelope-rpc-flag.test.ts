@@ -42,7 +42,19 @@ const START_MARKER = 'const apiClient = await createApiClient()'
 // claim for reconciliation. The guard below is working as designed: this
 // hash moving is the signal that the legacy path changed, and it should
 // only ever move alongside a note like this one saying why.
-const EXPECTED_LEGACY_HASH = '7aff80a3a5fb9d9d14d3dbd15f00f583bfdc144af54ce4f30fabb963af0e2cd0'
+//
+// MOVED AGAIN, same day, for P9 of the same review. The legacy path has a
+// byte-identical copy of the flag-on bug: when record_esign_mint_provider
+// fails AFTER createRequest succeeded, the route returned 503 and destroyed
+// the only copy of created.requestId (no logger in the file, not in the
+// response body, and the claim left with provider_request_id NULL, a shape
+// the release functions now deliberately refuse). It now retries the record
+// once and, failing that, archives the submission so the orphan cannot be
+// signed or completed. The critic that found this named only the flag-on
+// site; fixing the dark path and leaving the live one would have been the
+// wrong half.
+// Previous baselines: 0a3a523d... (pre-fix), 7aff80a3... (the Critical fix).
+const EXPECTED_LEGACY_HASH = 'f71f7e6ffa92ac75874bae858f04cf70da09d73ccd0d9ca02c75b99cfff21281'
 
 // ─── FLAG OFF — the legacy branch is unchanged, verified by hash ───────
 describe('FLAG OFF — the legacy branch is unchanged, verified by hash', () => {

@@ -39,6 +39,63 @@ scratch `CREATE OR REPLACE FUNCTION` against the running test database (never co
 named probe confirmed to fail, then the real migration file was re-applied via `run-all.mjs` and the
 full suite reconfirmed green.
 
+**Revised again 2026-12-03 for four gaps the review and its own verification both missed** (the
+completeness pass over `CODEX-RESPONSE-261203b-completed-slice.md`). None was reachable through a
+refusal probe, which is the running theme: all four live in accept paths, liveness, or error
+handling, and the 48-site mutation census covered refusals only.
+
+- **A second permanent dead end (P2).** `claim_esign_mint`'s new gate was `claim_state IS NOT NULL`
+  while its sibling in `split_sheet_prepare_mint` names the two uncertain states. The broad version
+  also caught `'prepared'`, which means prepare ran and NOTHING reached DocuSeal, since
+  `split_sheet_begin_provider_mint` is the only path to the provider and transitions to
+  `'provider_in_flight'` first. Because `claim_esign_mint` is the legacy route's only entry point,
+  any flag-on mint interrupted before the fence stranded its sheet forever with the flag off. Now
+  narrowed to match the sibling. The flag-rollback case it was reaching for is already covered three
+  independent ways (claim_token rewrite, fence_token increment, begin_provider_mint's own lease), and
+  the age check returns `'busy'` first anyway. Test 5a was asserting the refusal where it was free
+  and never advanced the clock to see what it cost; it now tests both halves, with 5a2/5a3 as the
+  must-fail partners proving age never frees an uncertain claim even after 24 hours.
+- **Two claim leaks (P3).** The fence-token sanity check and the party-set re-assertion both
+  `return`ed without releasing, while the very next failure path released. Both now release.
+- **An unreachable ACCEPT arm (P4).** `begin_provider_mint` returned `'ok'` for a claim already
+  `'provider_in_flight'`, called an idempotent re-entry. Nothing could reach it, since the route
+  always holds a token prepare_mint just minted and prepare_mint returns `'reconcile'` on such a
+  row. But the route reads `'ok'` as clearance to call DocuSeal, so the unreachability was incidental
+  rather than enforced, and a hand-invoked "resume the stuck mint" call would have been cleared to
+  send. It now returns `'already_in_flight'`, mapped explicitly in the route and added to the
+  `BeginProviderMintOutcome` union so the switch's exhaustiveness check catches an unmapped
+  money-path outcome at compile time.
+- **A destroyed provider id (P9).** When `record_esign_mint_provider` failed AFTER `createRequest`
+  succeeded, both paths returned 503 and dropped the only copy of `created.requestId`: no logger in
+  the file, not in the body, and the claim left with `provider_request_id` NULL, which the release
+  functions now deliberately refuse. A real signable submission stood with no record of it anywhere.
+  Now retries the record once and otherwise archives the submission. The completeness pass named only
+  the flag-on site; the legacy copy is byte-identical and live today, so both were fixed.
+
+**The billing point, settled.** `archiveSubmission`'s comment records a LIVE confirmation at the
+provider gate on submission 9477116: an archived submission stays `pending`, never reaches
+`completed`, and therefore never bills. `lib/esign/docuseal.ts:18` says the same ("every completed
+document ... bills $0.20") and `app/(admin)/admin/esign-usage/page.tsx` counts on `completed_at` for
+that reason. So **DocuSeal bills per completed document, not on send**, and the lone
+`*** BILLS HERE ***` marker on the createRequest call was the outlier. Both marker sites are
+corrected. That call is still the point of no return, because anything signable can be completed and
+therefore billed, so none of the claim discipline changes -- but it is why archiving is a real
+remedy rather than a tidy-up, and the owner's own commercial terms remain the authority over every
+comment in this repo.
+
+**Mutation-verified, both new SQL guards**, each asserting the mutation landed by diffing
+`pg_get_functiondef` before and after:
+
+| mutation | result |
+| --- | --- |
+| restore the broad `IS NOT NULL` gate | `MUTATED_EXIT=1`; Test 5a's live-claim, abandoned-claim and reclaimed-row assertions all FAIL |
+| turn `'already_in_flight'` back into `'ok'` | `MUTATED_EXIT=1`; Test 5c FAILs with `expected 'already_in_flight', got: ok` |
+
+The second run still carried the first mutation, so its Test 5a failures repeat; Test 5c is
+P4-specific and failed only under the P4 mutation, which is what makes the attribution sound.
+`run-all.mjs` after restoring: exit 0, **731 OK / 0 FAIL**. Full CI validate gate green, 5 of 5.
+The legacy body hash moved a second time, for P9, and the note at the constant records both moves.
+
 **Revised again 2026-12-03 after `CODEX-RESPONSE-261203b-completed-slice.md`'s Critical finding.**
 The previous revision's two guards on `release_esign_mint_claim` looked like they covered each other
 and did not. `claim_esign_mint` tags every `split_sheet` claim `'legacy_provider_pending'` at insert

@@ -348,6 +348,17 @@ async function sendForApproval(sheetId, expectedStatus, actor = INITIATOR) {
 
 // ── Test 5 — flag rollback after a new-protocol claim exists ───────────
 // (a) a still-'prepared' (never fenced to the provider) claim.
+//
+// REVISED 2026-12-03. This block used to assert 'reconcile' here, which was
+// true of the broad `claim_state IS NOT NULL` gate and cost a permanent
+// dead end: 'prepared' means split_sheet_prepare_mint ran and NOTHING has
+// reached DocuSeal, because split_sheet_begin_provider_mint is the only
+// path to the provider and transitions the claim to 'provider_in_flight'
+// first. The gate now names the two uncertain states only, so a 'prepared'
+// claim behaves like any ordinary lease: 'busy' while live, reclaimable
+// once abandoned. The old assertion tested the refusal where it was free
+// and never tested the case where it cost something, which is why this
+// needed a clock advance to see at all.
 {
   const sheet = await newSheet('approved')
   const pA = await newParty(sheet, COLLAB_A, 100)
@@ -355,15 +366,91 @@ async function sendForApproval(sheetId, expectedStatus, actor = INITIATOR) {
   const prepared = await prepare(sheet, [pA.id], claimToken)
   if (prepared.outcome !== 'ok') fail('Test 5a setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
 
-  const rolledBack = await claimEsignMint('split_sheet', sheet, INITIATOR, randomUUID())
-  if (rolledBack === 'reconcile') ok("Test 5a: claim_esign_mint() (the reverted legacy route's entry point) refuses to reclaim a 'prepared' migration-255 claim after a flag rollback")
-  else fail('Test 5a: expected reconcile, got: ' + rolledBack)
+  // While the lease is live, a legacy request must still not take it.
+  const whileLive = await claimEsignMint('split_sheet', sheet, INITIATOR, randomUUID())
+  if (whileLive === 'busy') ok("Test 5a: a LIVE 'prepared' claim makes the legacy entry point return busy, so a flag rollback cannot steal an active mint")
+  else fail('Test 5a: expected busy for a live prepared claim, got: ' + whileLive)
 
-  const row = await claimRow('split_sheet', sheet)
-  if (row.claim_token === claimToken && row.claim_state === 'prepared') {
-    ok('Test 5a: the prepared claim row is untouched by the refused legacy reclaim')
+  const untouched = await claimRow('split_sheet', sheet)
+  if (untouched.claim_token === claimToken && untouched.claim_state === 'prepared') {
+    ok('Test 5a: the live prepared claim row is untouched by the refused legacy reclaim')
   } else {
-    fail('Test 5a: the claim row was mutated despite the refusal: ' + JSON.stringify(row))
+    fail('Test 5a: the claim row was mutated despite the refusal: ' + JSON.stringify(untouched))
+  }
+
+  // LIVENESS, the half the old assertion could not see: once the claim is
+  // genuinely abandoned, the legacy route can take it over. Before this
+  // revision it returned 'reconcile' forever and the sheet could never be
+  // minted again while the flag was off.
+  await backdateClaimedAt('split_sheet', sheet, 1)
+  const afterAbandon = await claimEsignMint('split_sheet', sheet, INITIATOR, randomUUID(), 60)
+  if (afterAbandon === 'claimed') ok("Test 5a: an ABANDONED 'prepared' claim is reclaimable by the legacy entry point, so an interrupted flag-on mint is not a permanent dead end")
+  else fail('Test 5a: expected claimed for an abandoned prepared claim, got: ' + afterAbandon)
+
+  const reclaimed = await claimRow('split_sheet', sheet)
+  if (reclaimed.claim_token !== claimToken && reclaimed.claim_state === 'legacy_provider_pending') {
+    ok("Test 5a: the reclaimed row carries a NEW claim_token and the legacy tag, so the superseded flag-on minter is fenced out by claim_mismatch")
+  } else {
+    fail('Test 5a: the reclaimed row is wrong: ' + JSON.stringify(reclaimed))
+  }
+}
+// (a2) MUST-FAIL PARTNER for the narrowing: the two UNCERTAIN states stay
+// un-reclaimable no matter how old they are. Without this, (a) above would
+// pass just as well over a gate that was deleted outright.
+{
+  const sheet = await newSheet('approved')
+  await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+  if (await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken) !== 'claimed') fail('Test 5a2 setup: legacy claim did not return claimed')
+  await backdateClaimedAt('split_sheet', sheet, 24)
+  const aged = await claimEsignMint('split_sheet', sheet, INITIATOR, randomUUID(), 60)
+  if (aged === 'reconcile') ok("Test 5a2: a 'legacy_provider_pending' claim is STILL reconcile after 24 hours -- age never makes an uncertain provider outcome reclaimable")
+  else fail('Test 5a2: expected reconcile for an aged legacy claim, got: ' + aged)
+}
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = randomUUID()
+  const prepared = await prepare(sheet, [pA.id], claimToken)
+  if (prepared.outcome !== 'ok') fail('Test 5a3 setup: prepare_mint did not return ok')
+  const began = await beginProviderMint(sheet, claimToken, prepared.fence_token)
+  if (began.outcome !== 'ok') fail('Test 5a3 setup: begin_provider_mint did not return ok: ' + JSON.stringify(began))
+  await backdateClaimedAt('split_sheet', sheet, 24)
+  const aged = await claimEsignMint('split_sheet', sheet, INITIATOR, randomUUID(), 60)
+  if (aged === 'reconcile') ok("Test 5a3: a 'provider_in_flight' claim is STILL reconcile after 24 hours")
+  else fail('Test 5a3: expected reconcile for an aged provider_in_flight claim, got: ' + aged)
+}
+
+// ── Test 5c — begin_provider_mint refuses a claim already in flight ────
+// P4. This arm used to return 'ok' as an "idempotent re-entry", which the
+// route reads as clearance to make the DocuSeal call. Nothing could reach
+// it (prepare_mint returns reconcile on such a row, so the route never
+// holds a matching token), but the acceptance was not enforced -- a
+// hand-invoked call to "resume a stuck mint" would have been cleared to
+// bill against a claim whose whole purpose is to say a provider call may
+// already be in flight.
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = randomUUID()
+  const prepared = await prepare(sheet, [pA.id], claimToken)
+  if (prepared.outcome !== 'ok') fail('Test 5c setup: prepare_mint did not return ok')
+  const first = await beginProviderMint(sheet, claimToken, prepared.fence_token)
+  if (first.outcome !== 'ok') fail('Test 5c setup: the first begin_provider_mint did not return ok: ' + JSON.stringify(first))
+
+  const stampedAt = (await claimRow('split_sheet', sheet)).provider_in_flight_at
+
+  // Same tokens, same everything -- the exact call the old arm called an
+  // idempotent retry.
+  const second = await beginProviderMint(sheet, claimToken, prepared.fence_token)
+  if (second.outcome === 'already_in_flight') ok("Test 5c: a second begin_provider_mint with matching tokens returns 'already_in_flight', not 'ok'")
+  else fail("Test 5c: expected 'already_in_flight', got: " + JSON.stringify(second))
+
+  const after = await claimRow('split_sheet', sheet)
+  if (Date.parse(after.provider_in_flight_at) === Date.parse(stampedAt)) {
+    ok('Test 5c: provider_in_flight_at is not rewritten by the refused re-entry')
+  } else {
+    fail('Test 5c: provider_in_flight_at moved: ' + JSON.stringify({ stampedAt, after: after.provider_in_flight_at }))
   }
 }
 // (b) a 'provider_in_flight' claim -- the more dangerous shape, since a
