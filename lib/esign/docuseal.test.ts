@@ -11,6 +11,7 @@ import {
   DOCUSEAL_API_BASE,
   SUBMISSION_EXPIRY_DAYS,
 } from './docuseal'
+import { EsignProviderError } from './provider'
 
 // ─── Fetch harness ──────────────────────────────────────────────────────
 
@@ -40,6 +41,22 @@ function mockFetch(responses: Response[]): { calls: Call[] } {
   const queue = [...responses]
   global.fetch = jest.fn(async (url: unknown, init: unknown) => {
     calls.push({ url: String(url), init: (init ?? {}) as RequestInit })
+    const next = queue.shift()
+    if (!next) throw new Error(`Unexpected extra fetch call to ${String(url)}`)
+    return next
+  }) as unknown as typeof fetch
+  return { calls }
+}
+
+/** Like mockFetch, but the 1-indexed `rejectAt` call fails at the network
+ * level (a TypeError from fetch itself), which is the shape that makes a
+ * provider outcome genuinely unknown. */
+function mockFetchRejectingAt(rejectAt: number, responses: Response[]): { calls: Call[] } {
+  const calls: Call[] = []
+  const queue = [...responses]
+  global.fetch = jest.fn(async (url: unknown, init: unknown) => {
+    calls.push({ url: String(url), init: (init ?? {}) as RequestInit })
+    if (calls.length === rejectAt) throw new TypeError('fetch failed')
     const next = queue.shift()
     if (!next) throw new Error(`Unexpected extra fetch call to ${String(url)}`)
     return next
@@ -297,6 +314,111 @@ describe('DocuSealProvider.createRequest', () => {
 })
 
 // ─── archiveSubmission (void path, P17-02) ──────────────────────────────
+
+// ─── createRequest failure classification ───────────────────────────────
+// Added 2026-12-03 with the Critical fix in
+// CODEX-RESPONSE-261203b-completed-slice.md. createRequest is TWO HTTP
+// calls and only the second (POST /submissions) creates the object DocuSeal
+// charges for. The caller must be able to tell a failure that predates that
+// request from one that does not, because the first is safe to retry and
+// the second may already have been billed. Before this, every failure was a
+// bare Error and the legacy mint route released its claim on all of them,
+// so an accepted-then-unanswered submission was retried and billed twice.
+//
+// submissionAttempted=false is the only value that authorises a caller to
+// drop its mint claim, so each test below pins the exact boundary rather
+// than merely asserting "it threw".
+
+describe('DocuSealProvider.createRequest failure classification', () => {
+  it('reports submissionAttempted=false when the template upload returns a non-2xx', async () => {
+    mockFetch([jsonResponse({ error: 'plan required' }, 402)])
+
+    await expect(new DocuSealProvider().createRequest(INPUT)).rejects.toMatchObject({
+      name: 'EsignProviderError',
+      submissionAttempted: false,
+    })
+  })
+
+  it('reports submissionAttempted=false when the template upload fails at the network level', async () => {
+    mockFetchRejectingAt(1, [])
+
+    await expect(new DocuSealProvider().createRequest(INPUT)).rejects.toMatchObject({
+      submissionAttempted: false,
+    })
+  })
+
+  it('reports submissionAttempted=false when a 2xx template response carries no id', async () => {
+    mockFetch([jsonResponse({ slug: 'no-id-here' })])
+
+    await expect(new DocuSealProvider().createRequest(INPUT)).rejects.toMatchObject({
+      submissionAttempted: false,
+    })
+  })
+
+  it('reports submissionAttempted=false before any network call when there are no signers', async () => {
+    mockFetch([])
+
+    await expect(
+      new DocuSealProvider().createRequest({ ...INPUT, signers: [] })
+    ).rejects.toMatchObject({ submissionAttempted: false })
+  })
+
+  it('reports submissionAttempted=false before any network call when the API key is absent', async () => {
+    delete process.env.DOCUSEAL_API_KEY
+    mockFetch([])
+
+    await expect(new DocuSealProvider().createRequest(INPUT)).rejects.toMatchObject({
+      submissionAttempted: false,
+    })
+  })
+
+  it('reports submissionAttempted=TRUE when submission creation returns a non-2xx', async () => {
+    mockFetch([jsonResponse(TEMPLATE_RESPONSE), jsonResponse({ error: 'bad submitter' }, 422)])
+
+    await expect(new DocuSealProvider().createRequest(INPUT)).rejects.toMatchObject({
+      submissionAttempted: true,
+    })
+  })
+
+  it('reports submissionAttempted=TRUE when submission creation fails at the network level', async () => {
+    mockFetchRejectingAt(2, [jsonResponse(TEMPLATE_RESPONSE)])
+
+    await expect(new DocuSealProvider().createRequest(INPUT)).rejects.toMatchObject({
+      submissionAttempted: true,
+    })
+  })
+
+  it('reports submissionAttempted=TRUE when a 2xx submission response has no submitters, the billed-then-threw case', async () => {
+    // The worst shape there is: DocuSeal accepted and billed the
+    // submission, answered 200, and the body did not parse. Releasing the
+    // claim here is exactly what caused the double charge.
+    mockFetch([jsonResponse(TEMPLATE_RESPONSE), jsonResponse([])])
+
+    await expect(new DocuSealProvider().createRequest(INPUT)).rejects.toMatchObject({
+      submissionAttempted: true,
+    })
+  })
+
+  it('preserves the underlying error and its message', async () => {
+    mockFetch([jsonResponse({ error: 'plan required' }, 402)])
+
+    const err = await new DocuSealProvider().createRequest(INPUT).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(EsignProviderError)
+    expect((err as EsignProviderError).message).toContain('402')
+    expect((err as EsignProviderError).originalError).toBeInstanceOf(Error)
+  })
+
+  it('MUST-SUCCEED PARTNER: a healthy call still returns a result and throws nothing', async () => {
+    // A suite asserting only rejections passes just as well over a
+    // createRequest that always throws.
+    mockFetch([jsonResponse(TEMPLATE_RESPONSE), jsonResponse(SUBMITTERS_RESPONSE)])
+
+    const result = await new DocuSealProvider().createRequest(INPUT)
+
+    expect(result.requestId).toBe(String(SUBMITTERS_RESPONSE[0].submission_id))
+    expect(result.signers).toHaveLength(2)
+  })
+})
 
 describe('DocuSealProvider.archiveSubmission', () => {
   it('DELETEs the submission — archives rather than completes, so it never bills', async () => {

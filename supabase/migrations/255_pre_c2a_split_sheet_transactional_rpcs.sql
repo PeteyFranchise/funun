@@ -2121,7 +2121,8 @@ BEGIN
     AND subject_id = p_subject_id
     AND claim_token = p_claim_token
     AND provider_request_id IS NULL
-    AND claim_state IS DISTINCT FROM 'provider_in_flight';
+    AND claim_state IS DISTINCT FROM 'provider_in_flight'
+    AND claim_state IS DISTINCT FROM 'legacy_provider_pending';
   RETURN FOUND;
 END;
 $$;
@@ -2132,7 +2133,67 @@ GRANT EXECUTE ON FUNCTION public.release_esign_mint_claim(TEXT, UUID, UUID)
   TO service_role;
 
 COMMENT ON FUNCTION public.release_esign_mint_claim(TEXT, UUID, UUID) IS
-  'Re-declared here 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D), over migration 216''s original (216''s file is checksum-pinned and untouched). Body is 216''s claim_esign_mint release logic verbatim, plus one added arm: AND claim_state IS DISTINCT FROM ''provider_in_flight'' in the DELETE predicate, so a claim whose provider operation may already be in flight can never be released through this function -- it must first be reconciled or voided. NULL claim_state (migration 216''s claim_esign_mint() is still the only writer for blanket_agreement, and for split_sheet until route wiring lands) leaves behaviour byte-for-byte unchanged, since the added arm never blocks a NULL.';
+  'Re-declared here 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D), over migration 216''s original (216''s file is checksum-pinned and untouched). Body is 216''s claim_esign_mint release logic verbatim, plus two added arms, so this function now refuses to delete any claim whose provider outcome is UNKNOWN: AND claim_state IS DISTINCT FROM ''provider_in_flight'' (2026-12-01) and AND claim_state IS DISTINCT FROM ''legacy_provider_pending'' (2026-12-03). The second arm closes a measured Critical from CODEX-RESPONSE-261203b-completed-slice.md. The hole it closes: the two original arms looked like they covered each other and did not. 255''s claim_esign_mint tags every split_sheet claim ''legacy_provider_pending'' at insert with provider_request_id NULL, and the legacy mint route records a provider id only AFTER createRequest returns, so a DocuSeal call that was accepted (and billed) but whose response then failed left exactly the one shape both arms missed: tag set, id still NULL. The route''s own catch deleted it, and the artist''s retry opened a SECOND submission. A claim in either uncertain state must now be resolved by a caller that holds actual knowledge of the provider outcome, never by a blanket release. NULL claim_state is untouched by both arms, since NULL IS DISTINCT FROM any literal is TRUE -- so blanket_agreement, whose claim_state is always NULL, keeps migration 216''s behaviour byte for byte, and a ''prepared'' claim (prepare_mint ran, nothing reached the provider) stays releasable as before. For the one case the legacy route CAN prove -- a failure that happened before POST /submissions was ever attempted -- use release_esign_mint_claim_unsent instead, which states that precondition in its name.';
+
+
+-- ─── public.release_esign_mint_claim_unsent ──────────────────────────────
+-- NEW 2026-12-03, closing the Critical in
+-- CODEX-RESPONSE-261203b-completed-slice.md without stranding every failed
+-- legacy mint.
+--
+-- Why a second function rather than a parameter. Whether DocuSeal received
+-- a submission-create is knowledge only the CALLER has; no predicate over
+-- this table can derive it. The honest shape is therefore a function whose
+-- NAME is the assertion the caller is making, so the claim shows up at the
+-- call site and in a grep, rather than a boolean argument that reads as an
+-- implementation detail at the point it matters most.
+--
+-- Its predicate is deliberately narrower than the release function it
+-- supplements: it touches ONLY the exact shape 255's claim_esign_mint
+-- creates for a legacy split-sheet mint (claim_state
+-- 'legacy_provider_pending' with no provider id). It cannot reach a
+-- 'prepared' or 'provider_in_flight' claim (migration 255's own protocol),
+-- a NULL-state blanket_agreement claim, or any claim that has already
+-- recorded a provider id. So a mistaken call can only ever affect the one
+-- category of row its name describes.
+--
+-- THE PRECONDITION, which is not checkable here and must hold at the call
+-- site: the provider call failed BEFORE POST /submissions was attempted.
+-- DocuSeal's createRequest is two HTTP calls -- POST /templates/pdf then
+-- POST /submissions -- and only the second creates the billable object. A
+-- failure in the first (or in reading its template id) therefore cannot
+-- have billed, and the claim is safe to drop so the artist can retry at
+-- once. A failure at or after the second is ambiguous and must leave the
+-- claim behind for reconciliation; that is what the strict
+-- release_esign_mint_claim above now enforces.
+CREATE OR REPLACE FUNCTION public.release_esign_mint_claim_unsent(
+  p_instrument_kind TEXT,
+  p_subject_id UUID,
+  p_claim_token UUID
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  DELETE FROM public.esign_mint_claims
+  WHERE instrument_kind = p_instrument_kind
+    AND subject_id = p_subject_id
+    AND claim_token = p_claim_token
+    AND provider_request_id IS NULL
+    AND claim_state = 'legacy_provider_pending';
+  RETURN FOUND;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.release_esign_mint_claim_unsent(TEXT, UUID, UUID)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.release_esign_mint_claim_unsent(TEXT, UUID, UUID)
+  TO service_role;
+
+COMMENT ON FUNCTION public.release_esign_mint_claim_unsent(TEXT, UUID, UUID) IS
+  'Added 2026-12-03 alongside the second arm on release_esign_mint_claim, closing the Critical in CODEX-RESPONSE-261203b-completed-slice.md. Deletes a legacy split-sheet mint claim ONLY in the exact shape 255''s claim_esign_mint creates it (claim_state ''legacy_provider_pending'', provider_request_id NULL), and only when the caller''s token matches. The caller asserts by calling this, rather than the strict release, that the provider call failed BEFORE POST /submissions was attempted and therefore cannot have created or billed a submission -- a fact no predicate over this table can check, which is why it is in the name. In app/api/split-sheets/[id]/mint-envelope/route.ts the only permitted trigger is an EsignProviderError whose submissionAttempted is false. Unreachable for ''prepared'' and ''provider_in_flight'' (migration 255''s own protocol), for NULL-state blanket_agreement claims, and for any claim that already recorded a provider id, so a mistaken call cannot widen into those. This function exists because 255 also removed the legacy path''s self-healing 900 second lease for split_sheet: claim_esign_mint now returns reconcile for any non-NULL claim_state BEFORE its claimed_at age check, and the migration backfills every existing split_sheet claim to ''legacy_provider_pending'', so without an explicit release for the provably-unsent case a single failed render or template call would strand a sheet permanently.';
 
 -- ─── (7) all_approved_at backfill ────────────────────────────────────────
 -- Added 2026-12-03 to close a Codex Medium finding: no write path before

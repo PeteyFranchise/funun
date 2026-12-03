@@ -39,6 +39,61 @@ scratch `CREATE OR REPLACE FUNCTION` against the running test database (never co
 named probe confirmed to fail, then the real migration file was re-applied via `run-all.mjs` and the
 full suite reconfirmed green.
 
+**Revised again 2026-12-03 after `CODEX-RESPONSE-261203b-completed-slice.md`'s Critical finding.**
+The previous revision's two guards on `release_esign_mint_claim` looked like they covered each other
+and did not. `claim_esign_mint` tags every `split_sheet` claim `'legacy_provider_pending'` at insert
+with `provider_request_id` NULL, and the legacy mint route records a provider id only AFTER
+`createRequest` returns. So a DocuSeal call that was accepted and BILLED, whose response then
+failed, left exactly the one shape both arms missed: tag set, id still NULL. The route's own catch
+deleted it and the artist's retry opened a SECOND billable submission. **This file asserted that
+deletion SUCCEEDS** (the old Test 7), which is why 717 passing assertions did not catch it: mutation
+completeness proves refusals fire, not that the set of refusals is the right set.
+
+Three changes, and the second exists only because of the first:
+
+- `release_esign_mint_claim` gains `AND claim_state IS DISTINCT FROM 'legacy_provider_pending'`, so
+  it now refuses to delete a claim in EITHER uncertain state. NULL is untouched by both arms
+  (`NULL IS DISTINCT FROM` any literal is TRUE), so `blanket_agreement` keeps migration 216's
+  behaviour byte for byte and a `'prepared'` claim stays releasable.
+- A new `release_esign_mint_claim_unsent` for the one case the route can prove. Strictness alone
+  would have stranded every failed legacy mint permanently, because this slice ALSO removed the
+  legacy path's self-healing 900 second lease for `split_sheet` (`claim_esign_mint` returns
+  `reconcile` for any non-NULL `claim_state` BEFORE its `claimed_at` age check, and the migration
+  backfills every existing row) -- a liveness regression the previous revision introduced and nobody
+  noticed. The new function's predicate reaches ONLY `('legacy_provider_pending', NULL)`, so it
+  cannot touch migration 255's own protocol, a `blanket_agreement` claim, or a claim that already
+  recorded a provider id.
+- `DocuSealProvider.createRequest` now throws `EsignProviderError` carrying `submissionAttempted`.
+  `createRequest` is TWO HTTP calls and only the second (`POST /submissions`) creates the billable
+  object, so a failure in the first provably cannot have billed. The flag-off route releases only on
+  `submissionAttempted === false`, and otherwise leaves the claim for reconciliation. That boundary
+  is set by WHERE execution got to, not by matching on a message string.
+
+`probe-legacy-cutover-fence.mjs`'s Test 7 was rewritten from a single wrong assertion into a
+must-fail/must-succeed matrix: the uncertain claim survives release, a retry returns `reconcile`,
+`release_esign_mint_claim_unsent` does release that same shape, a fresh legacy mint then claims
+normally (liveness, the point of the function existing), and four separate must-fail blocks prove
+the new function refuses a claim with a provider id, a `'prepared'` claim, a `'provider_in_flight'`
+claim, and a NULL-state `blanket_agreement` claim. One block per shape, because a combined
+assertion cannot say which arm of the predicate did the work.
+
+**Mutation-verified, both SQL guards and the TypeScript classification.** Every mutation asserted
+that it LANDED before the test was trusted, by diffing `pg_get_functiondef` before and after; a
+silently no-opped mutation has produced a false "verified" in this repo before, and on this run the
+first attempt failed with `role "peterzora" does not exist` while the probe still exited 0, which is
+exactly that trap caught by the assertion rather than by the result.
+
+| mutation | assertion that it landed | result |
+| --- | --- | --- |
+| strip `legacy_provider_pending` from `release_esign_mint_claim` | `MUTATION_LANDED`, guard present before=true after=false | probe `MUTATED_EXIT=1`, 3 FAILs, including `expected reconcile on retry, got: claimed` -- the double charge made visible |
+| widen `release_esign_mint_claim_unsent` to any matching token | `MUTATION_LANDED`, guard removed | probe `MUTATED_EXIT=1`, all 4 must-fail blocks FAIL |
+| `phase = { submissionAttempted: true }` (always ambiguous) | line diff printed | suite exit 1, the 5 `=false` tests FAIL |
+| delete `phase.submissionAttempted = true` (never ambiguous) | flip sites 0 | suite exit 1, the 3 `=TRUE` tests FAIL |
+
+**Restore confirmed:** `run-all.mjs` re-run after each SQL mutation reported exit 0 with 725 OK and
+0 FAIL; `lib/esign/docuseal.ts` was restored byte-identical (`diff` clean) and its suite returned to
+36 passing. Full CI validate gate green afterwards, 5 of 5 steps.
+
 **Revised again 2026-12-03 after `CODEX-RESPONSE-261203-fence-and-route-wiring.md`'s Critical
 finding and the owner's ruling.** The flag cutover could run migration-216's `claim_esign_mint()`
 and migration-255's `split_sheet_prepare_mint()` concurrently against the same subject, because a

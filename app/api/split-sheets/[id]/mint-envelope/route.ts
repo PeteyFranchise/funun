@@ -16,6 +16,7 @@ import {
 import { sendSignatureInvite } from '@/lib/split-sheets/esign-invite'
 import type { SignatureInviteResult } from '@/lib/split-sheets/esign-invite'
 import { docusealProvider } from '@/lib/esign/docuseal'
+import { EsignProviderError } from '@/lib/esign/provider'
 import { resolvePartyIdentitiesForSheet, type ResolvedParty } from '@/lib/split-sheets/resolve-party-identities.server'
 import { identityDriftSinceLastAction } from '@/lib/split-sheets/identity-policy'
 import { SPLIT_SHEET_RPC_WRITES } from '@/lib/split-sheets/rpc-writes-flag'
@@ -437,13 +438,35 @@ async function handleLegacy(
       replyTo: (process.env.ESIGN_FROM_EMAIL ?? '').trim() || undefined,
     })
   } catch (e) {
-    await service.rpc('release_esign_mint_claim', {
-      p_instrument_kind: 'split_sheet',
-      p_subject_id: id,
-      p_claim_token: mintClaimToken,
-    })
+    // Only drop the claim when the failure provably predates the billable
+    // call. createRequest is two DocuSeal requests, and only the second
+    // (POST /submissions) creates the object they charge for, so an
+    // EsignProviderError reporting submissionAttempted=false cannot have
+    // billed and the artist may retry at once.
+    //
+    // Anything else is ambiguous: DocuSeal may have accepted and billed
+    // the submission and then failed to answer. Migration 255's
+    // release_esign_mint_claim refuses a 'legacy_provider_pending' claim
+    // for exactly this reason, so the claim stays and the sheet waits for
+    // someone who can check the provider rather than silently opening a
+    // second billable submission on the next attempt.
+    const neverSent = e instanceof EsignProviderError && !e.submissionAttempted
+    if (neverSent) {
+      await service.rpc('release_esign_mint_claim_unsent', {
+        p_instrument_kind: 'split_sheet',
+        p_subject_id: id,
+        p_claim_token: mintClaimToken,
+      })
+      return NextResponse.json(
+        { error: 'Could not start the signature request. Give it another shot.' },
+        { status: 502 }
+      )
+    }
     return NextResponse.json(
-      { error: 'Could not create the signature request.' },
+      {
+        error:
+          'We could not confirm whether that signature request went out. Hold off on resending, we need to check on our end first.',
+      },
       { status: 502 }
     )
   }

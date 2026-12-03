@@ -139,6 +139,16 @@ async function releaseClaim(instrumentKind, subjectId, claimToken) {
   )).rows[0].released
 }
 
+/** The narrow release the legacy route may use ONLY when the DocuSeal
+ * failure provably predates POST /submissions. Added 2026-12-03 with the
+ * Critical fix in CODEX-RESPONSE-261203b-completed-slice.md. */
+async function releaseUnsent(instrumentKind, subjectId, claimToken) {
+  return (await c.query(
+    'SELECT public.release_esign_mint_claim_unsent($1,$2,$3) AS released',
+    [instrumentKind, subjectId, claimToken]
+  )).rows[0].released
+}
+
 async function counterByToken(token, split) {
   return (await c.query(
     `SELECT * FROM public.split_sheet_approve_or_counter($1,'counter',$2)`,
@@ -434,7 +444,18 @@ async function sendForApproval(sheetId, expectedStatus, actor = INITIATOR) {
   }
 }
 
-// ── Test 7 — release_esign_mint_claim still releases a legacy claim ────
+// ── Test 7 — an UNCERTAIN legacy claim must survive release ────────────
+// REWRITTEN 2026-12-03. The previous Test 7 asserted the opposite: that
+// release_esign_mint_claim deletes a legacy claim. That was the Critical in
+// CODEX-RESPONSE-261203b-completed-slice.md, and this file encoded it as
+// required behaviour, which is why 717 passing assertions did not catch it.
+//
+// The shape that matters: 255's claim_esign_mint tags every split_sheet
+// claim 'legacy_provider_pending' with provider_request_id NULL, and the
+// legacy route records a provider id only AFTER createRequest returns. So a
+// DocuSeal call that was accepted and BILLED, and whose response then
+// failed, leaves exactly this row. The old predicate deleted it and the
+// artist's retry opened a second billable submission.
 {
   const sheet = await newSheet('approved')
   await newParty(sheet, COLLAB_A, 100)
@@ -442,29 +463,106 @@ async function sendForApproval(sheetId, expectedStatus, actor = INITIATOR) {
   const claimed = await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken)
   if (claimed !== 'claimed') fail('Test 7 setup: claim_esign_mint did not return claimed: ' + claimed)
 
-  const released = await releaseClaim('split_sheet', sheet, legacyToken)
-  if (released === true) ok('Test 7: release_esign_mint_claim releases a legacy claim with its own matching token')
-  else fail('Test 7: expected release to return true, got: ' + released)
+  const shape = await claimRow('split_sheet', sheet)
+  if (shape.claim_state === 'legacy_provider_pending' && shape.provider_request_id === null) {
+    ok('Test 7 setup: the legacy claim really is (legacy_provider_pending, NULL provider id) -- the shape the Critical turns on')
+  } else {
+    fail('Test 7 setup: unexpected claim shape, the rest of this test proves nothing: ' + JSON.stringify(shape))
+  }
 
-  const gone = await claimRow('split_sheet', sheet)
-  if (gone === null) ok('Test 7: the legacy claim row is gone after a successful release')
-  else fail('Test 7: the claim row survives a successful release: ' + JSON.stringify(gone))
+  const released = await releaseClaim('split_sheet', sheet, legacyToken)
+  if (released === false) ok('Test 7: release_esign_mint_claim REFUSES a legacy_provider_pending claim whose provider outcome is unknown')
+  else fail('Test 7: a claim whose DocuSeal call may have billed was released -- expected false, got: ' + released)
+
+  const survives = await claimRow('split_sheet', sheet)
+  if (survives !== null) ok('Test 7: the uncertain claim row survives the refused release')
+  else fail('Test 7: the uncertain claim row was deleted -- a retry can now double charge')
+
+  // And the retry is fenced rather than silently minting again.
+  const retry = await claimEsignMint('split_sheet', sheet, INITIATOR, randomUUID())
+  if (retry === 'reconcile') ok('Test 7: a retry against the surviving uncertain claim returns reconcile, so no second submission is opened')
+  else fail('Test 7: expected reconcile on retry, got: ' + retry)
 }
-// Test 7 must-fail partner: once a provider_request_id is attached, the
-// SAME legacy claim is NOT releasable -- unchanged from migration 216's
-// original behaviour, and a direct proof this slice did not widen
-// release into a blanket allow for every legacy claim shape.
+
+// Test 7 must-succeed partner: the provably-unsent exit. Without this the
+// strict refusal above would strand every failed legacy mint permanently,
+// because 255 also removed the 900 second age-reclaim for split_sheet
+// (claim_esign_mint returns reconcile for any non-NULL claim_state BEFORE
+// its claimed_at check, and the migration backfills every existing row).
 {
   const sheet = await newSheet('approved')
   await newParty(sheet, COLLAB_A, 100)
   const legacyToken = randomUUID()
   const claimed = await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken)
-  if (claimed !== 'claimed') fail('Test 7 (must-fail) setup: claim_esign_mint did not return claimed: ' + claimed)
-  await recordProvider(sheet, legacyToken, 'req-test7-attached')
+  if (claimed !== 'claimed') fail('Test 7 (unsent) setup: claim_esign_mint did not return claimed: ' + claimed)
 
-  const released = await releaseClaim('split_sheet', sheet, legacyToken)
-  if (released === false) ok('Test 7 (must-fail): a legacy claim with an attached provider_request_id is still refused release -- unchanged from migration 216')
-  else fail('Test 7 (must-fail): expected release to return false once a provider id is attached, got: ' + released)
+  const released = await releaseUnsent('split_sheet', sheet, legacyToken)
+  if (released === true) ok('Test 7 (unsent): release_esign_mint_claim_unsent DOES release the same claim when the caller asserts the submission was never sent')
+  else fail('Test 7 (unsent): expected true, got: ' + released)
+
+  const gone = await claimRow('split_sheet', sheet)
+  if (gone === null) ok('Test 7 (unsent): the claim row is gone')
+  else fail('Test 7 (unsent): the claim row survives: ' + JSON.stringify(gone))
+
+  // Liveness, which is the whole point of this function existing: the
+  // artist can actually mint again afterwards.
+  const again = await claimEsignMint('split_sheet', sheet, INITIATOR, randomUUID())
+  if (again === 'claimed') ok('Test 7 (unsent): a fresh legacy mint claims normally afterwards, so a provably-unsent failure is not a dead end')
+  else fail('Test 7 (unsent): expected claimed after an unsent release, got: ' + again)
+}
+
+// Test 7 must-fail set for the new function: it must not widen into any
+// other claim shape. One block per shape, because a single combined
+// assertion cannot say WHICH arm of the predicate did the work.
+{
+  // (a) a legacy claim that already recorded a provider id
+  const sheet = await newSheet('approved')
+  await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+  if (await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken) !== 'claimed') fail('Test 7 (unsent must-fail a) setup failed')
+  await recordProvider(sheet, legacyToken, 'req-unsent-attached')
+  const r = await releaseUnsent('split_sheet', sheet, legacyToken)
+  if (r === false) ok('Test 7 (unsent must-fail a): refuses a legacy claim that already recorded a provider id')
+  else fail('Test 7 (unsent must-fail a): expected false, got: ' + r)
+}
+{
+  // (b) a 'prepared' claim -- migration 255's own protocol, not legacy
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = randomUUID()
+  const prepared = await prepare(sheet, [pA.id], claimToken)
+  if (prepared.outcome !== 'ok') fail('Test 7 (unsent must-fail b) setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  const r = await releaseUnsent('split_sheet', sheet, claimToken)
+  if (r === false) ok("Test 7 (unsent must-fail b): refuses a 'prepared' claim, so it cannot reach migration 255's own protocol")
+  else fail('Test 7 (unsent must-fail b): expected false, got: ' + r)
+}
+{
+  // (c) a 'provider_in_flight' claim -- the state the first arm protects
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = randomUUID()
+  const prepared = await prepare(sheet, [pA.id], claimToken)
+  if (prepared.outcome !== 'ok') fail('Test 7 (unsent must-fail c) setup: prepare_mint did not return ok')
+  const began = await beginProviderMint(sheet, claimToken, prepared.fence_token)
+  if (began.outcome !== 'ok') fail('Test 7 (unsent must-fail c) setup: begin_provider_mint did not return ok: ' + JSON.stringify(began))
+  const r = await releaseUnsent('split_sheet', sheet, claimToken)
+  if (r === false) ok("Test 7 (unsent must-fail c): refuses a 'provider_in_flight' claim")
+  else fail('Test 7 (unsent must-fail c): expected false, got: ' + r)
+}
+{
+  // (d) a NULL-state blanket_agreement claim -- a different instrument
+  //     kind entirely, and the one migration 216 still owns
+  const token = randomUUID()
+  if (await claimEsignMint('blanket_agreement', SOLO_WRITER, SOLO_WRITER, token) !== 'claimed') {
+    fail('Test 7 (unsent must-fail d) setup: blanket_agreement claim did not return claimed')
+  }
+  const r = await releaseUnsent('blanket_agreement', SOLO_WRITER, token)
+  if (r === false) ok('Test 7 (unsent must-fail d): refuses a NULL-state blanket_agreement claim, so migration 216 keeps its own release path')
+  else fail('Test 7 (unsent must-fail d): expected false, got: ' + r)
+  // Release through the NORMAL path (permitted for NULL state) so Test 8
+  // below still sees no row for this subject and its fresh-claim assertion
+  // means what it says. This block runs before Test 8 on purpose.
+  await releaseClaim('blanket_agreement', SOLO_WRITER, token)
 }
 
 // ── Test 8 — blanket_agreement is unaffected by every change above ─────

@@ -24,11 +24,25 @@ import { extractLegacyBody, legacyBodyHash } from '@/lib/testing/legacy-body'
 const ROUTE_REL_PATH = 'app/api/split-sheets/[id]/mint-envelope/route.ts'
 const START_MARKER = 'const apiClient = await createApiClient()'
 
-// Computed from the legacy body as it shipped before Task 2 slice D
-// (+715/-0 for this route's whole diff, all additive — the legacy span
-// itself is untouched). Recompute and update in the same commit as any
-// intentional change to this route's legacy branch.
-const EXPECTED_LEGACY_HASH = '0a3a523d290efaa9df64477b73c31cd91bbf741895e922fe9560f1ae497f6bb4'
+// Recompute and update in the same commit as any intentional change to
+// this route's legacy branch.
+//
+// MOVED 2026-12-03, deliberately, closing the Critical in
+// CODEX-RESPONSE-261203b-completed-slice.md. Task 2 slice D left this span
+// byte-identical (+715/-0, all additive) and the previous baseline
+// 0a3a523d290efaa9df64477b73c31cd91bbf741895e922fe9560f1ae497f6bb4 proved
+// it. This revision changes the legacy branch ON PURPOSE for the first
+// time: its createRequest catch used to call release_esign_mint_claim
+// unconditionally, which deleted a claim whose DocuSeal call may already
+// have been accepted and billed, so the artist's retry opened a second
+// billable submission. It now releases only on an EsignProviderError
+// reporting submissionAttempted=false (a failure that provably predates
+// POST /submissions, the request that creates the billable object), via
+// the narrower release_esign_mint_claim_unsent, and otherwise leaves the
+// claim for reconciliation. The guard below is working as designed: this
+// hash moving is the signal that the legacy path changed, and it should
+// only ever move alongside a note like this one saying why.
+const EXPECTED_LEGACY_HASH = '7aff80a3a5fb9d9d14d3dbd15f00f583bfdc144af54ce4f30fabb963af0e2cd0'
 
 // ─── FLAG OFF — the legacy branch is unchanged, verified by hash ───────
 describe('FLAG OFF — the legacy branch is unchanged, verified by hash', () => {
