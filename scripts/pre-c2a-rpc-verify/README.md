@@ -733,15 +733,38 @@ SELECT instrument_kind,
        now() - claimed_at AS age
   FROM public.esign_mint_claims
  WHERE instrument_kind = 'split_sheet'
-   AND claim_state IN ('legacy_provider_pending', 'provider_in_flight')
+   AND claim_state IN ('prepared', 'legacy_provider_pending', 'provider_in_flight')
  ORDER BY claimed_at ASC;
 ```
 
-A row with `provider_request_id IS NOT NULL` has a recorded DocuSeal object and should be checked
-against the provider's own dashboard before any action; a row with `provider_request_id IS NULL` may
-still be mid-call (do not assume it failed) or may be a genuinely abandoned attempt (check `age`
-against a reasonable timeout for a DocuSeal createRequest call, then decide between
-`complete_esign_mint_claim` — if the provider object is confirmed to exist and should be
-recorded — and `release_esign_mint_claim` — if the provider call is confirmed to have failed or the
-provider object is confirmed voided). Neither of those two writes is performed by this query; it is
-read-only by design.
+**CORRECTED 2026-12-03.** The previous version of this paragraph named two functions as the
+remedies and neither can act on the case it singled out. It said that for a row with
+`provider_request_id IS NULL` you should "decide between `complete_esign_mint_claim` ... and
+`release_esign_mint_claim`". In fact:
+
+- `complete_esign_mint_claim`'s predicate is plain equality, `AND provider_request_id =
+  p_provider_request_id` (`216:166`). Against a NULL column that evaluates to NULL for **every**
+  argument, including a NULL one, so it deletes zero rows and returns false. It also records
+  nothing, despite the old prose saying to use it when the provider object "should be recorded" --
+  its only action is a DELETE (`216:162-166`).
+- `release_esign_mint_claim` already refused `provider_in_flight`, and as of the Critical fix in
+  `CODEX-RESPONSE-261203b-completed-slice.md` it refuses `legacy_provider_pending` too. So it now
+  returns false for both uncertain states, which is the whole point of that fix and also means the
+  old advice got **less** correct, not more.
+
+This is the shape this repo has a standing note about: a document naming a remedy nothing
+implements. What actually works, by row shape:
+
+| row shape | what resolves it |
+| --- | --- |
+| `claim_state='prepared'` (any id) | `release_esign_mint_claim` deletes it, and it is safe to: only `split_sheet_begin_provider_mint` can reach DocuSeal and it transitions the state to `provider_in_flight` first (`255:1528`), so a `prepared` claim carries provably zero provider exposure. You need the original `claim_token`, which a crashed request did not persist anywhere. |
+| `legacy_provider_pending`, id NULL, provider confirmed never to have received the submission | `release_esign_mint_claim_unsent`. "Never received" is confirmable from the DocuSeal dashboard: no template and no submission for this sheet. |
+| `legacy_provider_pending` or `provider_in_flight`, id NOT NULL | `complete_esign_mint_claim` with that exact id, **after** confirming on the dashboard that the submission is archived or should be adopted. |
+| `provider_in_flight`, id NULL | **Nothing in this migration resolves this.** `release_esign_mint_claim` refuses it, `complete_esign_mint_claim` cannot match a NULL id, `split_sheet_prepare_mint` returns `reconcile` and writes nothing, and `split_sheet_finalize_void` never touches `esign_mint_claims`. A direct `DELETE` by someone with database access is the only exit, and it should be taken only after the dashboard confirms no submission exists. |
+
+That last row is the open High finding in `CODEX-RESPONSE-261203b-completed-slice.md`: there is no
+auditable reconciliation operation, so the one state that most needs an operator decision is the one
+with no supported way to record that a decision was made. Do not paper over it with a function that
+returns false.
+
+None of these writes is performed by the query above; it is read-only by design.
