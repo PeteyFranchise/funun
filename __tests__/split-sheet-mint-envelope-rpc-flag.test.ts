@@ -24,11 +24,37 @@ import { extractLegacyBody, legacyBodyHash } from '@/lib/testing/legacy-body'
 const ROUTE_REL_PATH = 'app/api/split-sheets/[id]/mint-envelope/route.ts'
 const START_MARKER = 'const apiClient = await createApiClient()'
 
-// Computed from the legacy body as it shipped before Task 2 slice D
-// (+715/-0 for this route's whole diff, all additive — the legacy span
-// itself is untouched). Recompute and update in the same commit as any
-// intentional change to this route's legacy branch.
-const EXPECTED_LEGACY_HASH = '0a3a523d290efaa9df64477b73c31cd91bbf741895e922fe9560f1ae497f6bb4'
+// Recompute and update in the same commit as any intentional change to
+// this route's legacy branch.
+//
+// MOVED 2026-12-03, deliberately, closing the Critical in
+// CODEX-RESPONSE-261203b-completed-slice.md. Task 2 slice D left this span
+// byte-identical (+715/-0, all additive) and the previous baseline
+// 0a3a523d290efaa9df64477b73c31cd91bbf741895e922fe9560f1ae497f6bb4 proved
+// it. This revision changes the legacy branch ON PURPOSE for the first
+// time: its createRequest catch used to call release_esign_mint_claim
+// unconditionally, which deleted a claim whose DocuSeal call may already
+// have been accepted and billed, so the artist's retry opened a second
+// billable submission. It now releases only on an EsignProviderError
+// reporting submissionAttempted=false (a failure that provably predates
+// POST /submissions, the request that creates the billable object), via
+// the narrower release_esign_mint_claim_unsent, and otherwise leaves the
+// claim for reconciliation. The guard below is working as designed: this
+// hash moving is the signal that the legacy path changed, and it should
+// only ever move alongside a note like this one saying why.
+//
+// MOVED AGAIN, same day, for P9 of the same review. The legacy path has a
+// byte-identical copy of the flag-on bug: when record_esign_mint_provider
+// fails AFTER createRequest succeeded, the route returned 503 and destroyed
+// the only copy of created.requestId (no logger in the file, not in the
+// response body, and the claim left with provider_request_id NULL, a shape
+// the release functions now deliberately refuse). It now retries the record
+// once and, failing that, archives the submission so the orphan cannot be
+// signed or completed. The critic that found this named only the flag-on
+// site; fixing the dark path and leaving the live one would have been the
+// wrong half.
+// Previous baselines: 0a3a523d... (pre-fix), 7aff80a3... (the Critical fix).
+const EXPECTED_LEGACY_HASH = 'f71f7e6ffa92ac75874bae858f04cf70da09d73ccd0d9ca02c75b99cfff21281'
 
 // ─── FLAG OFF — the legacy branch is unchanged, verified by hash ───────
 describe('FLAG OFF — the legacy branch is unchanged, verified by hash', () => {

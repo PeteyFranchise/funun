@@ -16,6 +16,7 @@ import {
 import { sendSignatureInvite } from '@/lib/split-sheets/esign-invite'
 import type { SignatureInviteResult } from '@/lib/split-sheets/esign-invite'
 import { docusealProvider } from '@/lib/esign/docuseal'
+import { EsignProviderError } from '@/lib/esign/provider'
 import { resolvePartyIdentitiesForSheet, type ResolvedParty } from '@/lib/split-sheets/resolve-party-identities.server'
 import { identityDriftSinceLastAction } from '@/lib/split-sheets/identity-policy'
 import { SPLIT_SHEET_RPC_WRITES } from '@/lib/split-sheets/rpc-writes-flag'
@@ -437,13 +438,35 @@ async function handleLegacy(
       replyTo: (process.env.ESIGN_FROM_EMAIL ?? '').trim() || undefined,
     })
   } catch (e) {
-    await service.rpc('release_esign_mint_claim', {
-      p_instrument_kind: 'split_sheet',
-      p_subject_id: id,
-      p_claim_token: mintClaimToken,
-    })
+    // Only drop the claim when the failure provably predates the billable
+    // call. createRequest is two DocuSeal requests, and only the second
+    // (POST /submissions) creates the object they charge for, so an
+    // EsignProviderError reporting submissionAttempted=false cannot have
+    // billed and the artist may retry at once.
+    //
+    // Anything else is ambiguous: DocuSeal may have accepted and billed
+    // the submission and then failed to answer. Migration 255's
+    // release_esign_mint_claim refuses a 'legacy_provider_pending' claim
+    // for exactly this reason, so the claim stays and the sheet waits for
+    // someone who can check the provider rather than silently opening a
+    // second billable submission on the next attempt.
+    const neverSent = e instanceof EsignProviderError && !e.submissionAttempted
+    if (neverSent) {
+      await service.rpc('release_esign_mint_claim_unsent', {
+        p_instrument_kind: 'split_sheet',
+        p_subject_id: id,
+        p_claim_token: mintClaimToken,
+      })
+      return NextResponse.json(
+        { error: 'Could not start the signature request. Give it another shot.' },
+        { status: 502 }
+      )
+    }
     return NextResponse.json(
-      { error: 'Could not create the signature request.' },
+      {
+        error:
+          'We could not confirm whether that signature request went out. Hold off on resending, we need to check on our end first.',
+      },
       { status: 502 }
     )
   }
@@ -459,6 +482,44 @@ async function handleLegacy(
     }
   )
   if (providerRecordError || providerRecorded !== true) {
+    // createRequest SUCCEEDED and created.requestId is in hand, but the id
+    // could not be attached to the claim. Returning straight away used to
+    // destroy the only copy of it: this file has no logger, the id is in no
+    // response body, and the claim is left with provider_request_id NULL,
+    // which since the 2026-12-03 Critical fix is a shape the release
+    // functions deliberately refuse. A real signable submission then stands
+    // with no record of it anywhere in Funūn.
+    //
+    // Retry once: the likely cause is a transient database failure on a
+    // single-statement RPC, and a retry that lands leaves the ordinary
+    // reconcilable state.
+    const { data: retryRecorded } = await service.rpc('record_esign_mint_provider', {
+      p_instrument_kind: 'split_sheet',
+      p_subject_id: id,
+      p_claim_token: mintClaimToken,
+      p_provider_request_id: created.requestId,
+      p_provider_template_id: created.templateId ?? null,
+    })
+
+    if (retryRecorded !== true) {
+      // Still unrecorded, so archive the submission. That is what stops the
+      // orphan being signed, and it is also what makes it cost nothing:
+      // DocuSeal's DELETE sets archived_at and leaves status at 'pending',
+      // so the document never reaches 'completed' and never bills (see
+      // archiveSubmission in lib/esign/docuseal.ts, confirmed live at the
+      // provider gate on submission 9477116).
+      //
+      // Best effort on purpose. If this throws we are no worse off than
+      // before this block existed, and the 503 below is already the honest
+      // answer, so a secondary provider failure must not replace it.
+      try {
+        await docusealProvider.archiveSubmission(created.requestId)
+      } catch {
+        // Deliberately swallowed, see above. There is nowhere in this route
+        // to report it without inventing a log sink.
+      }
+    }
+
     return NextResponse.json(
       { error: 'Signature request created but requires reconciliation.' },
       { status: 503 }
@@ -706,11 +767,18 @@ async function handleLegacy(
 //                                   nothing, so the claim is just released
 //   split_sheet_begin_provider_mint the durable fence, immediately before
 //                                   the first charge-capable DocuSeal call
-//   docusealProvider.createRequest  *** BILLS HERE ***
+//   docusealProvider.createRequest  creates a real signable submission.
+//                                   NOT the billing point: DocuSeal bills
+//                                   per COMPLETED document (docuseal.ts:18,
+//                                   and archiveSubmission's comment
+//                                   confirms it live on submission
+//                                   9477116). It IS the point of no
+//                                   return, because anything signable can
+//                                   be completed and so billed.
 //   record_esign_mint_provider      migration 216, unchanged (trap 1 --
-//                                   must not be deleted or every mint
-//                                   bills and finalize returns
-//                                   claim_mismatch)
+//                                   must not be deleted, or finalize
+//                                   returns claim_mismatch on every mint
+//                                   while a signable submission stands)
 //   split_sheet_finalize_mint       the local writes, atomically
 //
 // Re-derives its own complete pre-flight sequence (ownership, legal-name
@@ -980,6 +1048,16 @@ async function handleMintViaRpc(
 
   const fenceToken = prepared.fence_token
   if (fenceToken === null || fenceToken === undefined) {
+    // Release before returning. prepare_mint has committed a 'prepared'
+    // claim and nothing has reached DocuSeal, so this is the provably safe
+    // shape to drop; abandoning it instead left the sheet on a 900 second
+    // lease that self-heals only while the flag is on, and permanently
+    // stuck the moment it is off.
+    await service.rpc('release_esign_mint_claim', {
+      p_instrument_kind: 'split_sheet',
+      p_subject_id: id,
+      p_claim_token: mintClaimToken,
+    })
     return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
   }
 
@@ -995,6 +1073,13 @@ async function handleMintViaRpc(
     sortedRequired.length !== sortedSignable.length ||
     sortedRequired.some((v, i) => v !== sortedSignable[i])
   ) {
+    // Same reasoning as the fence-token arm above: a 'prepared' claim with
+    // nothing sent to the provider must not be abandoned.
+    await service.rpc('release_esign_mint_claim', {
+      p_instrument_kind: 'split_sheet',
+      p_subject_id: id,
+      p_claim_token: mintClaimToken,
+    })
     return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
   }
 
@@ -1118,13 +1203,41 @@ async function handleMintViaRpc(
         { error: 'This split sheet changed since you loaded it. Refresh the page and try again.' },
         { status: 409 }
       )
+    case 'already_in_flight':
+      // The claim was already provider_in_flight when this call ran, so a
+      // DocuSeal request for this sheet may be live. Nothing here may send
+      // another one. Reaching this is not expected through this route (the
+      // prepare_mint call above returns 'reconcile' on such a claim and we
+      // never get here), so treat it as a state that needs a human rather
+      // than something the artist can clear by waiting.
+      return NextResponse.json(
+        {
+          error:
+            'We could not confirm whether that signature request went out. Hold off on resending, we need to check on our end first.',
+        },
+        { status: 409 }
+      )
     case 'ok':
       break
     default:
       return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
   }
 
-  // ── 8. The provider call — *** BILLS HERE *** ──────────────────────
+  // ── 8. The provider call ───────────────────────────────────────────
+  // The marker that used to sit here read *** BILLS HERE ***. That is the
+  // odd one out in this repo and it is wrong: DocuSeal bills per COMPLETED
+  // document, which lib/esign/docuseal.ts:18 states and the archive path's
+  // comment confirms live against submission 9477116 (an archived
+  // submission stays 'pending', never reaches 'completed', and therefore
+  // never bills). app/(admin)/admin/esign-usage/page.tsx counts on
+  // completed_at for the same reason.
+  //
+  // This call is still the point of no return, which is what the marker was
+  // reaching for: after it a real signable submission exists, and anything
+  // that can be signed can be completed and therefore billed. So the claim
+  // discipline below is unchanged. The distinction matters only for
+  // deciding what a failed mint costs, and archiving is what makes it cost
+  // nothing.
   let created
   try {
     created = await docusealProvider.createRequest({
@@ -1177,6 +1290,44 @@ async function handleMintViaRpc(
     }
   )
   if (providerRecordError || providerRecorded !== true) {
+    // createRequest SUCCEEDED and created.requestId is in hand, but the id
+    // could not be attached to the claim. Returning straight away used to
+    // destroy the only copy of it: this file has no logger, the id is in no
+    // response body, and the claim is left with provider_request_id NULL,
+    // which since the 2026-12-03 Critical fix is a shape the release
+    // functions deliberately refuse. A real signable submission then stands
+    // with no record of it anywhere in Funūn.
+    //
+    // Retry once: the likely cause is a transient database failure on a
+    // single-statement RPC, and a retry that lands leaves the ordinary
+    // reconcilable state.
+    const { data: retryRecorded } = await service.rpc('record_esign_mint_provider', {
+      p_instrument_kind: 'split_sheet',
+      p_subject_id: id,
+      p_claim_token: mintClaimToken,
+      p_provider_request_id: created.requestId,
+      p_provider_template_id: created.templateId ?? null,
+    })
+
+    if (retryRecorded !== true) {
+      // Still unrecorded, so archive the submission. That is what stops the
+      // orphan being signed, and it is also what makes it cost nothing:
+      // DocuSeal's DELETE sets archived_at and leaves status at 'pending',
+      // so the document never reaches 'completed' and never bills (see
+      // archiveSubmission in lib/esign/docuseal.ts, confirmed live at the
+      // provider gate on submission 9477116).
+      //
+      // Best effort on purpose. If this throws we are no worse off than
+      // before this block existed, and the 503 below is already the honest
+      // answer, so a secondary provider failure must not replace it.
+      try {
+        await docusealProvider.archiveSubmission(created.requestId)
+      } catch {
+        // Deliberately swallowed, see above. There is nowhere in this route
+        // to report it without inventing a log sink.
+      }
+    }
+
     return NextResponse.json(
       { error: 'Signature request created but requires reconciliation.' },
       { status: 503 }
@@ -1350,6 +1501,11 @@ type BeginProviderMintOutcome =
   | 'forbidden'
   | 'claim_mismatch'
   | 'fence_lost'
+  // Added 2026-12-03 (P4): the arm that used to return 'ok' as an
+  // idempotent re-entry now refuses. Keeping it in this union is what makes
+  // the switch's exhaustiveness check catch an unmapped money-path outcome
+  // at compile time rather than at the `default` fail-closed arm.
+  | 'already_in_flight'
   | 'lease_expired'
   | 'objection_detected'
   | 'snapshot_stale'

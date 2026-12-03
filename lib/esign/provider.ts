@@ -99,6 +99,33 @@ export type EsignWebhookEvent = {
   signerEmail?: string
 }
 
+/**
+ * A provider call that failed, carrying the one fact the caller cannot
+ * recover from a message string: whether the billable object may already
+ * exist on the provider's side.
+ *
+ * `submissionAttempted` is false only when the failure provably happened
+ * BEFORE the request that creates the billable object was sent. In that
+ * case a retry cannot double charge, so a caller may safely drop its mint
+ * claim and let the artist try again at once. When it is true the outcome
+ * is genuinely unknown: the request may have been accepted and billed and
+ * the response then failed, so the claim must survive for reconciliation.
+ *
+ * Treat `true` as the safe default. Any failure that is not positively
+ * known to predate the billable call reports true.
+ */
+export class EsignProviderError extends Error {
+  readonly submissionAttempted: boolean
+  readonly originalError: unknown
+
+  constructor(message: string, submissionAttempted: boolean, originalError?: unknown) {
+    super(message)
+    this.name = 'EsignProviderError'
+    this.submissionAttempted = submissionAttempted
+    this.originalError = originalError
+  }
+}
+
 /** The contract every e-sign provider implements. */
 export interface EsignProvider {
   readonly id: EsignState['provider']

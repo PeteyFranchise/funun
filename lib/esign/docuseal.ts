@@ -32,6 +32,7 @@ import type {
   EsignRequestInput,
   EsignWebhookEvent,
 } from './provider'
+import { EsignProviderError } from './provider'
 import { parseDocusealEvent, verifyDocusealSignature } from './webhook'
 
 // ─── Constants ──────────────────────────────────────────────────────────
@@ -266,6 +267,27 @@ export class DocuSealProvider implements EsignProvider {
    * in a real collaborator's inbox.
    */
   async createRequest(input: EsignRequestInput): Promise<EsignCreateResult> {
+    // One mutable fact, flipped the instant the billable request is about
+    // to go out, so a failure can be classified by WHERE it happened
+    // rather than by matching on a message string. Every throw from here
+    // leaves as an EsignProviderError whose submissionAttempted tells the
+    // caller whether a retry could double charge.
+    const phase = { submissionAttempted: false }
+    try {
+      return await this.createSubmissionRequest(input, phase)
+    } catch (e) {
+      throw new EsignProviderError(
+        e instanceof Error ? e.message : String(e),
+        phase.submissionAttempted,
+        e
+      )
+    }
+  }
+
+  private async createSubmissionRequest(
+    input: EsignRequestInput,
+    phase: { submissionAttempted: boolean }
+  ): Promise<EsignCreateResult> {
     if (input.signers.length === 0) {
       throw new Error('DocuSeal createRequest requires at least one signer')
     }
@@ -292,6 +314,13 @@ export class DocuSealProvider implements EsignProvider {
     const templateId = readTemplateId(templatePayload)
     const replyTo = (input.replyTo ?? '').trim()
     const expireAt = new Date(Date.now() + SUBMISSION_EXPIRY_DAYS * 24 * 60 * 60 * 1000)
+
+    // Past this line a submission may exist on DocuSeal's side, so any
+    // failure from here on (a network error, a non-2xx, or a 2xx whose
+    // body does not parse) is ambiguous and must not let a caller drop
+    // its claim. POST /submissions is what creates the billable object;
+    // the template upload above does not.
+    phase.submissionAttempted = true
 
     const submissionPayload = await docusealFetch(
       '/submissions',
