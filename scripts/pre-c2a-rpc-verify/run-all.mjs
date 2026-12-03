@@ -121,6 +121,71 @@ const steps = [
   // their own block under try/finally, and the probe asserts afterwards
   // that nothing is left installed on esign_envelopes.
   'probe-guards-finalize_void.mjs',
+  // The THREE ESCAPED refusal sites in split_sheet_send_for_approval --
+  // the function that RESETS THE WHOLE APPROVAL CYCLE, so a refusal that
+  // leaks into its MUTATE block regenerates every party's approval_token
+  // (a bearer credential for approving or countering), re-stamps
+  // token_expires_at, clears approved_at and all_approved_at, and flips
+  // the sheet to pending_approval. Added 2026-12-03 by the same mutation
+  // sweep as the four steps above; all three were re-measured as escaping
+  // on this commit before this file existed (exit 0, 588 OK, 0 FAIL with
+  // each disarmed in turn): not_found on a phantom sheet id, forbidden on
+  // a non-initiator, and invalid_total -- the site the original route
+  // survey missed entirely, because no probe in this harness had ever
+  // called the function with a split total other than 100. Every block
+  // asserts the protected state and not the outcome string: one refusal
+  // row rather than one per party, the sheet row byte-identical, every
+  // party row byte-identical, "no party token was written" asserted
+  // directly against a token set that starts NULL, all four table counts,
+  // no envelope, and the mint claim with its provider identifiers.
+  // Pre-existing stamps are backdated to 2020/2021 against a 2099 expiry
+  // handed to every call, so a re-stamp moves a value by eight decades
+  // rather than hiding inside one now() tick. forbidden's must-succeed
+  // partner re-runs the same call as the real owner and asserts the cycle
+  // DID reset, which is what keeps the byte-identity assertions from
+  // being vacuously green over columns nothing ever writes.
+  'probe-guards-send_for_approval.mjs',
+  // The TWO ESCAPED refusal sites in split_sheet_finalize_mint -- the
+  // function that writes the envelope AFTER the money is already spent, so
+  // a refusal here cannot undo a charge and its whole remaining job is to
+  // leave that charge RECONCILABLE. Added 2026-12-03 by the same mutation
+  // sweep as the five steps above; both were re-measured as escaping on
+  // this commit before this file existed (exit 0, 662 OK, 0 FAIL with each
+  // disarmed in turn): not_found on a phantom sheet id, and frozen, the
+  // executed-sheet refusal. frozen is the one that matters -- it sits past
+  // the claim check, the objection gate, the digest re-check and the
+  // signer-set check, so reaching it takes a fully live mint (prepare ->
+  // begin_provider_mint -> record_esign_mint_provider) with the sheet then
+  // set to executed; status is not part of the agreement digest, which is
+  // exactly why this guard must exist separately. Disarmed, the function
+  // falls into its MUTATE block and does all six things it exists to
+  // prevent on signed evidence: inserts the envelope, inserts its signer
+  // row, back-fills approval onto every party, DEMOTES an executed sheet
+  // to esign_pending, mints a fresh bearer approval_token per tokenless
+  // party, and calls complete_esign_mint_claim, which DELETES the claim row
+  // (216:162) and with it provider_request_id and provider_template_id --
+  // the only durable pointer from the sheet to the already-billed DocuSeal
+  // object. So every refusal here asserts eight pieces of protected state
+  // rather than the outcome string: no envelope for the sheet and no change
+  // in the global envelope count, no signer rows, the sheet row
+  // byte-identical with its status named explicitly, every party row
+  // byte-identical plus "no party holds a token" asserted directly against
+  // a set that starts NULL, and the claim row byte-identical with its
+  // provider identifiers named individually. Pre-existing claim stamps are
+  // backdated to 2020 against a 2099 lease and a 2099 token expiry handed
+  // to every call, so a re-stamp moves a value by eight decades rather than
+  // hiding inside one now() tick. Each must-fail case has a must-succeed
+  // partner that is the BYTE-IDENTICAL call differing in the one fact under
+  // test (the real sheet id; the status put back to approved) and asserts
+  // all six MUTATE writes DID land, which is what stops the byte-identity
+  // assertions from being vacuously green. One limitation is stated openly
+  // in the probe's header rather than buried: not_found is behaviourally
+  // masked -- disarmed, the all-NULL sheet rowtype makes the claim lookup
+  // unmatchable and the function refuses claim_mismatch instead, writing
+  // nothing either way -- so the assertion that fails under that mutant is
+  // the outcome NAME, which the route distinguishes (500 "contact support"
+  // at mint-envelope:1235 vs 503 "requires reconciliation" at :1242).
+  'probe-guards-finalize_mint.mjs',
   // The eight required all_approved_at invariant tests, closing a Codex
   // Medium finding (the column was never cleared by any reset path).
   // Added 2026-12-03.
