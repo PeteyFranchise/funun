@@ -18,6 +18,7 @@ import type { SignatureInviteResult } from '@/lib/split-sheets/esign-invite'
 import { docusealProvider } from '@/lib/esign/docuseal'
 import { resolvePartyIdentitiesForSheet, type ResolvedParty } from '@/lib/split-sheets/resolve-party-identities.server'
 import { identityDriftSinceLastAction } from '@/lib/split-sheets/identity-policy'
+import { SPLIT_SHEET_RPC_WRITES } from '@/lib/split-sheets/rpc-writes-flag'
 
 // ─── POST /api/split-sheets/[id]/mint-envelope ────────────────────────
 // Mints the DocuSeal envelope for a split sheet (ESIGN-04/ESIGN-13).
@@ -38,6 +39,23 @@ import { identityDriftSinceLastAction } from '@/lib/split-sheets/identity-policy
 //   fast lane       sheet.status === 'draft'     — initiator skips straight
 //                   to signing on a sheet already agreed in person (P17-01,
 //                   signature ⊃ approval)
+//
+// Task 2 slice D (pre-C2a RPC plan): calls the four-RPC mint sequence --
+// split_sheet_prepare_mint, split_sheet_begin_provider_mint,
+// record_esign_mint_provider (migration 216, unchanged), then
+// split_sheet_finalize_mint -- when SPLIT_SHEET_RPC_WRITES is true.
+// handleLegacy holds the original POST body byte-for-byte (diffed against
+// origin/main in test); handleMintViaRpc holds the RPC path. Order is not
+// interchangeable: prepare_mint locks the sheet and parties and hands back
+// a fence_token, the route re-reads sheet+parties AFTER that lock (never
+// rendering from the pre-prepare snapshot -- trap 2), renders the PDF
+// locally and for free, begin_provider_mint plants the durable
+// provider_in_flight fence immediately before the first charge-capable
+// DocuSeal call, then createRequest actually bills, then
+// record_esign_mint_provider (trap 1 -- must not be deleted), then
+// finalize_mint. See CODEX-RESPONSE-261201-counter-during-mint.md, ruling
+// (D), for why the fence exists as its own RPC rather than a route-side
+// check.
 
 /** Statuses a mint may start from. Anything else is already past this stage. */
 const MINTABLE_STATUSES = new Set(['approved', 'draft'])
@@ -107,6 +125,19 @@ function deriveRecipientHistory(
 }
 
 export async function POST(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  if (SPLIT_SHEET_RPC_WRITES) {
+    return handleMintViaRpc(_request, context)
+  }
+  return handleLegacy(_request, context)
+}
+
+// ─── Legacy path — byte-for-byte what this route did before Task 2 ────
+// Unchanged from before the RPC flag existed. The only path when
+// SPLIT_SHEET_RPC_WRITES is false.
+async function handleLegacy(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -663,4 +694,688 @@ export async function POST(
       ...(invitesNotConfigured ? { notConfigured: true } : {}),
     },
   })
+}
+
+// ─── RPC path — SPLIT_SHEET_RPC_WRITES === true ────────────────────────
+// Four RPC calls, in this exact order:
+//
+//   split_sheet_prepare_mint        locks the sheet + parties, creates the
+//                                   mint claim, hands back a fence_token
+//   (re-read sheet + parties)       NEVER the pre-prepare snapshot (trap 2)
+//   renderSplitSheet                local and free -- a failure here costs
+//                                   nothing, so the claim is just released
+//   split_sheet_begin_provider_mint the durable fence, immediately before
+//                                   the first charge-capable DocuSeal call
+//   docusealProvider.createRequest  *** BILLS HERE ***
+//   record_esign_mint_provider      migration 216, unchanged (trap 1 --
+//                                   must not be deleted or every mint
+//                                   bills and finalize returns
+//                                   claim_mismatch)
+//   split_sheet_finalize_mint       the local writes, atomically
+//
+// Re-derives its own complete pre-flight sequence (ownership, legal-name
+// gate, identity-drift gate, counsel gate, the AM-2c cap check) rather
+// than sharing it with handleLegacy, same discipline slices B and C used
+// for their own, smaller pre-reads -- handleLegacy owns its own complete
+// body byte-for-byte, and none of prepare_mint/begin_provider_mint/
+// finalize_mint perform these checks themselves (they are TypeScript-side
+// facts: identity resolution against collaborator claims/user_profiles,
+// counsel-review env gate, and the AM-2c recipient history query).
+async function handleMintViaRpc(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  // ── 1. Auth gate ───────────────────────────────────────────────────
+  const apiClient = await createApiClient()
+  const {
+    data: { user },
+  } = await apiClient.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const { id } = await params
+
+  // ── 2. Ownership — only the initiator mints (session client) ───────
+  const { data: sheet, error: sheetError } = await apiClient
+    .from('split_sheets')
+    .select('*, split_sheet_parties(id, name, email, role, split_percentage)')
+    .eq('id', id)
+    .eq('initiator_user_id', user.id)
+    .maybeSingle()
+
+  if (sheetError || !sheet) {
+    return NextResponse.json({ error: 'Not found or not authorized' }, { status: 404 })
+  }
+
+  const status = String(sheet.status)
+  if (!MINTABLE_STATUSES.has(status)) {
+    return NextResponse.json(
+      { error: `A split sheet in "${status}" cannot be minted for signature` },
+      { status: 409 }
+    )
+  }
+  const isFastLane = status === 'draft'
+
+  const parties = (sheet.split_sheet_parties ?? []) as PartyRow[]
+  if (parties.length === 0) {
+    return NextResponse.json({ error: 'Split sheet has no parties' }, { status: 400 })
+  }
+
+  const signableParties = parties.filter(p => normalizeRecipient(p.email))
+  if (signableParties.length !== parties.length) {
+    return NextResponse.json(
+      { error: 'Every party needs an email address before the sheet can be sent for signature' },
+      { status: 400 }
+    )
+  }
+
+  // ── 2c. The one identity resolver — resolved ONCE, used for the
+  // legal-name gate, the identity-drift gate, and the agreement/PDF
+  // input built AFTER prepare_mint re-reads the sheet below. Identity is
+  // deliberately outside agreement_digest's coverage (see migration
+  // 255's column comment), so reusing this resolution post-prepare is
+  // correct, not stale -- the drift gate below is what guards identity
+  // freshness, not the digest. ───────────────────────────────────────
+  const resolution = await resolvePartyIdentitiesForSheet(id)
+  const resolvedByPartyId = new Map<string, ResolvedParty>(resolution.parties.map(p => [p.partyId, p]))
+
+  function resolvedIdentityFor(partyId: string) {
+    return (
+      resolvedByPartyId.get(partyId)?.identity ?? {
+        legal_name: null,
+        pro: null,
+        ipi: null,
+        publishing_designee: null,
+        administrator: null,
+      }
+    )
+  }
+
+  const partiesForLegalNameCheck = parties.map(p => ({
+    id: p.id,
+    name: p.name,
+    legal_name: resolvedIdentityFor(p.id).legal_name,
+  }))
+  const missingLegalName = partiesMissingLegalName(partiesForLegalNameCheck)
+  if (missingLegalName.length > 0) {
+    return NextResponse.json(
+      {
+        error:
+          'Every party needs a legal name before the sheet can be sent for signature. ' +
+          `Still missing for: ${missingLegalName.map(p => p.name).join(', ')}.`,
+        missingLegalName: missingLegalName.map(p => p.id),
+      },
+      { status: 400 }
+    )
+  }
+
+  const service = createServiceClient()
+  const now = new Date()
+  const nowIso = now.toISOString()
+
+  // ── 3a. Identity drift gate ──────────────────────────────────────
+  const identityConflicts = signableParties.flatMap(p => {
+    const resolvedParty = resolvedByPartyId.get(p.id)
+    if (!resolvedParty) return []
+    return identityDriftSinceLastAction(
+      {
+        partyId: p.id,
+        partyName: p.name,
+        identityDigestAtApproval: resolvedParty.identity_digest_at_approval,
+        ...resolvedParty.frozen,
+      },
+      resolvedParty.identity
+    )
+  })
+
+  if (identityConflicts.length > 0) {
+    return NextResponse.json(
+      {
+        error:
+          "One or more collaborators' details have changed since they last responded to this split sheet.",
+        conflicts: identityConflicts,
+      },
+      { status: 409 }
+    )
+  }
+
+  // ── 3b. Counsel gate ──────────────────────────────────────────────
+  try {
+    assertCounselReviewedForProduction()
+  } catch {
+    return NextResponse.json(
+      {
+        error: 'Split-sheet operative language has not cleared attorney review',
+      },
+      { status: 503 }
+    )
+  }
+
+  // ── 3c. AM-2c new-recipient cap ───────────────────────────────────
+  const { data: historyRows, error: historyError } = await service
+    .from('esign_envelopes')
+    .select(
+      'status, created_at, split_sheets!inner(initiator_user_id), esign_envelope_signers(split_sheet_parties(email))'
+    )
+    .eq('split_sheets.initiator_user_id', user.id)
+
+  if (historyError) {
+    return NextResponse.json(
+      { error: 'Request could not be completed.' },
+      { status: 500 }
+    )
+  }
+
+  const { priorRecipients, newRecipientsThisMonth } = deriveRecipientHistory(
+    (historyRows ?? []) as unknown as HistoryRow[],
+    now
+  )
+
+  const capCheck = checkNewRecipientCap({
+    priorRecipients,
+    newRecipientsThisMonth,
+    outgoingRecipients: signableParties.map(p => p.email),
+  })
+
+  if (!capCheck.allowed) {
+    return NextResponse.json(
+      {
+        error:
+          `This sheet would bring you to ${capCheck.projectedCount} new collaborators this month, ` +
+          `over the limit of ${capCheck.cap}. Sheets to people you have already sent to don't count — ` +
+          'only first-time recipients do.',
+        cap: capCheck.cap,
+        projectedCount: capCheck.projectedCount,
+        newRecipients: capCheck.newRecipients.length,
+      },
+      { status: 429 }
+    )
+  }
+
+  const partyIdentitySnapshot = signableParties.map(p => ({
+    partyId: p.id,
+    identity: resolvedIdentityFor(p.id),
+  }))
+
+  const { data: initiatorProfile } = await service
+    .from('user_profiles')
+    .select('artist_name')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  const initiatorName = (initiatorProfile?.artist_name as string | null) ?? null
+
+  // ── 4. split_sheet_prepare_mint — locks sheet + parties, claims ────
+  const mintClaimToken = randomUUID()
+  const { data: prepareData, error: prepareError } = await service.rpc('split_sheet_prepare_mint', {
+    p_sheet_id: id,
+    p_actor_user_id: user.id,
+    p_claim_token: mintClaimToken,
+    p_party_identity_snapshot: partyIdentitySnapshot,
+    p_lease_seconds: 900,
+  })
+
+  if (prepareError) {
+    return NextResponse.json({ error: 'Signature setup is temporarily unavailable.' }, { status: 503 })
+  }
+
+  const prepared = (prepareData as PrepareMintRpcRow[] | null)?.[0]
+  if (!prepared) {
+    return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
+
+  switch (prepared.outcome) {
+    case 'not_found':
+    case 'forbidden':
+      // Collapsed into the pre-read's own not-found-or-unauthorized shape
+      // (step 2 above) — a race between that read and this call lands in
+      // the identical response, same pattern as the sibling slices.
+      return NextResponse.json({ error: 'Not found or not authorized' }, { status: 404 })
+    case 'frozen':
+      return NextResponse.json(
+        { error: `A split sheet in "${prepared.sheet_status ?? status}" cannot be minted for signature` },
+        { status: 409 }
+      )
+    case 'not_eligible':
+      return NextResponse.json({ error: 'Split sheet has no parties' }, { status: 400 })
+    case 'missing_email':
+      return NextResponse.json(
+        { error: 'Every party needs an email address before the sheet can be sent for signature' },
+        { status: 400 }
+      )
+    case 'snapshot_mismatch':
+      return NextResponse.json(
+        { error: 'This split sheet changed since you loaded it. Refresh the page and try again.' },
+        { status: 409 }
+      )
+    case 'existing':
+      return NextResponse.json(
+        { error: 'This split sheet already has a signature request.' },
+        { status: 409 }
+      )
+    case 'busy':
+      return NextResponse.json(
+        { error: 'This signature request is already being created. Try again shortly.' },
+        { status: 409 }
+      )
+    case 'reconcile':
+      return NextResponse.json(
+        { error: 'This split sheet already has a signature request or needs reconciliation.' },
+        { status: 409 }
+      )
+    case 'objection_detected':
+      return NextResponse.json(
+        {
+          error:
+            'One or more collaborators has disputed these terms. Resolve that before sending for signature.',
+        },
+        { status: 409 }
+      )
+    case 'ok':
+      break
+    default:
+      // An outcome with no mapping here is an unhandled branch in a money
+      // path. Fail closed rather than guess at a status code.
+      return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
+
+  const fenceToken = prepared.fence_token
+  if (fenceToken === null || fenceToken === undefined) {
+    return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
+
+  // Defensive, and should be unreachable when outcome is 'ok': prepare_mint
+  // itself refuses with snapshot_mismatch unless the snapshot we supplied
+  // names exactly the party set it locked. Asserted again here, before
+  // anything is rendered, so a future change to either side cannot drift
+  // silently (trap-adjacent: the render below must never run against a
+  // party set this route has not itself verified).
+  const sortedRequired = [...(prepared.required_party_ids ?? [])].slice().sort()
+  const sortedSignable = signableParties.map(p => p.id).slice().sort()
+  if (
+    sortedRequired.length !== sortedSignable.length ||
+    sortedRequired.some((v, i) => v !== sortedSignable[i])
+  ) {
+    return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
+
+  // ── 5. Re-read sheet + parties AFTER prepare_mint's lock (trap 2) ──
+  // The render below must never use the step-2 snapshot: prepare_mint's
+  // digest covers the rows it just locked, and rendering from the
+  // pre-prepare read would make a divergence between the two invisible
+  // end to end (finalize_mint digests the same post-prepare rows and
+  // would still return ok).
+  const { data: freshSheet, error: freshSheetError } = await service
+    .from('split_sheets')
+    .select('song_name, artist_name, album_project_title, record_label, split_sheet_parties(id, name, email, role, split_percentage)')
+    .eq('id', id)
+    .maybeSingle()
+
+  if (freshSheetError || !freshSheet) {
+    await service.rpc('release_esign_mint_claim', {
+      p_instrument_kind: 'split_sheet',
+      p_subject_id: id,
+      p_claim_token: mintClaimToken,
+    })
+    return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
+
+  const freshParties = (freshSheet.split_sheet_parties ?? []) as PartyRow[]
+
+  const agreementParties: SplitSheetParty[] = freshParties.map(p => {
+    const identity = resolvedIdentityFor(p.id)
+    return {
+      name: p.name,
+      email: p.email,
+      pro: identity.pro,
+      ipi: identity.ipi,
+      role: p.role,
+      split_percentage: Number(p.split_percentage),
+      legal_name: identity.legal_name,
+      publishing_designee: identity.publishing_designee,
+      administrator: identity.administrator,
+    }
+  })
+
+  const songName = String(freshSheet.song_name)
+
+  const agreementInput: SplitSheetAgreementInput = {
+    songName,
+    artistName: (freshSheet.artist_name as string | null) ?? initiatorName,
+    albumProjectTitle: (freshSheet.album_project_title as string | null) ?? null,
+    recordLabel: (freshSheet.record_label as string | null) ?? null,
+    agreementDate: nowIso,
+    initiatorName,
+    parties: agreementParties,
+  }
+
+  // ── 6. Render — LOCAL and free. A failure here costs nothing, so the
+  // claim is simply released rather than left to expire on its lease. ──
+  let pdfBytes: Buffer
+  try {
+    pdfBytes = await renderSplitSheet(agreementInput)
+  } catch (e) {
+    await service.rpc('release_esign_mint_claim', {
+      p_instrument_kind: 'split_sheet',
+      p_subject_id: id,
+      p_claim_token: mintClaimToken,
+    })
+    return NextResponse.json({ error: 'Could not render the split sheet.' }, { status: 500 })
+  }
+
+  // ── 7. split_sheet_begin_provider_mint — the durable fence ─────────
+  // Called immediately before the first charge-capable DocuSeal call,
+  // and that call ordering is the whole point (trap 4): omitting this
+  // step still produces a happy path that looks correct right up to the
+  // moment a collaborator's counter lands in the window it exists to
+  // close. The fence token threaded below is the one prepare_mint
+  // issued — never regenerated or guessed.
+  const { data: beginData, error: beginError } = await service.rpc('split_sheet_begin_provider_mint', {
+    p_sheet_id: id,
+    p_actor_user_id: user.id,
+    p_claim_token: mintClaimToken,
+    p_fence_token: fenceToken,
+  })
+
+  if (beginError) {
+    return NextResponse.json({ error: 'Signature setup is temporarily unavailable.' }, { status: 503 })
+  }
+
+  const begun = (beginData as BeginProviderMintRpcRow[] | null)?.[0]
+  if (!begun) {
+    return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
+
+  switch (begun.outcome) {
+    case 'not_found':
+    case 'forbidden':
+      return NextResponse.json({ error: 'Not found or not authorized' }, { status: 404 })
+    case 'claim_mismatch':
+      return NextResponse.json(
+        { error: 'This signature request could not be verified. Start the mint again.' },
+        { status: 409 }
+      )
+    case 'fence_lost':
+      return NextResponse.json(
+        { error: 'This signature request is already being created. Try again shortly.' },
+        { status: 409 }
+      )
+    case 'lease_expired':
+      return NextResponse.json(
+        { error: 'This signature request is already being created. Try again shortly.' },
+        { status: 409 }
+      )
+    case 'objection_detected':
+      return NextResponse.json(
+        {
+          error:
+            'One or more collaborators has disputed these terms. Resolve that before sending for signature.',
+        },
+        { status: 409 }
+      )
+    case 'snapshot_stale':
+    case 'signer_mismatch':
+      return NextResponse.json(
+        { error: 'This split sheet changed since you loaded it. Refresh the page and try again.' },
+        { status: 409 }
+      )
+    case 'ok':
+      break
+    default:
+      return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
+
+  // ── 8. The provider call — *** BILLS HERE *** ──────────────────────
+  let created
+  try {
+    created = await docusealProvider.createRequest({
+      title: `Split Sheet — ${songName}`,
+      pdf: {
+        filename: `split-sheet-${id}.pdf`,
+        bytes: new Uint8Array(pdfBytes),
+      },
+      signers: freshParties.map((p, index) => ({
+        name: p.name,
+        email: String(p.email),
+        role: partyRoleTag(index),
+        externalId: p.id,
+      })),
+      embedded: true,
+      replyTo: (process.env.ESIGN_FROM_EMAIL ?? '').trim() || undefined,
+    })
+  } catch (e) {
+    // begin_provider_mint already transitioned this claim to
+    // provider_in_flight, and migration 255's re-declaration of
+    // release_esign_mint_claim refuses to delete a claim in that state —
+    // the call below is expected to return false here, not true. The
+    // claim is left behind on purpose: it holds no provider_request_id,
+    // so a fresh attempt still reads 'busy'/'reconcile' until an operator
+    // or reconciliation resolves it, which is the right behaviour for a
+    // DocuSeal call whose outcome this route genuinely does not know (it
+    // may have billed despite the thrown error).
+    const { data: released } = await service.rpc('release_esign_mint_claim', {
+      p_instrument_kind: 'split_sheet',
+      p_subject_id: id,
+      p_claim_token: mintClaimToken,
+    })
+    void released
+    return NextResponse.json({ error: 'Could not create the signature request.' }, { status: 502 })
+  }
+
+  // ── 9. record_esign_mint_provider — TRAP 1, must not be deleted ────
+  // prepare_mint never sets provider_request_id; finalize_mint requires
+  // it to equal the value this call records. Deleting this call makes
+  // every mint bill DocuSeal and then fail at finalize with
+  // claim_mismatch.
+  const { data: providerRecorded, error: providerRecordError } = await service.rpc(
+    'record_esign_mint_provider',
+    {
+      p_instrument_kind: 'split_sheet',
+      p_subject_id: id,
+      p_claim_token: mintClaimToken,
+      p_provider_request_id: created.requestId,
+      p_provider_template_id: created.templateId ?? null,
+    }
+  )
+  if (providerRecordError || providerRecorded !== true) {
+    return NextResponse.json(
+      { error: 'Signature request created but requires reconciliation.' },
+      { status: 503 }
+    )
+  }
+
+  // ── 10. split_sheet_finalize_mint — the local writes, atomically ───
+  const signerRows = freshParties.map((party, index) => {
+    const role = partyRoleTag(index)
+    const match =
+      created.signers?.find(s => s.externalId === party.id) ??
+      created.signers?.find(s => s.role === role) ??
+      created.signers?.find(s => normalizeRecipient(s.email) === normalizeRecipient(party.email))
+    return {
+      party_id: party.id,
+      docuseal_submitter_id: match?.submitterId ?? null,
+      signer_slug: match?.slug ?? null,
+    }
+  })
+
+  const expiresAt = new Date(now)
+  expiresAt.setDate(expiresAt.getDate() + APPROVAL_TOKEN_EXPIRY_DAYS)
+
+  const { data: finalizeData, error: finalizeError } = await service.rpc('split_sheet_finalize_mint', {
+    p_sheet_id: id,
+    p_claim_token: mintClaimToken,
+    p_provider_request_id: created.requestId,
+    p_provider_template_id: created.templateId ?? null,
+    p_signers: signerRows,
+    p_is_fast_lane: isFastLane,
+    p_token_expires_at: expiresAt.toISOString(),
+  })
+
+  // Every non-ok outcome from here on arrives AFTER the provider call
+  // above has already billed (spec item 8) — this is defense in depth,
+  // not charge prevention, and the response must not read like a clean
+  // failure. The claim and the provider identifiers survive (finalize_mint
+  // never calls complete_esign_mint_claim on a refusal), which is exactly
+  // what reconciliation needs.
+  if (finalizeError) {
+    return NextResponse.json(
+      { error: 'Signature request created but requires reconciliation.' },
+      { status: 503 }
+    )
+  }
+
+  const finalized = (finalizeData as FinalizeMintRpcRow[] | null)?.[0]
+  if (!finalized) {
+    return NextResponse.json(
+      { error: 'Signature request created but requires reconciliation.' },
+      { status: 503 }
+    )
+  }
+
+  switch (finalized.outcome) {
+    case 'not_found':
+      // The sheet itself is gone — unlike the other outcomes below, there
+      // is no envelope row this could ever reconcile against.
+      return NextResponse.json(
+        { error: 'Signature request created but could not be recorded. Contact support.' },
+        { status: 500 }
+      )
+    case 'claim_mismatch':
+    case 'frozen':
+    case 'snapshot_stale':
+    case 'signer_mismatch':
+    case 'objection_detected':
+      return NextResponse.json(
+        { error: 'Signature request created but requires reconciliation.' },
+        { status: 503 }
+      )
+    case 'ok':
+      break
+    default:
+      return NextResponse.json(
+        { error: 'Signature request created but requires reconciliation.' },
+        { status: 503 }
+      )
+  }
+
+  // ── 11. Tokens — finalize_mint already persisted one for every party
+  // lacking a live one. Re-read the values to build the invite links. ──
+  const { data: tokenRows } = await service
+    .from('split_sheet_parties')
+    .select('id, approval_token')
+    .eq('split_sheet_id', id)
+
+  const tokens: Record<string, string> = {}
+  for (const row of (tokenRows ?? []) as { id: string; approval_token: string | null }[]) {
+    if (row.approval_token) tokens[row.id] = row.approval_token
+  }
+
+  const inviteParties = agreementParties.map(p => ({
+    name: p.name,
+    splitPercentage: p.split_percentage,
+  }))
+
+  const inviteResults: SignatureInviteResult[] = []
+  for (const party of freshParties) {
+    const token = tokens[party.id]
+    // Guaranteed present after a successful finalize; skipped rather than
+    // thrown on, consistent with the legacy path's own defensiveness.
+    if (!token) continue
+    inviteResults.push(
+      await sendSignatureInvite({
+        songName,
+        initiatorName,
+        signerName: party.name,
+        signerEmail: String(party.email),
+        signerSplitPercentage: Number(party.split_percentage),
+        token,
+        parties: inviteParties,
+      })
+    )
+  }
+
+  const invitesSent = inviteResults.filter(r => r.ok).length
+  const invitesFailed = inviteResults.filter(r => !r.ok && !r.notConfigured).map(r => r.email)
+  const invitesNotConfigured = inviteResults.some(r => r.notConfigured)
+
+  return NextResponse.json({
+    ok: true,
+    envelopeId: finalized.envelope_id,
+    docusealSubmissionId: created.requestId,
+    fastLane: isFastLane,
+    status: finalized.sheet_status ?? 'esign_pending',
+    cap: {
+      limit: MONTHLY_NEW_RECIPIENT_CAP,
+      newRecipients: capCheck.newRecipients.length,
+      usedThisMonth: capCheck.projectedCount,
+    },
+    invites: {
+      sent: invitesSent,
+      ...(invitesFailed.length > 0 ? { failed: invitesFailed } : {}),
+      ...(invitesNotConfigured ? { notConfigured: true } : {}),
+    },
+  })
+}
+
+// ─── RPC row shapes — re-extracted from migration 255's function bodies,
+// not trusted from the plan's outcome table (which itself corrected one
+// miss -- invalid_total on send_for_approval -- after a first pass). ───
+
+type PrepareMintOutcome =
+  | 'ok'
+  | 'existing'
+  | 'not_found'
+  | 'forbidden'
+  | 'frozen'
+  | 'not_eligible'
+  | 'missing_email'
+  | 'snapshot_mismatch'
+  | 'busy'
+  | 'reconcile'
+  | 'objection_detected'
+
+type PrepareMintRpcRow = {
+  outcome: PrepareMintOutcome
+  sheet_id: string | null
+  sheet_status: string | null
+  required_party_ids: string[] | null
+  agreement_digest: string | null
+  lease_expires_at: string | null
+  fence_token: number | null
+  claim_state: string | null
+}
+
+type BeginProviderMintOutcome =
+  | 'ok'
+  | 'not_found'
+  | 'forbidden'
+  | 'claim_mismatch'
+  | 'fence_lost'
+  | 'lease_expired'
+  | 'objection_detected'
+  | 'snapshot_stale'
+  | 'signer_mismatch'
+
+type BeginProviderMintRpcRow = {
+  outcome: BeginProviderMintOutcome
+  sheet_id: string | null
+  sheet_status: string | null
+  claim_state: string | null
+  lease_expires_at: string | null
+  fence_token: number | null
+}
+
+type FinalizeMintOutcome =
+  | 'ok'
+  | 'not_found'
+  | 'claim_mismatch'
+  | 'frozen'
+  | 'snapshot_stale'
+  | 'signer_mismatch'
+  | 'objection_detected'
+
+type FinalizeMintRpcRow = {
+  outcome: FinalizeMintOutcome
+  sheet_id: string | null
+  sheet_status: string | null
+  envelope_id: string | null
 }
