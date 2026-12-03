@@ -48,14 +48,39 @@ documents starting (same binaries, same running `pg_ctl` process at `/private/tm
 54329):
 
 ```bash
-# The only thing the repo lacks is the pg driver, which lives with the test
-# instance. Link it rather than adding a dependency (node_modules is ignored,
-# so this stays local):
-ln -sfn /private/tmp/pgtest/node_modules/pg node_modules/pg
+# The repo lacks the pg driver, which lives with the test instance. COPY it in.
+# node_modules is gitignored, so the copy stays local.
+for p in pg pg-pool pg-protocol pg-types pgpass pg-connection-string \
+         pg-cloudflare pg-int8 postgres-array postgres-bytea postgres-date \
+         postgres-interval xtend; do
+  cp -R "/private/tmp/pgtest/node_modules/$p" node_modules/
+done
 
 # Then run it IN PLACE, from the repo root:
 node scripts/pre-c2a-rpc-verify/run-all.mjs
 ```
+
+> ### NEVER symlink `node_modules/pg` into a worktree. It destroys the shared instance.
+>
+> **An earlier version of this file told you to run
+> `ln -sfn /private/tmp/pgtest/node_modules/pg node_modules/pg`. That instruction
+> was wrong and it caused real damage on 2026-12-03.**
+>
+> `npm ci` deletes `node_modules` before installing. It follows a symlink that
+> points out of the tree and wipes the TARGET's contents, not just the link. So
+> any later `npm ci` in a worktree carrying that symlink silently guts
+> `/private/tmp/pgtest/node_modules/pg` for every other worktree on the machine.
+>
+> It is quiet, which is the worst part. The symlink survives, `ls node_modules/pg`
+> still looks right, and the next harness run fails with
+> `ERR_MODULE_NOT_FOUND ... pg/esm/index.mjs` — an error that points at the
+> importing script rather than at the gutted install, so the obvious reading is
+> "the harness is broken" rather than "the driver was deleted from under it".
+>
+> `cp -R` cannot do this. `npm ci` deletes the copy, which costs one re-copy and
+> damages nothing shared. If `pg` is ever added to `package.json` as a real
+> devDependency this whole step disappears, which would be the better long-term
+> fix.
 
 **Run it from the repo, and do not copy the scripts elsewhere.** `apply.mjs`
 resolves the migrations directory relative to its own file location, and
