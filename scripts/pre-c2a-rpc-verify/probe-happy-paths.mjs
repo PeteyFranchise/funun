@@ -189,12 +189,29 @@ let mintedSheet, mintedEnvelope
 }
 
 // ── split_sheet_finalize_void: happy path + refusal half (completed) ───
+// Updated 2026-12-03 to close a Codex Medium finding, per the owner's
+// ruling: mintedSheet's only party (pA) was created directly with
+// approval_status='approved' and was never countered, so finalize_void's
+// new three-branch reducer now returns it to 'approved' (the parties still
+// approved; only the signature request is withdrawn), not 'pending_approval'
+// as the previous revision asserted. all_approved_at is asserted too: this
+// sheet never went through the approve_or_counter RPC (pA was inserted
+// already-approved), so all_approved_at was still NULL going in -- this is
+// the first write that recognises consensus, so it is SET here, not merely
+// preserved.
 {
   const voidRes = (await c.query('SELECT * FROM public.split_sheet_finalize_void($1,$2,$3,$4)', [mintedSheet, INITIATOR, mintedEnvelope, 'pending'])).rows[0]
-  if (voidRes.outcome === 'ok' && voidRes.envelope_status === 'voided' && voidRes.sheet_status === 'pending_approval') {
-    ok('finalize_void happy path: envelope voided, sheet reset to pending_approval')
+  if (voidRes.outcome === 'ok' && voidRes.envelope_status === 'voided' && voidRes.sheet_status === 'approved') {
+    ok('finalize_void happy path: envelope voided, sheet returns to approved (all parties still approved)')
   } else {
     fail('finalize_void happy path unexpected: ' + JSON.stringify(voidRes))
+  }
+
+  const mintedSheetRow = (await c.query('SELECT all_approved_at FROM public.split_sheets WHERE id=$1', [mintedSheet])).rows[0]
+  if (mintedSheetRow.all_approved_at !== null) {
+    ok('finalize_void happy path: all_approved_at is set (first recognised consensus, since this sheet never ran through approve_or_counter)')
+  } else {
+    fail('finalize_void happy path: expected all_approved_at to be set, got NULL')
   }
 
   const sheet2 = await newSheet('esign_pending')

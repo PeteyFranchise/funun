@@ -723,9 +723,22 @@ BEGIN
 
     -- CAS on the sheet's OBSERVED status (today both branches at
     -- approve/[token]:247-256 overwrite unconditionally).
+    --
+    -- all_approved_at invariant (closes the Codex Medium finding this
+    -- migration was revised for, 2026-12-03): the column is non-NULL if and
+    -- only if every party on the sheet currently reads approved, and the
+    -- value it holds is the FIRST time that became true, never re-stamped.
+    -- coalesce(all_approved_at, v_now) preserves an existing consensus
+    -- timestamp across a same-cycle approve-retry (the retry exemption
+    -- above); the ELSE NULL clears a stale timestamp left over from a
+    -- sibling's earlier full-approval that THIS write's fresh v_all_approved
+    -- recompute now contradicts (e.g. a sibling previously completed
+    -- consensus, then countered, then the current party approves -- v_any_
+    -- countered makes v_all_approved false here, and the old timestamp must
+    -- not survive that).
     UPDATE public.split_sheets
        SET status = v_new_status,
-           all_approved_at = CASE WHEN v_all_approved THEN v_now ELSE all_approved_at END
+           all_approved_at = CASE WHEN v_all_approved THEN coalesce(all_approved_at, v_now) ELSE NULL END
      WHERE id = v_sheet.id
        AND status = v_sheet.status;
 
@@ -745,8 +758,17 @@ BEGIN
      AND approval_status = 'pending';
   v_transitioned := TRUE;
 
+  -- A counter can only land against a party that was NOT already approved
+  -- (the already_used guard above refuses a countered-or-approved party
+  -- outside the retry exemption, and that exemption is approve-only), so
+  -- this counter necessarily breaks any existing full-approval consensus on
+  -- this sheet. Clear all_approved_at unconditionally rather than
+  -- recomputing v_all_approved here -- a sheet that was fully approved
+  -- cannot still be fully approved the instant one of its own parties just
+  -- countered.
   UPDATE public.split_sheets
-     SET status = 'countered'
+     SET status = 'countered',
+         all_approved_at = NULL
    WHERE id = v_sheet.id
      AND status = v_sheet.status;  -- CAS on observed status
 
@@ -760,7 +782,7 @@ GRANT EXECUTE ON FUNCTION public.split_sheet_approve_or_counter(TEXT, TEXT, NUME
   TO service_role;
 
 COMMENT ON FUNCTION public.split_sheet_approve_or_counter(TEXT, TEXT, NUMERIC) IS
-  'Atomic replacement for the approve/counter half of app/api/approve/[token]/route.ts. Resolves and locks the party BY TOKEN (never a caller id), re-reads sheet.status and party.approval_status under the lock, applies the decision with CAS on approval_status, recomputes consensus from a fresh read, and updates the sheet with CAS on its observed status. Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D): a COUNTER (never an approval) is refused with mint_in_progress while a claim for this sheet is provider_in_flight, has an attached provider_request_id, or has a lease_expires_at that is still live -- measured against the claim''s own persisted lease, never a fixed duration. Approvals always land regardless of any mint, because they are additive assent and do not change what the PDF says. The sheet-status reducer''s precedence is countered (any party countered) > approved (all approved) > pending_approval, so a sibling''s approval can no longer erase a party''s objection at the sheet level. Extended 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md: the provider_in_flight arm also fires for claim_state=''legacy_provider_pending'' (a migration-216 claim_esign_mint() claim), because a legacy claim''s provider call may already be in flight and this table cannot tell. Returns party_transitioned so the caller can decide on notification without inferring it from approval_status -- this reduces but does NOT eliminate the lost-notification window (M-5): a caller crash after reading this column and before sending still loses it, and this slice deliberately leaves durable notification delivery out of scope, the same way the plan already scopes the email outbox out. SECURITY INVOKER, service_role only (R-21-style Option A): identity arrives from the route, which has already authenticated the token holder.';
+  'Atomic replacement for the approve/counter half of app/api/approve/[token]/route.ts. Resolves and locks the party BY TOKEN (never a caller id), re-reads sheet.status and party.approval_status under the lock, applies the decision with CAS on approval_status, recomputes consensus from a fresh read, and updates the sheet with CAS on its observed status. Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D): a COUNTER (never an approval) is refused with mint_in_progress while a claim for this sheet is provider_in_flight, has an attached provider_request_id, or has a lease_expires_at that is still live -- measured against the claim''s own persisted lease, never a fixed duration. Approvals always land regardless of any mint, because they are additive assent and do not change what the PDF says. The sheet-status reducer''s precedence is countered (any party countered) > approved (all approved) > pending_approval, so a sibling''s approval can no longer erase a party''s objection at the sheet level. Extended 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md: the provider_in_flight arm also fires for claim_state=''legacy_provider_pending'' (a migration-216 claim_esign_mint() claim), because a legacy claim''s provider call may already be in flight and this table cannot tell. Returns party_transitioned so the caller can decide on notification without inferring it from approval_status -- this reduces but does NOT eliminate the lost-notification window (M-5): a caller crash after reading this column and before sending still loses it, and this slice deliberately leaves durable notification delivery out of scope, the same way the plan already scopes the email outbox out. Revised again 2026-12-03 to close a Codex Medium finding: all_approved_at is now cleared to NULL on any write where v_all_approved is false (both the approve and counter branches), and preserved via coalesce rather than re-stamped when it stays true, so the column can never assert consensus that a sibling''s counter or a broken streak has since undone, and never moves once a genuine first consensus is recorded. SECURITY INVOKER, service_role only (R-21-style Option A): identity arrives from the route, which has already authenticated the token holder.';
 
 
 -- ─── (2) public.split_sheet_send_for_approval ────────────────────────────
@@ -929,8 +951,15 @@ BEGIN
       USING ERRCODE = 'data_exception';
   END IF;
 
+  -- all_approved_at is cleared here too (closes a Codex Medium finding,
+  -- 2026-12-03): a brand new approval cycle starts with no party decided
+  -- (every token/approval_status/approved_at/counter_proposal was just
+  -- reset above), so a timestamp asserting a PRIOR cycle's consensus must
+  -- not survive into this one -- the same M-1 reasoning this function
+  -- already applies to approved_at, extended to the sheet-level column.
   UPDATE public.split_sheets
-     SET status = 'pending_approval'
+     SET status = 'pending_approval',
+         all_approved_at = NULL
    WHERE id = v_sheet.id
      AND status = v_sheet.status;  -- CAS on observed status
 
@@ -954,7 +983,7 @@ GRANT EXECUTE ON FUNCTION public.split_sheet_send_for_approval(UUID, UUID, TIMES
   TO service_role;
 
 COMMENT ON FUNCTION public.split_sheet_send_for_approval(UUID, UUID, TIMESTAMPTZ, TEXT) IS
-  'Atomic replacement for app/api/split-sheets/[id]/send-for-approval/route.ts. Adds the lifecycle gate that route never had (refuses esign_pending/executed), re-validates ownership and the 100% split total under the sheet lock, then writes every party token and the pending_approval flip in one transaction with exact affected-row verification -- clearing each party''s approved_at/counter_proposal from the prior cycle (M-1). Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D): refuses with mint_in_progress (the same lease-and-state predicate split_sheet_approve_or_counter''s counter refusal uses) while a claim for this sheet is provider_in_flight, has an attached provider_request_id, or has a still-live lease_expires_at -- kept scoped to the WHOLE call, unlike the sibling function''s counter-only scope, because a re-send resets the entire approval cycle for every party and is categorically unlike one party''s assent. Extended 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md: the claim_state condition also fires for ''legacy_provider_pending'', same reasoning as the sibling function''s identical extension. p_expected_status is mandatory (L-2): every real caller already holds a status it just read. Returns one row per party with its fresh approval_token so the caller can send the approval emails AFTER commit. SECURITY INVOKER, service_role only.';
+  'Atomic replacement for app/api/split-sheets/[id]/send-for-approval/route.ts. Adds the lifecycle gate that route never had (refuses esign_pending/executed), re-validates ownership and the 100% split total under the sheet lock, then writes every party token and the pending_approval flip in one transaction with exact affected-row verification -- clearing each party''s approved_at/counter_proposal from the prior cycle (M-1). Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D): refuses with mint_in_progress (the same lease-and-state predicate split_sheet_approve_or_counter''s counter refusal uses) while a claim for this sheet is provider_in_flight, has an attached provider_request_id, or has a still-live lease_expires_at -- kept scoped to the WHOLE call, unlike the sibling function''s counter-only scope, because a re-send resets the entire approval cycle for every party and is categorically unlike one party''s assent. Extended 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md: the claim_state condition also fires for ''legacy_provider_pending'', same reasoning as the sibling function''s identical extension. p_expected_status is mandatory (L-2): every real caller already holds a status it just read. Returns one row per party with its fresh approval_token so the caller can send the approval emails AFTER commit. Revised 2026-12-03 to close a Codex Medium finding: clears all_approved_at to NULL on the same write that resets every party''s cycle, so a prior cycle''s consensus timestamp cannot survive into a cycle that has not yet decided anything. SECURITY INVOKER, service_role only.';
 
 
 -- ─── (3) public.split_sheet_prepare_mint ─────────────────────────────────
@@ -1795,9 +1824,15 @@ BEGIN
   END IF;
 
   -- Freeze the sheet. One write for both lanes, same as the route today.
+  -- all_approved_at: coalesce rather than an unconditional v_now (closes a
+  -- Codex Medium finding, 2026-12-03) -- the fast lane is signature-as-
+  -- approval and legitimately sets the column, but it must not re-stamp a
+  -- consensus the normal approve/counter loop already recorded earlier in
+  -- this same cycle (e.g. every party approved first, then the sheet
+  -- proceeds through the fast-lane mint path for an unrelated reason).
   UPDATE public.split_sheets
      SET status = 'esign_pending',
-         all_approved_at = CASE WHEN p_is_fast_lane THEN v_now ELSE all_approved_at END
+         all_approved_at = CASE WHEN p_is_fast_lane THEN coalesce(all_approved_at, v_now) ELSE all_approved_at END
    WHERE id = v_sheet.id;
 
   -- Persist tokens for every party lacking a live one -- mirrors the
@@ -1828,7 +1863,7 @@ GRANT EXECUTE ON FUNCTION public.split_sheet_finalize_mint(UUID, UUID, TEXT, TEX
   TO service_role;
 
 COMMENT ON FUNCTION public.split_sheet_finalize_mint(UUID, UUID, TEXT, TEXT, JSONB, BOOLEAN, TIMESTAMPTZ) IS
-  'The LOCAL half of mint-envelope: looks up an existing envelope by provider request id first (idempotent AFTER a successful commit, M-3), then re-verifies the esign_mint_claims row split_sheet_prepare_mint created -- the claim token/request id. Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D), spec item 6: next, a DEFENSIVE objection gate refuses (outcome objection_detected) when sheet.status is countered OR any locked party row is countered -- this is NOT the primary charge-prevention control (split_sheet_begin_provider_mint is, since it runs before the provider is ever billed), but it does mean a mint that slipped past that control inserts no envelope, never writes esign_pending, and never completes the claim, so the provider identifiers survive for reconciliation (spec item 8) instead of being silently recorded as success. Only then does it recompute the sheet''s current mutable-facts digest against the one prepare_mint (and begin_provider_mint) locked in (refusing with snapshot_stale on any mismatch -- the direct closure of C-1), and validate the caller''s signer set against required_party_ids (refusing with signer_mismatch on missing/duplicate/foreign signers). Only then inserts the esign_envelopes + esign_envelope_signers rows (using the party_identity_snapshot the CLAIM holds, never a parameter), applies the fast-lane backfill, freezes the sheet to esign_pending, persists missing party tokens, and completes the mint claim -- all in one transaction. Idempotent on BOTH sides of a successful commit. Takes no fence-token parameter (locked decision 4): a superseded minter is already refused by the claim_token mismatch, since a reclaim rewrites claim_token. REQUIRES claim_state=''provider_in_flight'' (added 2026-12-03, closing the Low finding that this fence was partly a route convention): folded into the same claim_mismatch arm, unreachable for the migrated routes (which always call split_sheet_begin_provider_mint first) and never reached by the legacy route (which never calls this function at all). Does NOT make the DocuSeal provider call atomic -- that call happens in the route between split_sheet_begin_provider_mint and this function and is explicitly out of scope (see file header). SECURITY INVOKER, service_role only.';
+  'The LOCAL half of mint-envelope: looks up an existing envelope by provider request id first (idempotent AFTER a successful commit, M-3), then re-verifies the esign_mint_claims row split_sheet_prepare_mint created -- the claim token/request id. Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D), spec item 6: next, a DEFENSIVE objection gate refuses (outcome objection_detected) when sheet.status is countered OR any locked party row is countered -- this is NOT the primary charge-prevention control (split_sheet_begin_provider_mint is, since it runs before the provider is ever billed), but it does mean a mint that slipped past that control inserts no envelope, never writes esign_pending, and never completes the claim, so the provider identifiers survive for reconciliation (spec item 8) instead of being silently recorded as success. Only then does it recompute the sheet''s current mutable-facts digest against the one prepare_mint (and begin_provider_mint) locked in (refusing with snapshot_stale on any mismatch -- the direct closure of C-1), and validate the caller''s signer set against required_party_ids (refusing with signer_mismatch on missing/duplicate/foreign signers). Only then inserts the esign_envelopes + esign_envelope_signers rows (using the party_identity_snapshot the CLAIM holds, never a parameter), applies the fast-lane backfill, freezes the sheet to esign_pending, persists missing party tokens, and completes the mint claim -- all in one transaction. Idempotent on BOTH sides of a successful commit. Takes no fence-token parameter (locked decision 4): a superseded minter is already refused by the claim_token mismatch, since a reclaim rewrites claim_token. REQUIRES claim_state=''provider_in_flight'' (added 2026-12-03, closing the Low finding that this fence was partly a route convention): folded into the same claim_mismatch arm, unreachable for the migrated routes (which always call split_sheet_begin_provider_mint first) and never reached by the legacy route (which never calls this function at all). Does NOT make the DocuSeal provider call atomic -- that call happens in the route between split_sheet_begin_provider_mint and this function and is explicitly out of scope (see file header). Revised again 2026-12-03 to close a Codex Medium finding: the fast-lane all_approved_at write now uses coalesce rather than an unconditional v_now, so it cannot re-stamp a consensus timestamp the normal approve/counter loop already recorded earlier in the same cycle. SECURITY INVOKER, service_role only.';
 
 
 -- ─── (5) public.split_sheet_finalize_void ────────────────────────────────
@@ -1876,12 +1911,13 @@ SECURITY INVOKER
 SET search_path = ''
 AS $$
 DECLARE
-  v_sheet       public.split_sheets%ROWTYPE;
-  v_envelope    public.esign_envelopes%ROWTYPE;
-  v_now         TIMESTAMPTZ := now();
-  v_has_counter BOOLEAN;
-  v_new_status  TEXT;
-  v_affected    INT;
+  v_sheet        public.split_sheets%ROWTYPE;
+  v_envelope     public.esign_envelopes%ROWTYPE;
+  v_now          TIMESTAMPTZ := now();
+  v_has_counter  BOOLEAN;
+  v_all_approved BOOLEAN;
+  v_new_status   TEXT;
+  v_affected     INT;
 BEGIN
   SET LOCAL lock_timeout = '3s';
 
@@ -1937,6 +1973,16 @@ BEGIN
      WHERE split_sheet_id = v_sheet.id AND approval_status = 'countered'
   ) INTO v_has_counter;
 
+  -- Added 2026-12-03 to close a Codex Medium finding: a void withdraws the
+  -- SIGNATURE REQUEST, not the approvals already given, so this function
+  -- must know whether every party row STILL reads approved before deciding
+  -- what status (and all_approved_at) the sheet returns to. Derived from
+  -- the same locked read v_has_counter already uses.
+  SELECT NOT EXISTS (
+    SELECT 1 FROM public.split_sheet_parties
+     WHERE split_sheet_id = v_sheet.id AND approval_status <> 'approved'
+  ) INTO v_all_approved;
+
   SELECT * INTO v_envelope
     FROM public.esign_envelopes
    WHERE id = p_envelope_id AND split_sheet_id = v_sheet.id
@@ -1986,7 +2032,24 @@ BEGIN
     RETURN;
   END IF;
 
-  v_new_status := CASE WHEN v_has_counter THEN 'countered' ELSE 'pending_approval' END;
+  -- Revised 2026-12-03 to close a Codex Medium finding, per the owner's
+  -- ruling: a void withdraws the SIGNATURE REQUEST, not the approvals the
+  -- parties already gave, so a fully-approved sheet with no counters
+  -- returns to 'approved', not 'pending_approval' -- the previous two-branch
+  -- form demoted it unconditionally, leaving a three-way contradiction
+  -- (status pending_approval, every party row still approved, all_approved_
+  -- at still set). This is the same three-branch authority
+  -- split_sheet_approve_or_counter already uses: countered (any party
+  -- countered) > approved (all approved) > pending_approval otherwise.
+  -- THIS IS A BEHAVIOUR CHANGE, not a no-op: a void on a fully-approved
+  -- sheet previously reset it to pending_approval; it now returns to
+  -- approved, with no party row rewritten and no approval evidence
+  -- destroyed.
+  v_new_status := CASE
+    WHEN v_has_counter THEN 'countered'
+    WHEN v_all_approved THEN 'approved'
+    ELSE 'pending_approval'
+  END;
 
   -- CAS on the sheet's observed status, with an explicit affected-row
   -- check (M-2's second ask) -- a CAS loss here would be unreachable in
@@ -1995,8 +2058,16 @@ BEGIN
   -- changed v_sheet.status since), but RAISEs rather than silently
   -- returning a status that was never written, matching the discipline
   -- the other three functions already use for their own CAS writes.
+  --
+  -- all_approved_at: preserved via coalesce when the sheet returns to
+  -- approved (the parties' consensus timestamp is untouched by withdrawing
+  -- the signature request -- it is not a re-stamp since no mint had
+  -- completed, this function only reaches a 'pending'/CAS-eligible envelope
+  -- by construction), and cleared otherwise -- a sheet that no longer reads
+  -- fully approved must not keep asserting that it does.
   UPDATE public.split_sheets
-     SET status = v_new_status
+     SET status = v_new_status,
+         all_approved_at = CASE WHEN v_all_approved THEN coalesce(all_approved_at, v_now) ELSE NULL END
    WHERE id = v_sheet.id
      AND status = v_sheet.status;
 
@@ -2016,7 +2087,7 @@ GRANT EXECUTE ON FUNCTION public.split_sheet_finalize_void(UUID, UUID, UUID, TEX
   TO service_role;
 
 COMMENT ON FUNCTION public.split_sheet_finalize_void(UUID, UUID, UUID, TEXT) IS
-  'Atomic replacement for the local-write half of app/api/split-sheets/[id]/void/route.ts''s normal path (not the resume/recovery path). Re-derives authorization under the sheet lock (initiator OR named party, L-1) and derives has-counter fresh under the party-row lock rather than trusting a caller-supplied boolean computed before the provider archive call (M-2). Marks the named envelope voided with CAS on its observed status and resets the sheet to countered or pending_approval, atomically, with CAS and an explicit affected-row check on the sheet''s observed status too. Refuses to void a status=completed envelope outright, regardless of the caller''s expected-status argument -- binds only this function, not a table-wide invariant (L-3; see the in-body comment). Takes sheet id and envelope id as plain arguments; assumes nothing about Task 3''s void-intent storage shape. SECURITY INVOKER, service_role only.';
+  'Atomic replacement for the local-write half of app/api/split-sheets/[id]/void/route.ts''s normal path (not the resume/recovery path). Re-derives authorization under the sheet lock (initiator OR named party, L-1) and derives has-counter AND all-approved fresh under the party-row lock rather than trusting a caller-supplied boolean computed before the provider archive call (M-2). Marks the named envelope voided with CAS on its observed status and resets the sheet using the same three-branch authority split_sheet_approve_or_counter uses: countered (any party countered) > approved (all approved) > pending_approval otherwise -- atomically, with CAS and an explicit affected-row check on the sheet''s observed status too. Revised 2026-12-03 per the owner''s ruling on the Codex Medium finding: a void withdraws the SIGNATURE REQUEST, not the approvals already given, so a fully-approved sheet with no counters now returns to approved (all_approved_at preserved via coalesce) rather than being demoted to pending_approval -- a behaviour change from the previous revision, not a no-op; a sheet that no longer reads fully approved has all_approved_at cleared. Refuses to void a status=completed envelope outright, regardless of the caller''s expected-status argument -- binds only this function, not a table-wide invariant (L-3; see the in-body comment). Takes sheet id and envelope id as plain arguments; assumes nothing about Task 3''s void-intent storage shape. SECURITY INVOKER, service_role only.';
 
 
 -- ─── (6) public.release_esign_mint_claim ─────────────────────────────────
@@ -2062,5 +2133,45 @@ GRANT EXECUTE ON FUNCTION public.release_esign_mint_claim(TEXT, UUID, UUID)
 
 COMMENT ON FUNCTION public.release_esign_mint_claim(TEXT, UUID, UUID) IS
   'Re-declared here 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D), over migration 216''s original (216''s file is checksum-pinned and untouched). Body is 216''s claim_esign_mint release logic verbatim, plus one added arm: AND claim_state IS DISTINCT FROM ''provider_in_flight'' in the DELETE predicate, so a claim whose provider operation may already be in flight can never be released through this function -- it must first be reconciled or voided. NULL claim_state (migration 216''s claim_esign_mint() is still the only writer for blanket_agreement, and for split_sheet until route wiring lands) leaves behaviour byte-for-byte unchanged, since the added arm never blocks a NULL.';
+
+-- ─── (7) all_approved_at backfill ────────────────────────────────────────
+-- Added 2026-12-03 to close a Codex Medium finding: no write path before
+-- this revision ever cleared split_sheets.all_approved_at, so a row written
+-- under the pre-revision functions (or by any other historical writer) can
+-- already assert consensus that no longer exists -- e.g. a sheet that was
+-- fully approved, then had a party countered, keeps the old timestamp
+-- forever under the superseded two-branch logic. This repairs every
+-- existing stale row at apply time rather than leaving it for a future
+-- reader to wrongly trust.
+--
+-- Migration 237's all_approved_at guard (the trigger that blocks a non-
+-- service-role UPDATE of this column once set) exempts service_role and a
+-- NULL auth.role() with an early RETURN NEW -- verified by reading
+-- supabase/migrations/237_*.sql directly rather than assumed -- so this
+-- migration-time UPDATE, which runs as the migration owner and not through
+-- PostgREST, is not blocked by it.
+--
+-- A sheet with ZERO party rows is also cleared, not left alone: the
+-- invariant is "every party has approved", and with no party rows the only
+-- way to make that vacuously true is to treat an empty set as fully
+-- approved, which does not match what the timestamp is supposed to mean --
+-- nobody has actually approved anything on a sheet with no parties, so the
+-- column should not assert that they have. The WHERE clause below has two
+-- independent clearing conditions for exactly this reason: no party rows at
+-- all, OR at least one party row that is not approved.
+UPDATE public.split_sheets s
+   SET all_approved_at = NULL
+ WHERE s.all_approved_at IS NOT NULL
+   AND (
+     NOT EXISTS (
+       SELECT 1 FROM public.split_sheet_parties p
+        WHERE p.split_sheet_id = s.id
+     )
+     OR EXISTS (
+       SELECT 1 FROM public.split_sheet_parties p
+        WHERE p.split_sheet_id = s.id
+          AND p.approval_status <> 'approved'
+     )
+   );
 
 NOTIFY pgrst, 'reload schema';

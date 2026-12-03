@@ -52,10 +52,18 @@ const steps = [
   // The eight required concurrency tests at the mint/counter billing
   // boundary. Added 2026-12-01, same ruling as above.
   'probe-mint-counter-fence.mjs',
-  // The nine required mixed-protocol/cutover tests, registered last.
-  // Added 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md's
-  // Critical finding and the owner's ruling.
+  // The nine required mixed-protocol/cutover tests. Added 2026-12-03 per
+  // CODEX-RESPONSE-261203-fence-and-route-wiring.md's Critical finding and
+  // the owner's ruling.
   'probe-legacy-cutover-fence.mjs',
+  // The eight required all_approved_at invariant tests, closing a Codex
+  // Medium finding (the column was never cleared by any reset path).
+  // Added 2026-12-03.
+  'probe-all-approved-at-invariant.mjs',
+  // The cross-file invariant sweep, registered absolutely last so it also
+  // covers rows every OTHER probe file above left behind, not just this
+  // one's own.
+  'probe-invariant-sweep.mjs',
 ]
 for (const s of steps) {
   console.log('── ' + s + ' ──')
