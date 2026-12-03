@@ -5,6 +5,7 @@ import { buildInitiatorNotification } from '@/lib/split-sheets/initiator-notific
 import { identityDigest } from '@/lib/split-sheets/identity-policy'
 import { resolvePartyIdentitiesForSheet } from '@/lib/split-sheets/resolve-party-identities.server'
 import { assertEditable, type SplitSheetStatus } from '@/lib/split-sheets/lifecycle'
+import { SPLIT_SHEET_RPC_WRITES } from '@/lib/split-sheets/rpc-writes-flag'
 
 // ─── §7 identity-update allowlist ──────────────────────────────────────
 // Mass-assignment defense (V5): only these fields may be written by the
@@ -26,10 +27,47 @@ const IDENTITY_FIELDS = ['legal_name', 'pro', 'ipi', 'publishing_designee', 'adm
 // own split_sheet_parties row, never on collaborators.
 const COLLABORATOR_WRITEBACK_FIELDS = ['legal_name', 'pro', 'ipi'] as const
 
+// ─── Task 2 slice A: mint-in-progress copy for a refused counter ───────
+// No equivalent exists today — this outcome is new with migration 255. A
+// counter is a formal objection to the terms on offer; refusing it while a
+// signature request is being prepared for those same terms keeps DocuSeal
+// from billing over an active objection. An APPROVE never hits this path —
+// approvals are additive assent and always land, mint or no mint.
+const MINT_IN_PROGRESS_MESSAGE =
+  "We're getting a signature request ready for this split sheet. Give it a few minutes and send your counter again."
+
+type ApproveOrCounterOutcome =
+  | 'ok'
+  | 'not_found'
+  | 'expired'
+  | 'already_used'
+  | 'frozen'
+  | 'mint_in_progress'
+
+type ApproveOrCounterRpcRow = {
+  outcome: ApproveOrCounterOutcome
+  sheet_id: string | null
+  party_id: string | null
+  party_name: string | null
+  sheet_song_name: string | null
+  sheet_status: string | null
+  initiator_user_id: string | null
+  party_transitioned: boolean | null
+  counter_split: number | null
+}
+
 // ─── POST /api/approve/[token] ─────────────────────────────────────────
 // Public endpoint — no auth required. The 256-bit token is the authorization
 // secret (T-01-10). Handles approve, counter-proposal, and (§7) a
 // recipient's own identity-correction action.
+//
+// Task 2 slice A (pre-C2a RPC plan): approve/counter now call
+// split_sheet_approve_or_counter when SPLIT_SHEET_RPC_WRITES is true.
+// update_identity is explicitly OUT OF SCOPE for that RPC (255:181-184) and
+// always runs the legacy path below, flag or no flag — the token lookup it
+// needs cannot be removed on its account. With the flag false, approve and
+// counter also run the legacy path, unchanged, so a diff against
+// origin/main proves nothing moved.
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ token: string }> }
@@ -42,6 +80,21 @@ export async function POST(
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   }
 
+  if (action !== 'update_identity' && SPLIT_SHEET_RPC_WRITES) {
+    // Safe: the guard above already narrowed action to exactly
+    // 'approve' | 'counter' | 'update_identity', and this branch excludes
+    // the last of those.
+    return handleApproveOrCounterViaRpc(token, action as 'approve' | 'counter', body)
+  }
+
+  return handleLegacy(token, action, body)
+}
+
+// ─── Legacy path — byte-for-byte what this route did before Task 2 ─────
+// Unchanged from before the RPC flag existed. Still the ONLY path for
+// update_identity (the RPC explicitly scopes that action out), and the
+// path for approve/counter whenever SPLIT_SHEET_RPC_WRITES is false.
+async function handleLegacy(token: string, action: string, body: Record<string, unknown>) {
   const service = createServiceClient()
   const now = new Date().toISOString()
 
@@ -326,6 +379,118 @@ export async function POST(
   await notifyInitiator(service, sheet, party.name, 'countered', counterSplit)
 
   return NextResponse.json({ ok: true, status: 'countered' })
+}
+
+// ─── RPC path — SPLIT_SHEET_RPC_WRITES === true, approve/counter only ──
+// Calls split_sheet_approve_or_counter (migration 255). No pre-read: the
+// RPC resolves and locks the party BY TOKEN itself, under
+// SECURITY INVOKER/service_role, and returns everything the route needs
+// to respond and to decide whether a notification is owed.
+async function handleApproveOrCounterViaRpc(
+  token: string,
+  action: 'approve' | 'counter',
+  body: Record<string, unknown>
+) {
+  // The action allowlist already ran in POST(). The counter range check
+  // must still run HERE, because the RPC RAISEs on an out-of-range value
+  // (255:375-378) — that arrives as a Postgres error, not a structured
+  // outcome, and cannot produce the existing 400 body.
+  let counterSplit: number | null = null
+  if (action === 'counter') {
+    const counterRaw = body.counter_split
+    const parsed = typeof counterRaw === 'number' ? counterRaw : Number(counterRaw)
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
+      return NextResponse.json(
+        { error: 'Your proposed split must be between 0% and 100%.' },
+        { status: 400 }
+      )
+    }
+    counterSplit = parsed
+  }
+
+  const service = createServiceClient()
+  const { data, error } = await service.rpc('split_sheet_approve_or_counter', {
+    p_token: token,
+    p_action: action,
+    p_counter_split: counterSplit,
+  })
+
+  if (error) {
+    return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
+
+  const result = (data as ApproveOrCounterRpcRow[] | null)?.[0]
+  if (!result) {
+    return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
+
+  switch (result.outcome) {
+    case 'not_found':
+      return NextResponse.json({ error: 'Invalid or expired link' }, { status: 404 })
+    case 'expired':
+      return NextResponse.json({ error: 'This link has expired' }, { status: 410 })
+    case 'already_used':
+      return NextResponse.json({ error: 'This link has already been used' }, { status: 410 })
+    case 'frozen': {
+      // Reuse assertEditable's own copy rather than growing a second set
+      // of freeze-boundary strings. The RPC only returns 'frozen' when
+      // sheet_status is esign_pending or executed (255:208-212), so this
+      // gate is never ok here — the fallback exists only so the switch is
+      // exhaustively typed, not because it is reachable.
+      const gate = assertEditable((result.sheet_status ?? 'esign_pending') as SplitSheetStatus, false)
+      const message = gate.ok ? 'This split sheet can no longer be edited.' : gate.error
+      const status = gate.ok ? 409 : gate.status
+      return NextResponse.json({ error: message }, { status })
+    }
+    case 'mint_in_progress':
+      // Counter only — the RPC never returns this outcome for an approve
+      // (255:267, p_action = 'counter' gates the whole refusal block). An
+      // approve made during the same mint state falls through to 'ok'
+      // below with its own 200, by owner decision.
+      return NextResponse.json({ error: MINT_IN_PROGRESS_MESSAGE }, { status: 409 })
+    case 'ok':
+      break
+    default:
+      // An outcome with no mapping here is an unhandled branch in a money
+      // path (plan: "Every outcome the routes must map"). Fail closed
+      // rather than guess at a status code.
+      return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
+  }
+
+  if (
+    result.party_transitioned &&
+    result.sheet_id &&
+    result.party_id &&
+    result.party_name &&
+    result.sheet_song_name &&
+    result.initiator_user_id
+  ) {
+    // The gate's approval-time baseline (best-effort, see header comment
+    // on recordApprovalIdentityBaseline below).
+    await recordApprovalIdentityBaseline(service, result.sheet_id, result.party_id)
+
+    // Notify initiator (best-effort). party_transitioned replaces the
+    // legacy path's isApprovalRetry inference (Open Question 1, answered
+    // 2026-12-01): it is TRUE only when THIS call actually flipped
+    // approval_status, so a retry that changes nothing sends nothing.
+    await notifyInitiator(
+      service,
+      {
+        id: result.sheet_id,
+        song_name: result.sheet_song_name,
+        initiator_user_id: result.initiator_user_id,
+      },
+      result.party_name,
+      action === 'approve' ? 'approved' : 'countered',
+      result.counter_split
+    )
+  }
+
+  // sheet_status may legitimately be 'countered' on an approve — a
+  // sibling's objection outranks this approval in the reducer's
+  // precedence (countered > approved > pending_approval). Pass it through
+  // rather than treating it as an error.
+  return NextResponse.json({ ok: true, status: result.sheet_status })
 }
 
 // ─── The gate's approval-time baseline (Ruling 1) ──────────────────────
