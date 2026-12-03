@@ -136,10 +136,19 @@ let mintedSheet, mintedEnvelope
     fail('prepare_mint happy path unexpected: ' + JSON.stringify(prepared))
   }
 
-  // Between prepare and finalize the real route calls DocuSeal and then
-  // record_esign_mint_provider() (migration 216) to attach the provider
-  // request id to the claim prepare_mint created -- finalize_mint's claim
-  // match requires it.
+  // Between prepare and the provider call, the real route calls
+  // split_sheet_begin_provider_mint immediately before DocuSeal --
+  // required 2026-12-03 so finalize_mint's claim_state='provider_in_flight'
+  // check (closing the Low finding) does not refuse this happy path.
+  const began = (await c.query(
+    'SELECT * FROM public.split_sheet_begin_provider_mint($1,$2,$3,$4)',
+    [sheet, INITIATOR, claimToken, prepared.fence_token]
+  )).rows[0]
+  if (began.outcome !== 'ok') fail('finalize_mint happy path setup: begin_provider_mint did not return ok: ' + JSON.stringify(began))
+
+  // Then the real route calls DocuSeal and record_esign_mint_provider()
+  // (migration 216) to attach the provider request id to the claim --
+  // finalize_mint's claim match requires it.
   await c.query('SELECT public.record_esign_mint_provider($1,$2,$3,$4,$5)', [
     'split_sheet', sheet, claimToken, 'req-happy', 'tmpl-happy',
   ])

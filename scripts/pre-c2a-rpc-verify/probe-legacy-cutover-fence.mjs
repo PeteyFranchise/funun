@@ -1,0 +1,561 @@
+// The nine required regression tests from the owner's 2026-12-03 ruling on
+// CODEX-RESPONSE-261203-fence-and-route-wiring.md's Critical finding ("the
+// flag cutover can run the migration-216 and migration-255 mint protocols
+// concurrently and duplicate billing"). Each labelled block is cited back
+// to the task's own numbering, and every refusal is paired with a
+// must-succeed case per this harness's own stated discipline ("A
+// refusal-only probe proves nothing").
+//
+//   Test 1  legacy claim exists, provider not recorded -- prepare_mint
+//           must NOT reclaim it (outcome reconcile, row untouched); a
+//           clean sheet with no claim still prepares normally.
+//   Test 2  legacy provider call in flight -- a new counter must NOT land
+//           (mint_in_progress); an APPROVAL still lands, because
+//           approvals are additive assent regardless of protocol vintage.
+//   Test 3  legacy provider call in flight -- a new mint must NOT start:
+//           prepare_mint already refuses (test 1), and a fresh
+//           begin_provider_mint call against the legacy claim's subject,
+//           with a token prepare_mint never issued, is refused
+//           claim_mismatch rather than ever reaching the provider-call
+//           boundary; a clean sheet still completes the full
+//           prepare -> begin -> finalize protocol end to end.
+//   Test 4  a new (migration-255) provider fence exists -- the one counter
+//           RPC this repo has must not bypass it regardless of which
+//           protocol's caller it serves; an unrelated sheet's counter
+//           still lands.
+//   Test 5  flag rollback after a new-protocol claim exists must fail
+//           safely -- claim_esign_mint() (the function the reverted
+//           legacy route calls) must not reclaim a still-'prepared' OR a
+//           'provider_in_flight' migration-255 claim; a fresh sheet with
+//           no claim still claims normally through the same function.
+//   Test 6  existing NULL-state claims require reconciliation, not
+//           automatic reclaim -- exercises the migration's own backfill
+//           UPDATE statement directly against a manually inserted
+//           pre-migration-shaped row, then proves prepare_mint still
+//           refuses the now-tagged row exactly like test 1.
+//   Test 7  release_esign_mint_claim still releases a legacy claim when
+//           token-matched (the ONLY cleanup path a legacy claim has); the
+//           must-fail partner proves this is not a blanket allow -- once
+//           a provider_request_id is attached, release still refuses,
+//           exactly as migration 216 already behaved.
+//   Test 8  blanket_agreement claims are unaffected by every change above:
+//           claim_esign_mint still claims and reclaims them with
+//           claim_state staying NULL throughout, the backfill statement
+//           never touches them, and release_esign_mint_claim still
+//           releases a NULL-state blanket_agreement claim exactly as
+//           migration 216 did.
+//   Test 9  finalize_mint refuses a prepared-but-never-fenced claim
+//           (closing the Low finding that the durable fence was partly a
+//           route convention); the must-succeed partner is the real
+//           prepare -> begin -> record -> finalize sequence.
+import { Client } from 'pg'
+import { randomUUID } from 'node:crypto'
+
+const PGHOST = process.env.PGHOST ?? '/private/tmp/pgtest'
+const PGPORT = Number(process.env.PGPORT ?? 54329)
+const PGDATABASE = process.env.PGDATABASE ?? 'preC2aTest'
+
+const c = new Client({ host: PGHOST, port: PGPORT, user: 'postgres', database: PGDATABASE })
+await c.connect()
+
+const INITIATOR = '11111111-1111-1111-1111-111111111111'
+const COLLAB_A = 'aaaaaaaa-0000-0000-0000-000000000003'
+const COLLAB_B = 'aaaaaaaa-0000-0000-0000-000000000004'
+// The blanket_agreement tests need subject_id = actor_user_id (216's own
+// rule) referencing a REAL auth.users row -- baseline.sql seeds exactly
+// three (INITIATOR, COLLAB_A's underlying user, COLLAB_B's underlying
+// user), so reuse INITIATOR rather than inventing a fourth seed row this
+// probe alone would need. split_sheet claims key on subject_id = a sheet
+// id, so there is no collision with any split_sheet test above.
+const SOLO_WRITER = INITIATOR
+
+let failures = 0
+function ok(msg) { console.log('OK    ' + msg) }
+function fail(msg) { console.log('FAIL  ' + msg); failures++ }
+
+async function newSheet(status = 'approved') {
+  const { rows } = await c.query(
+    `INSERT INTO public.split_sheets (initiator_user_id, song_name, status) VALUES ($1,'Song',$2) RETURNING id`,
+    [INITIATOR, status]
+  )
+  return rows[0].id
+}
+
+let tokenSeq = 0
+const nextApprovalToken = () => `legacy-cutover-token-${process.pid}-${Date.now()}-${tokenSeq++}`
+
+async function newParty(sheetId, collaboratorId, pct, approvalStatus = 'pending') {
+  const { rows } = await c.query(
+    `INSERT INTO public.split_sheet_parties (split_sheet_id, collaborator_id, name, email, split_percentage, approval_status, approval_token)
+     VALUES ($1, $2, 'Party', 'p@example.com', $3, $4, $5) RETURNING id, approval_token`,
+    [sheetId, collaboratorId, pct, approvalStatus, nextApprovalToken()]
+  )
+  return rows[0]
+}
+
+async function prepare(sheetId, partyIds, claimToken, leaseSeconds = 900) {
+  const snapshot = JSON.stringify(partyIds.map(id => ({ partyId: id, identity: {} })))
+  return (await c.query(
+    'SELECT * FROM public.split_sheet_prepare_mint($1,$2,$3,$4,$5)',
+    [sheetId, INITIATOR, claimToken, snapshot, leaseSeconds]
+  )).rows[0]
+}
+
+async function beginProviderMint(sheetId, claimToken, fenceToken, actor = INITIATOR) {
+  return (await c.query(
+    'SELECT * FROM public.split_sheet_begin_provider_mint($1,$2,$3,$4)',
+    [sheetId, actor, claimToken, fenceToken]
+  )).rows[0]
+}
+
+async function recordProvider(sheetId, claimToken, requestId, templateId = 'tmpl') {
+  await c.query('SELECT public.record_esign_mint_provider($1,$2,$3,$4,$5)', [
+    'split_sheet', sheetId, claimToken, requestId, templateId,
+  ])
+}
+
+async function finalize(sheetId, claimToken, requestId, partyIds) {
+  const signers = JSON.stringify(partyIds.map((id, i) => ({ party_id: id, docuseal_submitter_id: `sub-${i}`, signer_slug: `slug-${i}` })))
+  return (await c.query(
+    'SELECT * FROM public.split_sheet_finalize_mint($1,$2,$3,$4,$5,$6,$7)',
+    [sheetId, claimToken, requestId, 'tmpl', signers, false, new Date(Date.now() + 30 * 86400000).toISOString()]
+  )).rows[0]
+}
+
+/** Calls the LEGACY entry point -- migration 216's claim_esign_mint(),
+ * re-declared in migration 255 -- exactly as the un-migrated routes and
+ * lib/sync-library/mint-agreement.ts do today. */
+async function claimEsignMint(instrumentKind, subjectId, actorId, claimToken, leaseSeconds = 900) {
+  return (await c.query(
+    'SELECT public.claim_esign_mint($1,$2,$3,$4,$5) AS outcome',
+    [instrumentKind, subjectId, actorId, claimToken, leaseSeconds]
+  )).rows[0].outcome
+}
+
+async function releaseClaim(instrumentKind, subjectId, claimToken) {
+  return (await c.query(
+    'SELECT public.release_esign_mint_claim($1,$2,$3) AS released',
+    [instrumentKind, subjectId, claimToken]
+  )).rows[0].released
+}
+
+async function counterByToken(token, split) {
+  return (await c.query(
+    `SELECT * FROM public.split_sheet_approve_or_counter($1,'counter',$2)`,
+    [token, split]
+  )).rows[0]
+}
+
+async function approveByToken(token) {
+  return (await c.query(
+    `SELECT * FROM public.split_sheet_approve_or_counter($1,'approve',NULL)`,
+    [token]
+  )).rows[0]
+}
+
+async function claimRow(instrumentKind, subjectId) {
+  const { rows } = await c.query(
+    `SELECT * FROM public.esign_mint_claims WHERE instrument_kind=$1 AND subject_id=$2`,
+    [instrumentKind, subjectId]
+  )
+  return rows[0] ?? null
+}
+
+/** Backdates claimed_at (and, for the new-protocol tests, lease_expires_at
+ * too) into the past -- mirrors probe-mint-counter-fence.mjs's own
+ * expireLease() technique of mutating the row directly to simulate a
+ * window the RPCs themselves cannot reach from the outside. */
+async function backdateClaimedAt(instrumentKind, subjectId, hoursAgo = 1) {
+  await c.query(
+    `UPDATE public.esign_mint_claims SET claimed_at = now() - interval '${hoursAgo} hour'
+      WHERE instrument_kind = $1 AND subject_id = $2`,
+    [instrumentKind, subjectId]
+  )
+}
+
+async function sendForApproval(sheetId, expectedStatus, actor = INITIATOR) {
+  return (await c.query(
+    'SELECT * FROM public.split_sheet_send_for_approval($1,$2,$3,$4)',
+    [sheetId, actor, new Date(Date.now() + 30 * 86400000).toISOString(), expectedStatus]
+  )).rows[0]
+}
+
+// ── Test 2b — legacy provider call in flight: send_for_approval must not
+// re-send either (the WHOLE-CALL sibling of Test 2's per-party counter
+// refusal -- its own, separately written claim_state condition, extended
+// by this same change). ────────────────────────────────────────────────
+{
+  const sheet = await newSheet('approved')
+  await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+  const claimed = await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken)
+  if (claimed !== 'claimed') fail('Test 2b setup: claim_esign_mint did not return claimed: ' + claimed)
+
+  const resent = await sendForApproval(sheet, 'approved')
+  if (resent.outcome === 'mint_in_progress') ok('Test 2b: send_for_approval refuses to re-send while a legacy claim is live (mint_in_progress)')
+  else fail('Test 2b: expected mint_in_progress, got: ' + JSON.stringify(resent))
+}
+// Test 2b must-succeed partner: an unrelated, unclaimed sheet still sends.
+{
+  const sheet = await newSheet('draft')
+  await newParty(sheet, COLLAB_A, 100)
+  const sent = await sendForApproval(sheet, 'draft')
+  if (sent.outcome === 'ok') ok('Test 2b (must-succeed): send_for_approval still works on an unrelated, unclaimed sheet')
+  else fail('Test 2b (must-succeed): expected ok, got: ' + JSON.stringify(sent))
+}
+
+// ── Test 1 — legacy claim exists, provider not recorded ────────────────
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+
+  const claimed = await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken)
+  if (claimed !== 'claimed') fail('Test 1 setup: claim_esign_mint did not return claimed: ' + claimed)
+
+  const before = await claimRow('split_sheet', sheet)
+  if (before?.claim_state !== 'legacy_provider_pending') fail('Test 1 setup: legacy claim was not tagged legacy_provider_pending: ' + JSON.stringify(before))
+
+  const newToken = randomUUID()
+  const prepared = await prepare(sheet, [pA.id], newToken)
+  if (prepared.outcome === 'reconcile') ok('Test 1: prepare_mint refuses to reclaim a live legacy claim (reconcile)')
+  else fail('Test 1: expected reconcile, got: ' + JSON.stringify(prepared))
+
+  const after = await claimRow('split_sheet', sheet)
+  if (after.claim_token === legacyToken) ok('Test 1: the legacy claim row is untouched (claim_token unchanged)')
+  else fail('Test 1: the claim row was mutated despite the refusal: ' + JSON.stringify(after))
+}
+// Test 1 must-succeed partner: a clean sheet with no claim prepares fine.
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const prepared = await prepare(sheet, [pA.id], randomUUID())
+  if (prepared.outcome === 'ok') ok('Test 1 (must-succeed): a clean sheet with no existing claim prepares normally')
+  else fail('Test 1 (must-succeed): expected ok on a clean sheet, got: ' + JSON.stringify(prepared))
+}
+
+// ── Test 2 — legacy provider call in flight: counter must not land ─────
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+  const claimed = await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken)
+  if (claimed !== 'claimed') fail('Test 2 setup: claim_esign_mint did not return claimed: ' + claimed)
+
+  const countered = await counterByToken(pA.approval_token, 40)
+  if (countered.outcome === 'mint_in_progress') ok('Test 2: a counter against a live legacy claim is refused (mint_in_progress)')
+  else fail('Test 2: expected mint_in_progress, got: ' + JSON.stringify(countered))
+
+  const partyRow = (await c.query('SELECT approval_status, counter_proposal FROM public.split_sheet_parties WHERE id=$1', [pA.id])).rows[0]
+  if (partyRow.approval_status === 'pending' && partyRow.counter_proposal === null) ok('Test 2: the party row is untouched by the refused counter')
+  else fail('Test 2: the party row was mutated despite the refusal: ' + JSON.stringify(partyRow))
+}
+// Test 2 must-succeed partner: an APPROVAL still lands during the same
+// legacy-claim window -- approvals are additive assent regardless of
+// protocol vintage (the same owner decision that exempts them from the
+// migration-255-native counter-only gate).
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+  const claimed = await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken)
+  if (claimed !== 'claimed') fail('Test 2 (must-succeed) setup: claim_esign_mint did not return claimed: ' + claimed)
+
+  const approved = await approveByToken(pA.approval_token)
+  if (approved.outcome === 'ok' && approved.party_transitioned === true) {
+    ok('Test 2 (must-succeed): an approval still lands during a live legacy claim')
+  } else {
+    fail('Test 2 (must-succeed): expected ok with party_transitioned true, got: ' + JSON.stringify(approved))
+  }
+}
+
+// ── Test 3 — legacy provider call in flight: a new mint must not start ─
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+  const claimed = await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken)
+  if (claimed !== 'claimed') fail('Test 3 setup: claim_esign_mint did not return claimed: ' + claimed)
+
+  // prepare_mint already refuses (test 1's same assertion, re-proved on an
+  // independent sheet for this test's own setup clarity).
+  const prepared = await prepare(sheet, [pA.id], randomUUID())
+  if (prepared.outcome === 'reconcile') ok('Test 3: prepare_mint refuses to reclaim the live legacy claim (reconcile), so no new mint can be prepared')
+  else fail('Test 3: expected reconcile from prepare_mint, got: ' + JSON.stringify(prepared))
+
+  // Even if a caller fabricated a fresh claim_token and tried to drive
+  // begin_provider_mint directly against this subject (skipping
+  // prepare_mint entirely), it is refused: the stored claim_token is the
+  // legacy one, which a fabricated token can never match.
+  const fabricatedToken = randomUUID()
+  const began = await beginProviderMint(sheet, fabricatedToken, 1)
+  if (began.outcome === 'claim_mismatch') ok('Test 3: begin_provider_mint refuses a fabricated claim/fence pair against the legacy claim (claim_mismatch) -- no new mint can reach the provider-call boundary')
+  else fail('Test 3: expected claim_mismatch from begin_provider_mint, got: ' + JSON.stringify(began))
+}
+// Test 3 must-succeed partner: a clean sheet completes the FULL new
+// protocol end to end.
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = randomUUID()
+  const prepared = await prepare(sheet, [pA.id], claimToken)
+  if (prepared.outcome !== 'ok') fail('Test 3 (must-succeed) setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  const began = await beginProviderMint(sheet, claimToken, prepared.fence_token)
+  if (began.outcome !== 'ok') fail('Test 3 (must-succeed) setup: begin_provider_mint did not return ok: ' + JSON.stringify(began))
+  await recordProvider(sheet, claimToken, 'req-test3-clean')
+  const finalized = await finalize(sheet, claimToken, 'req-test3-clean', [pA.id])
+  if (finalized.outcome === 'ok' && finalized.envelope_id) ok('Test 3 (must-succeed): a clean sheet completes prepare -> begin -> finalize end to end')
+  else fail('Test 3 (must-succeed): expected the full protocol to succeed, got: ' + JSON.stringify(finalized))
+}
+
+// ── Test 4 — a new provider fence exists: no counter bypasses it ───────
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = randomUUID()
+  const prepared = await prepare(sheet, [pA.id], claimToken)
+  if (prepared.outcome !== 'ok') fail('Test 4 setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  const began = await beginProviderMint(sheet, claimToken, prepared.fence_token)
+  if (began.outcome !== 'ok') fail('Test 4 setup: begin_provider_mint did not return ok: ' + JSON.stringify(began))
+
+  // There is exactly one counter-writing RPC in this schema
+  // (split_sheet_approve_or_counter) -- both the migrated and the
+  // un-migrated UI call it once the flag is on. This proves it refuses a
+  // counter against the new provider fence regardless of which caller
+  // (old or new route) reaches it.
+  const countered = await counterByToken(pA.approval_token, 50)
+  if (countered.outcome === 'mint_in_progress') ok('Test 4: the one counter RPC in this schema refuses while the new provider fence is active, regardless of caller')
+  else fail('Test 4: expected mint_in_progress, got: ' + JSON.stringify(countered))
+}
+// Test 4 must-succeed partner: an unrelated sheet's counter lands fine.
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const countered = await counterByToken(pA.approval_token, 25)
+  if (countered.outcome === 'ok') ok('Test 4 (must-succeed): a counter on an unrelated, unfenced sheet lands normally')
+  else fail('Test 4 (must-succeed): expected ok, got: ' + JSON.stringify(countered))
+}
+
+// ── Test 5 — flag rollback after a new-protocol claim exists ───────────
+// (a) a still-'prepared' (never fenced to the provider) claim.
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = randomUUID()
+  const prepared = await prepare(sheet, [pA.id], claimToken)
+  if (prepared.outcome !== 'ok') fail('Test 5a setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+
+  const rolledBack = await claimEsignMint('split_sheet', sheet, INITIATOR, randomUUID())
+  if (rolledBack === 'reconcile') ok("Test 5a: claim_esign_mint() (the reverted legacy route's entry point) refuses to reclaim a 'prepared' migration-255 claim after a flag rollback")
+  else fail('Test 5a: expected reconcile, got: ' + rolledBack)
+
+  const row = await claimRow('split_sheet', sheet)
+  if (row.claim_token === claimToken && row.claim_state === 'prepared') {
+    ok('Test 5a: the prepared claim row is untouched by the refused legacy reclaim')
+  } else {
+    fail('Test 5a: the claim row was mutated despite the refusal: ' + JSON.stringify(row))
+  }
+}
+// (b) a 'provider_in_flight' claim -- the more dangerous shape, since a
+// charge-capable call may already have been made under the new protocol.
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = randomUUID()
+  const prepared = await prepare(sheet, [pA.id], claimToken)
+  if (prepared.outcome !== 'ok') fail('Test 5b setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  const began = await beginProviderMint(sheet, claimToken, prepared.fence_token)
+  if (began.outcome !== 'ok') fail('Test 5b setup: begin_provider_mint did not return ok: ' + JSON.stringify(began))
+
+  const rolledBack = await claimEsignMint('split_sheet', sheet, INITIATOR, randomUUID())
+  if (rolledBack === 'reconcile') ok("Test 5b: claim_esign_mint() refuses to reclaim a 'provider_in_flight' migration-255 claim after a flag rollback")
+  else fail('Test 5b: expected reconcile, got: ' + rolledBack)
+}
+// Test 5 must-succeed partner: a fresh sheet with no claim still claims
+// normally through the SAME function a flag rollback would route through.
+{
+  const sheet = await newSheet('approved')
+  await newParty(sheet, COLLAB_A, 100)
+  const claimed = await claimEsignMint('split_sheet', sheet, INITIATOR, randomUUID())
+  if (claimed === 'claimed') ok('Test 5 (must-succeed): claim_esign_mint() still claims normally when no prior claim of either protocol exists')
+  else fail('Test 5 (must-succeed): expected claimed, got: ' + claimed)
+}
+
+// ── Test 6 — existing NULL-state claims require reconciliation ─────────
+// Simulates data that predates this migration: a split_sheet claim row
+// written directly (bypassing every RPC), carrying the exact NULL-state
+// shape migration 216's ORIGINAL claim_esign_mint() always left. Then runs
+// the migration's own backfill UPDATE statement -- the literal text from
+// migration 255 -- and proves it is this statement, not inference at read
+// time, that makes the row safe to protect against.
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const rawToken = randomUUID()
+  await c.query(
+    `INSERT INTO public.esign_mint_claims (instrument_kind, subject_id, actor_user_id, claim_token, claimed_at)
+     VALUES ('split_sheet', $1, $2, $3, now())`,
+    [sheet, INITIATOR, rawToken]
+  )
+  const beforeBackfill = await claimRow('split_sheet', sheet)
+  if (beforeBackfill?.claim_state === null) ok('Test 6: a manually inserted pre-migration-shaped row starts with claim_state NULL')
+  else fail('Test 6 setup: expected a NULL claim_state before the backfill, got: ' + JSON.stringify(beforeBackfill))
+
+  // Verbatim text of migration 255's own backfill statement.
+  await c.query(
+    `UPDATE public.esign_mint_claims
+        SET claim_state = 'legacy_provider_pending'
+      WHERE instrument_kind = 'split_sheet'
+        AND claim_state IS NULL`
+  )
+
+  const afterBackfill = await claimRow('split_sheet', sheet)
+  if (afterBackfill.claim_state === 'legacy_provider_pending') ok('Test 6: the backfill statement tags the pre-migration row legacy_provider_pending')
+  else fail('Test 6: the backfill did not tag the row: ' + JSON.stringify(afterBackfill))
+
+  const prepared = await prepare(sheet, [pA.id], randomUUID())
+  if (prepared.outcome === 'reconcile') ok('Test 6: prepare_mint refuses the now-backfilled row exactly like a freshly claimed legacy row (reconcile)')
+  else fail('Test 6: expected reconcile after the backfill, got: ' + JSON.stringify(prepared))
+
+  // Re-running the backfill a second time (replay safety) must not error
+  // and must leave the row exactly as it is -- there is no NULL left for
+  // it to match.
+  await c.query(
+    `UPDATE public.esign_mint_claims
+        SET claim_state = 'legacy_provider_pending'
+      WHERE instrument_kind = 'split_sheet'
+        AND claim_state IS NULL`
+  )
+  const afterReplay = await claimRow('split_sheet', sheet)
+  if (afterReplay.claim_token === rawToken && afterReplay.claim_state === 'legacy_provider_pending') {
+    ok('Test 6: re-running the backfill a second time is a no-op (idempotent)')
+  } else {
+    fail('Test 6: the row changed on a second backfill run: ' + JSON.stringify(afterReplay))
+  }
+}
+
+// ── Test 7 — release_esign_mint_claim still releases a legacy claim ────
+{
+  const sheet = await newSheet('approved')
+  await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+  const claimed = await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken)
+  if (claimed !== 'claimed') fail('Test 7 setup: claim_esign_mint did not return claimed: ' + claimed)
+
+  const released = await releaseClaim('split_sheet', sheet, legacyToken)
+  if (released === true) ok('Test 7: release_esign_mint_claim releases a legacy claim with its own matching token')
+  else fail('Test 7: expected release to return true, got: ' + released)
+
+  const gone = await claimRow('split_sheet', sheet)
+  if (gone === null) ok('Test 7: the legacy claim row is gone after a successful release')
+  else fail('Test 7: the claim row survives a successful release: ' + JSON.stringify(gone))
+}
+// Test 7 must-fail partner: once a provider_request_id is attached, the
+// SAME legacy claim is NOT releasable -- unchanged from migration 216's
+// original behaviour, and a direct proof this slice did not widen
+// release into a blanket allow for every legacy claim shape.
+{
+  const sheet = await newSheet('approved')
+  await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+  const claimed = await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken)
+  if (claimed !== 'claimed') fail('Test 7 (must-fail) setup: claim_esign_mint did not return claimed: ' + claimed)
+  await recordProvider(sheet, legacyToken, 'req-test7-attached')
+
+  const released = await releaseClaim('split_sheet', sheet, legacyToken)
+  if (released === false) ok('Test 7 (must-fail): a legacy claim with an attached provider_request_id is still refused release -- unchanged from migration 216')
+  else fail('Test 7 (must-fail): expected release to return false once a provider id is attached, got: ' + released)
+}
+
+// ── Test 8 — blanket_agreement is unaffected by every change above ─────
+{
+  const token1 = randomUUID()
+  const claimed1 = await claimEsignMint('blanket_agreement', SOLO_WRITER, SOLO_WRITER, token1)
+  if (claimed1 === 'claimed') ok('Test 8: claim_esign_mint still claims a blanket_agreement subject normally')
+  else fail('Test 8: expected claimed for a fresh blanket_agreement claim, got: ' + claimed1)
+
+  const row1 = await claimRow('blanket_agreement', SOLO_WRITER)
+  if (row1.claim_state === null) ok('Test 8: a freshly claimed blanket_agreement row has claim_state NULL')
+  else fail('Test 8: expected NULL claim_state for a blanket_agreement claim, got: ' + JSON.stringify(row1))
+
+  // Abandon it (age past the lease) and reclaim -- 216's own age-based
+  // reclaim path, which this revision's new `v_claim.claim_state IS NOT
+  // NULL` guard must NEVER block for blanket_agreement, since claim_state
+  // never leaves NULL for this instrument kind.
+  await backdateClaimedAt('blanket_agreement', SOLO_WRITER, 1)
+  const token2 = randomUUID()
+  const reclaimed = await claimEsignMint('blanket_agreement', SOLO_WRITER, SOLO_WRITER, token2, 60)
+  if (reclaimed === 'claimed') ok('Test 8: an abandoned blanket_agreement claim is still age-reclaimed exactly as migration 216 always did')
+  else fail('Test 8: expected the abandoned blanket_agreement claim to be reclaimed, got: ' + reclaimed)
+
+  const row2 = await claimRow('blanket_agreement', SOLO_WRITER)
+  if (row2.claim_token === token2 && row2.claim_state === null) {
+    ok('Test 8: the reclaimed blanket_agreement row still has claim_state NULL and the new claim_token')
+  } else {
+    fail('Test 8: the reclaimed row is wrong: ' + JSON.stringify(row2))
+  }
+
+  // The backfill statement must never touch this row (instrument_kind
+  // scoping, verbatim migration text again).
+  await c.query(
+    `UPDATE public.esign_mint_claims
+        SET claim_state = 'legacy_provider_pending'
+      WHERE instrument_kind = 'split_sheet'
+        AND claim_state IS NULL`
+  )
+  const row3 = await claimRow('blanket_agreement', SOLO_WRITER)
+  if (row3.claim_state === null) ok('Test 8: the split_sheet-scoped backfill statement never touches a blanket_agreement row')
+  else fail('Test 8: the backfill touched a blanket_agreement row: ' + JSON.stringify(row3))
+
+  // release_esign_mint_claim still releases a NULL-state blanket_agreement
+  // claim exactly as migration 216 did (the re-declared function's added
+  // arm -- claim_state IS DISTINCT FROM 'provider_in_flight' -- is true
+  // for NULL, so it never blocks this case).
+  const released = await releaseClaim('blanket_agreement', SOLO_WRITER, token2)
+  if (released === true) ok('Test 8: release_esign_mint_claim still releases a NULL-state blanket_agreement claim')
+  else fail('Test 8: expected release to succeed for a NULL-state blanket_agreement claim, got: ' + released)
+}
+
+// ── Test 9 — finalize_mint refuses a prepared-but-never-fenced claim ───
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = randomUUID()
+  const prepared = await prepare(sheet, [pA.id], claimToken)
+  if (prepared.outcome !== 'ok') fail('Test 9 setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  // record_esign_mint_provider called WITHOUT ever calling
+  // begin_provider_mint -- the exact gap the Low finding named: the
+  // durable fence was only a route convention, never enforced in the RPC.
+  await recordProvider(sheet, claimToken, 'req-test9-unfenced')
+
+  const finalized = await finalize(sheet, claimToken, 'req-test9-unfenced', [pA.id])
+  if (finalized.outcome === 'claim_mismatch') ok('Test 9: finalize_mint refuses a prepared-but-never-fenced claim (claim_mismatch)')
+  else fail('Test 9: expected claim_mismatch, got: ' + JSON.stringify(finalized))
+
+  const envelopeCount = (await c.query('SELECT count(*)::int AS n FROM public.esign_envelopes WHERE split_sheet_id=$1', [sheet])).rows[0].n
+  if (envelopeCount === 0) ok('Test 9: no envelope was written for the unfenced finalize attempt')
+  else fail('Test 9: an envelope was written despite the missing fence: ' + envelopeCount)
+}
+// Test 9 must-succeed partner: the real sequence, including
+// begin_provider_mint, succeeds.
+{
+  const sheet = await newSheet('approved')
+  const pA = await newParty(sheet, COLLAB_A, 100)
+  const claimToken = randomUUID()
+  const prepared = await prepare(sheet, [pA.id], claimToken)
+  if (prepared.outcome !== 'ok') fail('Test 9 (must-succeed) setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  const began = await beginProviderMint(sheet, claimToken, prepared.fence_token)
+  if (began.outcome !== 'ok') fail('Test 9 (must-succeed) setup: begin_provider_mint did not return ok: ' + JSON.stringify(began))
+  await recordProvider(sheet, claimToken, 'req-test9-fenced')
+  const finalized = await finalize(sheet, claimToken, 'req-test9-fenced', [pA.id])
+  if (finalized.outcome === 'ok' && finalized.envelope_id) ok('Test 9 (must-succeed): the real prepare -> begin -> record -> finalize sequence succeeds')
+  else fail('Test 9 (must-succeed): expected ok, got: ' + JSON.stringify(finalized))
+}
+
+await c.end()
+
+if (failures > 0) {
+  console.log(`\n${failures} failure(s).`)
+  process.exit(1)
+}
+console.log('\nAll legacy-cutover-fence probes passed.')

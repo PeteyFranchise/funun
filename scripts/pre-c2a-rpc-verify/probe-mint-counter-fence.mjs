@@ -366,6 +366,12 @@ async function claimRow(sheetId) {
 
   const prepared = await prepare(sheet, [pA.id], claimToken)
   if (prepared.outcome !== 'ok') fail('Test 6 setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  // begin_provider_mint, required 2026-12-03 so finalize_mint's
+  // claim_state='provider_in_flight' requirement (closing the Low finding)
+  // does not refuse this test before it ever reaches the objection gate --
+  // mirrors the real route, which always calls this before DocuSeal.
+  const beganTest6 = await beginProviderMint(sheet, claimToken, prepared.fence_token)
+  if (beganTest6.outcome !== 'ok') fail('Test 6 setup: begin_provider_mint did not return ok: ' + JSON.stringify(beganTest6))
   await recordProvider(sheet, claimToken, reqId)
 
   // Force a countered party state AFTER prepare and AFTER the provider

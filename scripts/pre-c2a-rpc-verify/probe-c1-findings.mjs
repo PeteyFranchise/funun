@@ -73,6 +73,20 @@ async function recordProvider(sheetId, claimToken, requestId, templateId = 'tmpl
   ])
 }
 
+/** Mirrors the route's call to split_sheet_begin_provider_mint immediately
+ * before its DocuSeal call -- required 2026-12-03 so finalize_mint's
+ * claim_state='provider_in_flight' requirement (closing the Low finding)
+ * does not refuse every call site in this file that expects to reach the
+ * digest/signer/objection checks past the claim_mismatch gate. */
+async function beginProviderMint(sheetId, claimToken, fenceToken) {
+  const row = (await c.query(
+    'SELECT * FROM public.split_sheet_begin_provider_mint($1,$2,$3,$4)',
+    [sheetId, INITIATOR, claimToken, fenceToken]
+  )).rows[0]
+  if (row.outcome !== 'ok') fail('beginProviderMint setup did not return ok: ' + JSON.stringify(row))
+  return row
+}
+
 // ── C-1a: an edit landing between prepare and finalize is refused ──────
 {
   const sheet = await newSheet()
@@ -81,6 +95,7 @@ async function recordProvider(sheetId, claimToken, requestId, templateId = 'tmpl
 
   const prepared = await prepare(sheet, [pA], claimToken)
   if (prepared.outcome !== 'ok') fail('C-1a setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  await beginProviderMint(sheet, claimToken, prepared.fence_token)
   await recordProvider(sheet, claimToken, 'req-c1a-stale')
 
   // The sheet is edited AFTER prepare locked in its digest -- exactly the
@@ -109,6 +124,7 @@ async function recordProvider(sheetId, claimToken, requestId, templateId = 'tmpl
   const claimToken = '11110000-0000-0000-0000-000000000002'
   const prepared = await prepare(sheet, [pA], claimToken)
   if (prepared.outcome !== 'ok') fail('C-1a success setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  await beginProviderMint(sheet, claimToken, prepared.fence_token)
   await recordProvider(sheet, claimToken, 'req-c1a-ok')
 
   const signers = JSON.stringify([{ party_id: pA, docuseal_submitter_id: 'sub-a', signer_slug: 'slug-a' }])
@@ -142,6 +158,7 @@ for (const column of ['artist_name', 'album_project_title', 'record_label']) {
 
   const prepared = await prepare(sheet, [pA], claimToken)
   if (prepared.outcome !== 'ok') fail(`C-1c ${column} setup: prepare_mint did not return ok: ` + JSON.stringify(prepared))
+  await beginProviderMint(sheet, claimToken, prepared.fence_token)
   await recordProvider(sheet, claimToken, reqId)
 
   // Edit ONLY this column. The splits and every party row are untouched, so
@@ -176,6 +193,7 @@ for (const column of ['artist_name', 'album_project_title', 'record_label']) {
   if (prepared.outcome !== 'ok') fail('C-1c null setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
   if (!prepared.agreement_digest) fail('C-1c: the digest is NULL with nullable columns unset -- the coalesce is missing, and a NULL digest compares equal on both sides so the whole check is disarmed')
   else ok('C-1c: the digest is non-NULL when all three descriptive columns are NULL (coalesce works)')
+  await beginProviderMint(sheet, claimToken, prepared.fence_token)
   await recordProvider(sheet, claimToken, 'req-c1c-null')
 
   const signers = JSON.stringify([{ party_id: pA, docuseal_submitter_id: 'sub-a', signer_slug: 'slug-a' }])
@@ -195,6 +213,7 @@ for (const column of ['artist_name', 'album_project_title', 'record_label']) {
   const claimToken = '11110000-0000-0000-0000-000000000003'
   const prepared = await prepare(sheet, [pA, pB], claimToken)
   if (prepared.outcome !== 'ok') fail('C-1b missing setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  await beginProviderMint(sheet, claimToken, prepared.fence_token)
   await recordProvider(sheet, claimToken, 'req-c1b-missing')
 
   const signers = JSON.stringify([{ party_id: pA, docuseal_submitter_id: 'sub-a', signer_slug: 'slug-a' }]) // pB missing
@@ -213,6 +232,7 @@ for (const column of ['artist_name', 'album_project_title', 'record_label']) {
   const claimToken = '11110000-0000-0000-0000-000000000004'
   const prepared = await prepare(sheet, [pA], claimToken)
   if (prepared.outcome !== 'ok') fail('C-1b duplicate setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  await beginProviderMint(sheet, claimToken, prepared.fence_token)
   await recordProvider(sheet, claimToken, 'req-c1b-dup')
 
   const signers = JSON.stringify([
@@ -234,6 +254,7 @@ for (const column of ['artist_name', 'album_project_title', 'record_label']) {
   const claimToken = '11110000-0000-0000-0000-000000000005'
   const prepared = await prepare(sheetA, [pA], claimToken)
   if (prepared.outcome !== 'ok') fail('C-1b foreign setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  await beginProviderMint(sheetA, claimToken, prepared.fence_token)
   await recordProvider(sheetA, claimToken, 'req-c1b-foreign')
 
   const sheetB = await newSheet()
@@ -256,6 +277,7 @@ for (const column of ['artist_name', 'album_project_title', 'record_label']) {
   const claimToken = '11110000-0000-0000-0000-000000000006'
   const prepared = await prepare(sheet, [pA, pB], claimToken)
   if (prepared.outcome !== 'ok') fail('C-1b success setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  await beginProviderMint(sheet, claimToken, prepared.fence_token)
   await recordProvider(sheet, claimToken, 'req-c1b-ok')
 
   const signers = JSON.stringify([
@@ -301,6 +323,7 @@ for (const column of ['artist_name', 'album_project_title', 'record_label']) {
   const claimToken = '11110000-0000-0000-0000-000000000007'
   const prepared = await prepare(sheet, [pA], claimToken)
   if (prepared.outcome !== 'ok') fail('M-3 setup: prepare_mint did not return ok: ' + JSON.stringify(prepared))
+  await beginProviderMint(sheet, claimToken, prepared.fence_token)
   await recordProvider(sheet, claimToken, 'req-m3-retry')
 
   const signers = JSON.stringify([{ party_id: pA, docuseal_submitter_id: 'sub-a', signer_slug: 'slug-a' }])

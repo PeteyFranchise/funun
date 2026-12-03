@@ -50,8 +50,12 @@ const steps = [
   // slower session-pair tests below run.
   'probe-privileges.mjs',
   // The eight required concurrency tests at the mint/counter billing
-  // boundary, registered last. Added 2026-12-01, same ruling as above.
+  // boundary. Added 2026-12-01, same ruling as above.
   'probe-mint-counter-fence.mjs',
+  // The nine required mixed-protocol/cutover tests, registered last.
+  // Added 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md's
+  // Critical finding and the owner's ruling.
+  'probe-legacy-cutover-fence.mjs',
 ]
 for (const s of steps) {
   console.log('── ' + s + ' ──')

@@ -84,7 +84,14 @@
 -- SECURITY INVOKER, not DEFINER. service_role already holds the table
 -- privileges these functions need (migrations 018/062/079/138/216/237 all
 -- grant it directly or exempt it from RLS); a DEFINER identity would add a
--- second privileged owner for nothing. Every function here:
+-- second privileged owner for nothing. Every NEW function this file
+-- introduces for the five-RPC mint/approval protocol follows this
+-- contract. TWO functions in this file are re-declarations of a migration
+-- 216 function identity (release_esign_mint_claim, section (6); and
+-- claim_esign_mint, section (0b), added 2026-12-03) and stay SECURITY
+-- DEFINER, matching the identity they re-declare -- named explicitly here
+-- rather than silently excepted by the bullet list below, which otherwise
+-- describes every function in this file:
 --
 --   * is LANGUAGE plpgsql, SECURITY INVOKER, SET search_path = ''
 --   * REVOKEs EXECUTE from PUBLIC, anon, authenticated
@@ -179,18 +186,34 @@
 -- sides of a successful commit (M-3). The durable void-intent ledger that
 -- makes the orphan case recoverable is Task 3 of the plan, not this file.
 --
--- STILL NOT FIXED HERE, named 2026-12-01 per
+-- NAMED 2026-12-01, PARTIALLY CORRECTED 2026-12-03 -- per
 -- CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D): migration
 -- 216's claim_esign_mint() remains the only writer the un-migrated routes
--- call, and it never populates lease_expires_at, claim_state or
--- fence_token at all, so a split_sheet claim it writes stays a NULL-lease,
--- NULL-state row for as long as those routes keep calling it. The counter
--- refusals' lease arm and claim_state arm are both unreachable for such a
--- row (NULL never counts as live, by design); that residual closes only
--- when Task 2 of the parent slice plan switches the routes over to
--- split_sheet_prepare_mint and split_sheet_begin_provider_mint. Nothing in
--- this migration calls any of these six RPCs today, so the migration
--- itself remains inert regardless.
+-- call, and (at that time) it never populated lease_expires_at, claim_state
+-- or fence_token at all, so a split_sheet claim it wrote stayed a
+-- NULL-lease, NULL-state row for as long as those routes kept calling it.
+-- The counter refusals' lease arm and claim_state arm were both
+-- unreachable for such a row (NULL never counts as live, by design).
+--
+-- CORRECTED 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md's
+-- Critical finding: that gap was not merely "unreachable until Task 2
+-- wires the routes" as this note previously implied -- it was a live
+-- mixed-protocol duplicate-billing path for the entire window between
+-- this migration's apply and Task 2's route cutover completing (and the
+-- symmetric flag-rollback window after). claim_esign_mint() is now
+-- RE-DECLARED in this same file (section (0b) below) to tag every
+-- split_sheet claim it writes with claim_state='legacy_provider_pending'
+-- instead of leaving it NULL, and every claim_state check in this file
+-- (prepare_mint's reconcile branch, both counter-refusal arms, and
+-- claim_esign_mint's own reclaim check) now treats that value exactly like
+-- 'provider_in_flight': never auto-reclaimed, always requiring
+-- reconciliation. The residual that remains, correctly scoped this time:
+-- a split_sheet claim orphaned by a legacy process death blocks
+-- prepare_mint, both counter paths, and claim_esign_mint's own reclaim
+-- until an operator reconciles it (see the README's operator inventory
+-- query) -- the owner's explicitly accepted cost, preferred over a second
+-- provider charge. Nothing in this migration calls any of these seven RPCs
+-- today, so the migration itself remains inert regardless of this fix.
 -- ============================================================
 
 -- Idempotent guard matching migration 111's precedent: pgcrypto is already
@@ -224,19 +247,62 @@ ALTER TABLE public.esign_mint_claims
 -- both times). NULL is allowed: a row written by migration 216's
 -- claim_esign_mint() (still the only writer until route wiring lands) never
 -- populates claim_state at all.
+--
+-- WIDENED 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md's
+-- Critical finding and the owner's ruling: adds 'legacy_provider_pending'.
+-- A migration-216 claim_esign_mint() claim for instrument_kind='split_sheet'
+-- is now tagged with this value (by the re-declared claim_esign_mint()
+-- below) instead of staying NULL, because the owner ruled that such a claim
+-- must be treated as potentially provider-in-flight -- never
+-- auto-reclaimable, always requiring reconciliation -- rather than inferred
+-- safe from a NULL/NULL/NULL column shape. blanket_agreement claims are
+-- UNTOUCHED: the re-declared claim_esign_mint() only ever writes this value
+-- for instrument_kind='split_sheet', so a blanket_agreement row's
+-- claim_state stays NULL exactly as migration 216 left it. This guard is
+-- written as DROP-IF-EXISTS-THEN-ADD rather than the narrower
+-- IF-NOT-EXISTS-THEN-ADD form the 2026-12-01 revision used, because that
+-- form correctly widens a constraint that may already exist with the
+-- narrower two-value CHECK from an earlier application of this
+-- still-unapplied file, rather than silently leaving the old, narrower
+-- CHECK in place.
 DO $$
 BEGIN
-  IF NOT EXISTS (
+  IF EXISTS (
     SELECT 1 FROM pg_constraint
      WHERE conname = 'esign_mint_claims_claim_state_check'
        AND conrelid = 'public.esign_mint_claims'::regclass
   ) THEN
     ALTER TABLE public.esign_mint_claims
-      ADD CONSTRAINT esign_mint_claims_claim_state_check
-      CHECK (claim_state IS NULL OR claim_state IN ('prepared', 'provider_in_flight'));
+      DROP CONSTRAINT esign_mint_claims_claim_state_check;
   END IF;
+  ALTER TABLE public.esign_mint_claims
+    ADD CONSTRAINT esign_mint_claims_claim_state_check
+    CHECK (claim_state IS NULL OR claim_state IN ('prepared', 'provider_in_flight', 'legacy_provider_pending'));
 END
 $$;
+
+-- Backfill, added 2026-12-03, same ruling. Existing esign_mint_claims rows
+-- at the moment this migration applies were written exclusively by
+-- migration 216's original claim_esign_mint() (nothing else has ever
+-- written this table), so every split_sheet row with claim_state IS NULL at
+-- apply time is, by construction, a migration-216 claim -- made explicit
+-- here rather than left to be inferred from NULL at read time, which is
+-- exactly the inference the Critical finding showed is unsafe.
+-- blanket_agreement rows are deliberately excluded (WHERE instrument_kind =
+-- 'split_sheet' only): the owner's ruling is scoped to split_sheet claims,
+-- and this migration's new state machine (prepare_mint /
+-- begin_provider_mint / the counter fences / finalize_mint) never reads
+-- claim_state for a blanket_agreement subject_id in the first place, so
+-- tagging those rows would change nothing except the value of a column
+-- nothing reads for that instrument kind. Idempotent: re-running this
+-- UPDATE after it has already run finds no matching rows (every split_sheet
+-- row it could touch already carries 'legacy_provider_pending', and no
+-- writer in this migration ever resets a split_sheet row's claim_state back
+-- to NULL).
+UPDATE public.esign_mint_claims
+   SET claim_state = 'legacy_provider_pending'
+ WHERE instrument_kind = 'split_sheet'
+   AND claim_state IS NULL;
 
 COMMENT ON COLUMN public.esign_mint_claims.lease_expires_at IS
   'Added 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D). Written by split_sheet_prepare_mint on both the insert and the reclaim path, as now() + the caller''s own p_lease_seconds. split_sheet_approve_or_counter and split_sheet_send_for_approval compare against THIS persisted value, never a fixed duration, when deciding whether a counter must be refused -- a NULL value deliberately does NOT count as lease-live (no coalesce to a fallback), because a fallback would reintroduce exactly the fixed-duration defect the ruling rejects. split_sheet_begin_provider_mint also requires this lease to still be valid before it will transition the claim.';
@@ -253,6 +319,145 @@ COMMENT ON COLUMN public.esign_mint_claims.required_party_ids IS
   'Every split_sheet_parties.id on this sheet, ascending, as locked by split_sheet_prepare_mint. split_sheet_finalize_mint validates p_signers against this exact set: one signer per id, no missing, no duplicate, no id from a different sheet (impossible by construction, since this array is built from THIS sheet''s locked rows).';
 COMMENT ON COLUMN public.esign_mint_claims.party_identity_snapshot IS
   'The caller-resolved identity array (resolvePartyIdentitiesForSheet() output), persisted verbatim by split_sheet_prepare_mint under lock. split_sheet_finalize_mint reads this column to build the esign_envelopes row -- finalize no longer accepts a snapshot as a parameter, so a caller cannot hand it something other than what prepare already validated and locked in.';
+
+-- ─── (0b) public.claim_esign_mint — re-declared ─────────────────────────
+-- Added 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md's
+-- Critical finding and the owner's ruling. Migration 216's FILE is
+-- untouched -- it is applied in production and checksum-pinned
+-- (scripts/verify-beta-security-migrations.mjs) -- but CREATE OR REPLACE
+-- FUNCTION from THIS file changes the database OBJECT without touching the
+-- pinned file text, the same discipline section (6)'s
+-- release_esign_mint_claim re-declaration below already uses.
+--
+-- CRITICAL NON-REGRESSION: this function serves TWO instrument kinds.
+-- 'split_sheet' from app/api/split-sheets/[id]/mint-envelope/route.ts (and
+-- the other three un-migrated split-sheet routes, while the flag is off),
+-- and 'blanket_agreement' from lib/sync-library/mint-agreement.ts. The
+-- blanket-agreement path is unrelated to this slice and MUST behave
+-- EXACTLY as migration 216 wrote it. The body below is 216's text,
+-- line-for-line, with exactly two kinds of change, both scoped to
+-- instrument_kind = 'split_sheet' only:
+--
+--   1. The INSERT and the reclaim UPDATE now also write claim_state --
+--      'legacy_provider_pending' for split_sheet, NULL (unchanged) for
+--      blanket_agreement -- so a NEW legacy claim created during the dark
+--      period, or an EXISTING one re-touched by this same function, is
+--      explicitly tagged rather than left to be inferred from NULL.
+--   2. A new check -- "IF v_claim.claim_state IS NOT NULL THEN RETURN
+--      'reconcile'" -- added immediately after 216's own provider_request_id
+--      check and BEFORE 216's own claimed_at-age busy/reclaim check. This
+--      is the owner's ruling applied symmetrically: once a split_sheet
+--      claim carries ANY non-NULL claim_state --
+--      'legacy_provider_pending' (this function's own tag), 'prepared', or
+--      'provider_in_flight' (both written only by split_sheet_prepare_mint
+--      / split_sheet_begin_provider_mint) -- it is never auto-reclaimed by
+--      age again, through ANY entry point, by ANY protocol. This closes
+--      the FLAG-ROLLBACK direction of the Critical finding: a request that
+--      called split_sheet_prepare_mint while the flag was on, followed by
+--      a flag rollback that routes the NEXT request for the same subject
+--      back through this function, must not have this function silently
+--      reclaim that still-outstanding migration-255 claim just because its
+--      own claimed_at has aged past p_lease_seconds -- the exact mechanism
+--      the Critical finding measured in the opposite direction. For
+--      blanket_agreement, v_claim.claim_state is always NULL (nothing in
+--      this migration ever sets it for that instrument kind), so this new
+--      check never fires and the age-based reclaim 216 always supported
+--      for blanket_agreement is byte-for-byte unchanged -- proved by this
+--      revision's own test 8 (the blanket_agreement regression suite in
+--      probe-legacy-cutover-fence.mjs).
+--
+-- Every eligibility branch, the existing/reconcile/provider_request_id
+-- check, the claimed_at-age busy check, and the
+-- ON CONFLICT (instrument_kind, subject_id) DO NOTHING all stay exactly as
+-- 216 wrote them. SECURITY DEFINER, not INVOKER, matching 216 (this is a
+-- re-declaration of that function's identity, not a new one; the other
+-- five functions in this file are SECURITY INVOKER, by design, as the
+-- header above states).
+CREATE OR REPLACE FUNCTION public.claim_esign_mint(
+  p_instrument_kind TEXT,
+  p_subject_id UUID,
+  p_actor_user_id UUID,
+  p_claim_token UUID,
+  p_lease_seconds INTEGER DEFAULT 900
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_claim public.esign_mint_claims%ROWTYPE;
+BEGIN
+  IF p_instrument_kind NOT IN ('split_sheet', 'blanket_agreement')
+     OR p_subject_id IS NULL OR p_actor_user_id IS NULL OR p_claim_token IS NULL THEN
+    RAISE EXCEPTION 'valid instrument, subject, actor, and claim token are required';
+  END IF;
+  IF p_lease_seconds < 60 OR p_lease_seconds > 1800 THEN
+    RAISE EXCEPTION 'claim lease must be between 60 and 1800 seconds';
+  END IF;
+
+  IF p_instrument_kind = 'split_sheet' THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.split_sheets
+      WHERE id = p_subject_id AND initiator_user_id = p_actor_user_id
+        AND status IN ('approved', 'draft')
+    ) THEN RETURN 'not_eligible'; END IF;
+    IF EXISTS (
+      SELECT 1 FROM public.esign_envelopes
+      WHERE split_sheet_id = p_subject_id AND status IN ('pending', 'completing', 'completed')
+    ) THEN RETURN 'existing'; END IF;
+  ELSE
+    IF p_subject_id <> p_actor_user_id THEN RETURN 'not_eligible'; END IF;
+    IF EXISTS (
+      SELECT 1 FROM public.vault_documents
+      WHERE user_id = p_subject_id AND type = 'blanket_agreement'
+        AND status IN ('pending', 'signed', 'verified')
+    ) THEN RETURN 'existing'; END IF;
+  END IF;
+
+  INSERT INTO public.esign_mint_claims (
+    instrument_kind, subject_id, actor_user_id, claim_token, claimed_at, claim_state
+  ) VALUES (
+    p_instrument_kind, p_subject_id, p_actor_user_id, p_claim_token, NOW(),
+    CASE WHEN p_instrument_kind = 'split_sheet' THEN 'legacy_provider_pending' ELSE NULL END
+  ) ON CONFLICT (instrument_kind, subject_id) DO NOTHING;
+  IF FOUND THEN RETURN 'claimed'; END IF;
+
+  SELECT * INTO v_claim
+  FROM public.esign_mint_claims
+  WHERE instrument_kind = p_instrument_kind AND subject_id = p_subject_id
+  FOR UPDATE;
+
+  -- Once a provider id exists, automatic retries stay blocked until a
+  -- reconciliation worker or operator attaches/voids that provider object.
+  IF v_claim.provider_request_id IS NOT NULL THEN RETURN 'reconcile'; END IF;
+
+  -- NEW 2026-12-03, per the owner's ruling (see the function-level comment
+  -- above for the full reasoning). Checked BEFORE the claimed_at-age busy
+  -- check below, same ordering discipline split_sheet_prepare_mint uses
+  -- for its own, symmetric check.
+  IF v_claim.claim_state IS NOT NULL THEN RETURN 'reconcile'; END IF;
+
+  IF v_claim.claimed_at >= NOW() - make_interval(secs => p_lease_seconds) THEN RETURN 'busy'; END IF;
+
+  UPDATE public.esign_mint_claims
+  SET actor_user_id = p_actor_user_id,
+      claim_token = p_claim_token,
+      claimed_at = NOW(),
+      provider_request_id = NULL,
+      provider_template_id = NULL,
+      provider_recorded_at = NULL,
+      claim_state = CASE WHEN p_instrument_kind = 'split_sheet' THEN 'legacy_provider_pending' ELSE NULL END
+  WHERE instrument_kind = p_instrument_kind AND subject_id = p_subject_id;
+  RETURN 'claimed';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.claim_esign_mint(TEXT, UUID, UUID, UUID, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_esign_mint(TEXT, UUID, UUID, UUID, INTEGER) TO service_role;
+
+COMMENT ON FUNCTION public.claim_esign_mint(TEXT, UUID, UUID, UUID, INTEGER) IS
+  'Re-declared here 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md''s Critical finding and the owner''s ruling (migration 216''s file is checksum-pinned and untouched). Body is 216''s claim/reconcile/busy/reclaim logic verbatim for BOTH instrument kinds, plus: (1) the INSERT and the reclaim UPDATE now also write claim_state = ''legacy_provider_pending'' for split_sheet (NULL, unchanged, for blanket_agreement), and (2) a claim whose claim_state is already non-NULL -- ''legacy_provider_pending'', ''prepared'', or ''provider_in_flight'' -- is never auto-reclaimed by claimed_at age through this function either; it returns reconcile instead. blanket_agreement''s claim_state is always NULL, so neither change alters that instrument kind''s behaviour at all. This closes the flag-rollback direction of the mixed-protocol duplicate-billing finding: a migration-255 claim already in flight (prepared or provider_in_flight) cannot be silently reclaimed by a legacy request that lands after a flag rollback.';
 
 -- ─── (1) public.split_sheet_approve_or_counter ───────────────────────────
 -- Replaces the party-response half of app/api/approve/[token]/route.ts
@@ -394,12 +599,20 @@ BEGIN
     -- REGARDLESS of the lease (spec item 5 and the whole reason the
     -- durable provider_in_flight state exists -- an abandoned PREPARATION
     -- may expire and become counterable, but an abandoned PROVIDER
-    -- OPERATION must not).
+    -- OPERATION must not). Extended 2026-12-03 per
+    -- CODEX-RESPONSE-261203-fence-and-route-wiring.md's Critical finding
+    -- and the owner's ruling: 'legacy_provider_pending' (a migration-216
+    -- claim_esign_mint() claim, re-declared above to carry this tag
+    -- instead of staying NULL) fires this arm too. A legacy claim's
+    -- provider call may already be in flight and this table has no way to
+    -- know whether it is -- the owner's ruling treats it as potentially
+    -- provider-in-flight unconditionally, never inferring safety from the
+    -- NULL/NULL/NULL shape the Critical finding showed is unsafe.
     IF EXISTS (
       SELECT 1 FROM public.esign_mint_claims
        WHERE instrument_kind = 'split_sheet'
          AND subject_id = v_sheet.id
-         AND claim_state = 'provider_in_flight'
+         AND claim_state IN ('provider_in_flight', 'legacy_provider_pending')
     ) THEN
       RETURN QUERY SELECT 'mint_in_progress'::TEXT, v_sheet.id, v_party.id, v_party.name, v_sheet.song_name, v_sheet.status, v_sheet.initiator_user_id, FALSE, NULL::NUMERIC;
       RETURN;
@@ -547,7 +760,7 @@ GRANT EXECUTE ON FUNCTION public.split_sheet_approve_or_counter(TEXT, TEXT, NUME
   TO service_role;
 
 COMMENT ON FUNCTION public.split_sheet_approve_or_counter(TEXT, TEXT, NUMERIC) IS
-  'Atomic replacement for the approve/counter half of app/api/approve/[token]/route.ts. Resolves and locks the party BY TOKEN (never a caller id), re-reads sheet.status and party.approval_status under the lock, applies the decision with CAS on approval_status, recomputes consensus from a fresh read, and updates the sheet with CAS on its observed status. Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D): a COUNTER (never an approval) is refused with mint_in_progress while a claim for this sheet is provider_in_flight, has an attached provider_request_id, or has a lease_expires_at that is still live -- measured against the claim''s own persisted lease, never a fixed duration. Approvals always land regardless of any mint, because they are additive assent and do not change what the PDF says. The sheet-status reducer''s precedence is countered (any party countered) > approved (all approved) > pending_approval, so a sibling''s approval can no longer erase a party''s objection at the sheet level. Returns party_transitioned so the caller can decide on notification without inferring it from approval_status -- this reduces but does NOT eliminate the lost-notification window (M-5): a caller crash after reading this column and before sending still loses it, and this slice deliberately leaves durable notification delivery out of scope, the same way the plan already scopes the email outbox out. SECURITY INVOKER, service_role only (R-21-style Option A): identity arrives from the route, which has already authenticated the token holder.';
+  'Atomic replacement for the approve/counter half of app/api/approve/[token]/route.ts. Resolves and locks the party BY TOKEN (never a caller id), re-reads sheet.status and party.approval_status under the lock, applies the decision with CAS on approval_status, recomputes consensus from a fresh read, and updates the sheet with CAS on its observed status. Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D): a COUNTER (never an approval) is refused with mint_in_progress while a claim for this sheet is provider_in_flight, has an attached provider_request_id, or has a lease_expires_at that is still live -- measured against the claim''s own persisted lease, never a fixed duration. Approvals always land regardless of any mint, because they are additive assent and do not change what the PDF says. The sheet-status reducer''s precedence is countered (any party countered) > approved (all approved) > pending_approval, so a sibling''s approval can no longer erase a party''s objection at the sheet level. Extended 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md: the provider_in_flight arm also fires for claim_state=''legacy_provider_pending'' (a migration-216 claim_esign_mint() claim), because a legacy claim''s provider call may already be in flight and this table cannot tell. Returns party_transitioned so the caller can decide on notification without inferring it from approval_status -- this reduces but does NOT eliminate the lost-notification window (M-5): a caller crash after reading this column and before sending still loses it, and this slice deliberately leaves durable notification delivery out of scope, the same way the plan already scopes the email outbox out. SECURITY INVOKER, service_role only (R-21-style Option A): identity arrives from the route, which has already authenticated the token holder.';
 
 
 -- ─── (2) public.split_sheet_send_for_approval ────────────────────────────
@@ -634,12 +847,18 @@ BEGIN
   -- approved_at and counter_proposal (M-1), so it is categorically unlike
   -- a single party's assent and must not be allowed to land while a mint
   -- is live for any of the same reasons a counter must not.
+  -- claim_state arm extended 2026-12-03 per
+  -- CODEX-RESPONSE-261203-fence-and-route-wiring.md's Critical finding and
+  -- the owner's ruling: 'legacy_provider_pending' (a migration-216
+  -- claim_esign_mint() claim) fires this refusal too, for the same reason
+  -- split_sheet_approve_or_counter's Arm 1 was extended -- see that
+  -- function's comment above the identical change.
   IF EXISTS (
     SELECT 1 FROM public.esign_mint_claims
      WHERE instrument_kind = 'split_sheet'
        AND subject_id = v_sheet.id
        AND (
-         claim_state = 'provider_in_flight'
+         claim_state IN ('provider_in_flight', 'legacy_provider_pending')
          OR provider_request_id IS NOT NULL
          OR (lease_expires_at IS NOT NULL AND lease_expires_at > v_now)
        )
@@ -735,7 +954,7 @@ GRANT EXECUTE ON FUNCTION public.split_sheet_send_for_approval(UUID, UUID, TIMES
   TO service_role;
 
 COMMENT ON FUNCTION public.split_sheet_send_for_approval(UUID, UUID, TIMESTAMPTZ, TEXT) IS
-  'Atomic replacement for app/api/split-sheets/[id]/send-for-approval/route.ts. Adds the lifecycle gate that route never had (refuses esign_pending/executed), re-validates ownership and the 100% split total under the sheet lock, then writes every party token and the pending_approval flip in one transaction with exact affected-row verification -- clearing each party''s approved_at/counter_proposal from the prior cycle (M-1). Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D): refuses with mint_in_progress (the same lease-and-state predicate split_sheet_approve_or_counter''s counter refusal uses) while a claim for this sheet is provider_in_flight, has an attached provider_request_id, or has a still-live lease_expires_at -- kept scoped to the WHOLE call, unlike the sibling function''s counter-only scope, because a re-send resets the entire approval cycle for every party and is categorically unlike one party''s assent. p_expected_status is mandatory (L-2): every real caller already holds a status it just read. Returns one row per party with its fresh approval_token so the caller can send the approval emails AFTER commit. SECURITY INVOKER, service_role only.';
+  'Atomic replacement for app/api/split-sheets/[id]/send-for-approval/route.ts. Adds the lifecycle gate that route never had (refuses esign_pending/executed), re-validates ownership and the 100% split total under the sheet lock, then writes every party token and the pending_approval flip in one transaction with exact affected-row verification -- clearing each party''s approved_at/counter_proposal from the prior cycle (M-1). Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D): refuses with mint_in_progress (the same lease-and-state predicate split_sheet_approve_or_counter''s counter refusal uses) while a claim for this sheet is provider_in_flight, has an attached provider_request_id, or has a still-live lease_expires_at -- kept scoped to the WHOLE call, unlike the sibling function''s counter-only scope, because a re-send resets the entire approval cycle for every party and is categorically unlike one party''s assent. Extended 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md: the claim_state condition also fires for ''legacy_provider_pending'', same reasoning as the sibling function''s identical extension. p_expected_status is mandatory (L-2): every real caller already holds a status it just read. Returns one row per party with its fresh approval_token so the caller can send the approval emails AFTER commit. SECURITY INVOKER, service_role only.';
 
 
 -- ─── (3) public.split_sheet_prepare_mint ─────────────────────────────────
@@ -1004,7 +1223,23 @@ BEGIN
   -- capable call itself may already be in flight). Placed alongside the
   -- provider_request_id arm above for the same reason: both guard against
   -- reclaiming a claim whose provider call may not be safely abandonable.
-  IF v_claim.claim_state = 'provider_in_flight' THEN
+  --
+  -- EXTENDED 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md's
+  -- Critical finding and the owner's ruling, Rule's exact defect: this
+  -- arm previously fired for 'provider_in_flight' only, so a migration-216
+  -- claim_esign_mint() claim (claim_state NULL, lease_expires_at NULL,
+  -- provider_request_id NULL until the provider call returns) satisfied
+  -- NEITHER the provider_request_id check above NOR the old version of
+  -- this check NOR the busy-lease check below, and this function reclaimed
+  -- it -- while the legacy route might still be mid-DocuSeal-call. Now
+  -- 'legacy_provider_pending' (written by the re-declared claim_esign_mint()
+  -- above, for split_sheet claims) fires this SAME reconcile branch,
+  -- BEFORE the busy-lease check below, exactly like 'provider_in_flight'
+  -- already did -- treating a migration-216 claim as potentially
+  -- provider-in-flight unconditionally, per the owner's accepted cost
+  -- (reconciliation required, never auto-reclaimed, in exchange for no
+  -- second charge).
+  IF v_claim.claim_state IN ('provider_in_flight', 'legacy_provider_pending') THEN
     RETURN QUERY SELECT 'reconcile'::TEXT, v_sheet.id, v_sheet.status, v_required_party_ids, v_digest, v_claim.lease_expires_at, v_claim.fence_token, v_claim.claim_state;
     RETURN;
   END IF;
@@ -1050,7 +1285,7 @@ GRANT EXECUTE ON FUNCTION public.split_sheet_prepare_mint(UUID, UUID, UUID, JSON
   TO service_role;
 
 COMMENT ON FUNCTION public.split_sheet_prepare_mint(UUID, UUID, UUID, JSONB, INTEGER) IS
-  'Closes review finding C-1, and revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D). Locks the sheet and every party row, re-derives ownership and mint eligibility, refuses outright (objection_detected) if any party row already reads countered (checked directly, never through sheet.status, which is derived and can be stale), verifies the caller''s resolved-identity snapshot names exactly the locked party set, persists that snapshot plus a digest of the sheet''s own mutable facts and the required signer set, persists a real lease_expires_at and a server-issued fence_token, and creates the mint claim with claim_state=''prepared'' -- replacing claim_esign_mint() for split_sheet so locking and claiming happen in the SAME transaction instead of two. A reclaim of an abandoned claim (lease expired, no provider call may have started) increments fence_token so a superseded minter cannot continue through split_sheet_begin_provider_mint; a claim whose claim_state is already provider_in_flight is never reclaimed by expiry alone. The route renders the PDF from the snapshot this call locks in, calls split_sheet_begin_provider_mint immediately before the first charge-capable DocuSeal call, then split_sheet_finalize_mint, which re-verifies the digest and signer set before writing anything. Does not hold any lock across the provider HTTP call. SECURITY INVOKER, service_role only.';
+  'Closes review finding C-1, and revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D). Locks the sheet and every party row, re-derives ownership and mint eligibility, refuses outright (objection_detected) if any party row already reads countered (checked directly, never through sheet.status, which is derived and can be stale), verifies the caller''s resolved-identity snapshot names exactly the locked party set, persists that snapshot plus a digest of the sheet''s own mutable facts and the required signer set, persists a real lease_expires_at and a server-issued fence_token, and creates the mint claim with claim_state=''prepared'' -- replacing claim_esign_mint() for split_sheet so locking and claiming happen in the SAME transaction instead of two. A reclaim of an abandoned claim (lease expired, no provider call may have started) increments fence_token so a superseded minter cannot continue through split_sheet_begin_provider_mint; a claim whose claim_state is already provider_in_flight is never reclaimed by expiry alone. Extended 2026-12-03 per CODEX-RESPONSE-261203-fence-and-route-wiring.md''s Critical finding: this same reconcile branch now also fires for claim_state=''legacy_provider_pending'' (a migration-216 claim_esign_mint() claim, re-declared in this file to carry that tag) -- closing the mixed-protocol duplicate-billing path the finding measured, where this function previously treated a live legacy claim''s NULL/NULL/NULL column shape as abandoned and reclaimable. The route renders the PDF from the snapshot this call locks in, calls split_sheet_begin_provider_mint immediately before the first charge-capable DocuSeal call, then split_sheet_finalize_mint, which re-verifies the digest and signer set before writing anything. Does not hold any lock across the provider HTTP call. SECURITY INVOKER, service_role only.';
 
 
 -- ─── (3b) public.split_sheet_begin_provider_mint ─────────────────────────
@@ -1398,9 +1633,24 @@ BEGIN
      AND subject_id = v_sheet.id
    FOR UPDATE;
 
+  -- claim_state = 'provider_in_flight' is now REQUIRED (added 2026-12-03,
+  -- closing CODEX-RESPONSE-261203-fence-and-route-wiring.md's Low finding:
+  -- "finalize_mint does not require provider_in_flight, so the durable
+  -- fence remains partly a route convention"). Folded into the existing
+  -- claim_mismatch arm rather than a new outcome name, because this is the
+  -- same category of failure the other three arms already report: the
+  -- claim this call names does not match the state finalize_mint is
+  -- entitled to trust. The real route always calls
+  -- split_sheet_begin_provider_mint before its DocuSeal call, so this is
+  -- unreachable for the migrated routes; it is reachable only by a future
+  -- service-role caller that skips begin_provider_mint, and by migration
+  -- 216's legacy route, WHICH NEVER CALLS finalize_mint at all (it uses
+  -- its own inline writes plus complete_esign_mint_claim) -- so this
+  -- change introduces no regression for the un-migrated routes.
   IF NOT FOUND
      OR v_claim.claim_token IS DISTINCT FROM p_claim_token
-     OR v_claim.provider_request_id IS DISTINCT FROM p_provider_request_id THEN
+     OR v_claim.provider_request_id IS DISTINCT FROM p_provider_request_id
+     OR v_claim.claim_state IS DISTINCT FROM 'provider_in_flight' THEN
     RETURN QUERY SELECT 'claim_mismatch'::TEXT, v_sheet.id, v_sheet.status, NULL::UUID;
     RETURN;
   END IF;
@@ -1578,7 +1828,7 @@ GRANT EXECUTE ON FUNCTION public.split_sheet_finalize_mint(UUID, UUID, TEXT, TEX
   TO service_role;
 
 COMMENT ON FUNCTION public.split_sheet_finalize_mint(UUID, UUID, TEXT, TEXT, JSONB, BOOLEAN, TIMESTAMPTZ) IS
-  'The LOCAL half of mint-envelope: looks up an existing envelope by provider request id first (idempotent AFTER a successful commit, M-3), then re-verifies the esign_mint_claims row split_sheet_prepare_mint created -- the claim token/request id. Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D), spec item 6: next, a DEFENSIVE objection gate refuses (outcome objection_detected) when sheet.status is countered OR any locked party row is countered -- this is NOT the primary charge-prevention control (split_sheet_begin_provider_mint is, since it runs before the provider is ever billed), but it does mean a mint that slipped past that control inserts no envelope, never writes esign_pending, and never completes the claim, so the provider identifiers survive for reconciliation (spec item 8) instead of being silently recorded as success. Only then does it recompute the sheet''s current mutable-facts digest against the one prepare_mint (and begin_provider_mint) locked in (refusing with snapshot_stale on any mismatch -- the direct closure of C-1), and validate the caller''s signer set against required_party_ids (refusing with signer_mismatch on missing/duplicate/foreign signers). Only then inserts the esign_envelopes + esign_envelope_signers rows (using the party_identity_snapshot the CLAIM holds, never a parameter), applies the fast-lane backfill, freezes the sheet to esign_pending, persists missing party tokens, and completes the mint claim -- all in one transaction. Idempotent on BOTH sides of a successful commit. Takes no fence-token parameter (locked decision 4): a superseded minter is already refused by the claim_token mismatch, since a reclaim rewrites claim_token. Does NOT make the DocuSeal provider call atomic -- that call happens in the route between split_sheet_begin_provider_mint and this function and is explicitly out of scope (see file header). SECURITY INVOKER, service_role only.';
+  'The LOCAL half of mint-envelope: looks up an existing envelope by provider request id first (idempotent AFTER a successful commit, M-3), then re-verifies the esign_mint_claims row split_sheet_prepare_mint created -- the claim token/request id. Revised 2026-12-01 per CODEX-RESPONSE-261201-counter-during-mint.md, ruling (D), spec item 6: next, a DEFENSIVE objection gate refuses (outcome objection_detected) when sheet.status is countered OR any locked party row is countered -- this is NOT the primary charge-prevention control (split_sheet_begin_provider_mint is, since it runs before the provider is ever billed), but it does mean a mint that slipped past that control inserts no envelope, never writes esign_pending, and never completes the claim, so the provider identifiers survive for reconciliation (spec item 8) instead of being silently recorded as success. Only then does it recompute the sheet''s current mutable-facts digest against the one prepare_mint (and begin_provider_mint) locked in (refusing with snapshot_stale on any mismatch -- the direct closure of C-1), and validate the caller''s signer set against required_party_ids (refusing with signer_mismatch on missing/duplicate/foreign signers). Only then inserts the esign_envelopes + esign_envelope_signers rows (using the party_identity_snapshot the CLAIM holds, never a parameter), applies the fast-lane backfill, freezes the sheet to esign_pending, persists missing party tokens, and completes the mint claim -- all in one transaction. Idempotent on BOTH sides of a successful commit. Takes no fence-token parameter (locked decision 4): a superseded minter is already refused by the claim_token mismatch, since a reclaim rewrites claim_token. REQUIRES claim_state=''provider_in_flight'' (added 2026-12-03, closing the Low finding that this fence was partly a route convention): folded into the same claim_mismatch arm, unreachable for the migrated routes (which always call split_sheet_begin_provider_mint first) and never reached by the legacy route (which never calls this function at all). Does NOT make the DocuSeal provider call atomic -- that call happens in the route between split_sheet_begin_provider_mint and this function and is explicitly out of scope (see file header). SECURITY INVOKER, service_role only.';
 
 
 -- ─── (5) public.split_sheet_finalize_void ────────────────────────────────
