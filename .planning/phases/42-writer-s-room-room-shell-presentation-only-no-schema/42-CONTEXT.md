@@ -1,0 +1,254 @@
+# Phase 42: Writer's Room — room shell - Context
+
+**Gathered:** 2026-12-05
+**Status:** Ready for planning
+
+> **The roadmap's nine items are no longer the frame.** They were written as a diff
+> against today's room. This phase was re-scoped during the discussion against the
+> bench and d9, both owner-named. Where the roadmap entry and this file disagree,
+> **this file and `42-RESCOPE-AGAINST-BENCH.md` win.**
+
+<domain>
+## Phase Boundary
+
+**The Writer's Room becomes a feed with a tab index behind it, in d9's skin.**
+
+The organising rule, owner's words:
+
+> "The room acts as a feed, almost like a Slack feed where input, dialog, and task
+> for the song will go as people collaborate, and the items live in their
+> respective tabs as they get added."
+
+Stated as a rule: **the stream is the feed, the tabs are the index.** Every object
+enters the room once, is announced in the conversation, and lives permanently in
+its tab.
+
+**In scope:** the stream (Room), the tab index and its reordering, the first-visit
+hero, dropping the in-progress composer card, the presence pill, the docked
+transport in take mode, the take browser, take share links with H3 satisfied,
+the ToDos tab, wiring the existing `/layout` write path, and light mode for this
+room only.
+
+**Out of scope:** the Song builder (Phase 44, designed and parked), bars and the
+musical grid (Phase 43), and the app-wide palette port (Phase 42.1).
+
+</domain>
+
+<decisions>
+## Implementation Decisions
+
+### The model
+
+- **D-01:** **The stream is the feed, the tabs are the index.** One announcement
+  per object at creation; the object lives in its tab.
+- **D-02:** **Anchored comments stay anchored.** Timed take comments and per-block
+  lyric comments are *about* a position in an object and never post to the stream.
+- **D-03:** **The stream is an announcement surface, not a system of record.**
+  Evidence lives in the Diary and the authoritative tables. If the stream were the
+  record, deleting a message would delete evidence.
+- **D-04:** **Chat is back in scope.** It is not a fifth conversation surface; it
+  *is* the stream the existing four announce into. This reverses the roadmap's
+  exclusion.
+- **D-05:** **Announce once, at creation.** A task or event changing state updates
+  its row; it does not post again. This is what keeps the NUDGE-CADENCE RULE
+  intact in the most visible place in the product.
+
+### Getting things into the room
+
+- **D-06:** **The composer is the add affordance**, present on every tab. Hiding it
+  outside the stream recreates the dead end this model removes — caught in the
+  mockup, where Takes became unusable.
+- **D-07:** This **supersedes the Takes-tab add row** decided earlier in the same
+  discussion. Dropping the composer card no longer orphans Add audio.
+- **D-08:** First-visit tiles name their destination tab and **open in place**,
+  lighting that tab. The floor does not move under a first-time visitor.
+
+### Takes
+
+- **D-09:** Compact rows that **expand into the full player**; the working take
+  starts expanded. One player at a time, which `take-transport.ts`'s active-player
+  registry already assumes.
+- **D-10:** A star means **keeper** — "do not lose this" — independent of the
+  working take, and shared across the room (a boolean on the row can express only
+  one shared fact).
+- **D-11:** Ships **Recent + Starred**, source chips (`hum` / `upload` /
+  `recording`), search over labels, and day groups.
+- **D-12:** The working take renders as a **separate block above the sorted list**,
+  not as its first row, so the "Recent" label stays true for everything inside it.
+
+### Share links
+
+- **D-13:** **Anonymous playback.** Anyone with the link, no sign-in. Not
+  `idea_share_links`' claim-to-join model, though its token shape is the precedent.
+- **D-14:** **Stream only, never the file**, in this phase.
+- **D-15:** **7 days default**, sharer picks 1 / 7 / 30.
+- **D-16:** Live links listed in a **collapsed section inside the Takes tab**, not
+  a fourth tab.
+- **D-17:** **H3's audit trail is a full access log** — a row per open, with
+  timestamp and coarse location. See the obligations this creates, below.
+
+### Tasks
+
+- **D-18:** **ToDos joins the index**, folding in the parked todo.
+- **D-19:** Two sections: **For the room** and **Yours**.
+- **D-20:** **A personal task never posts to the stream.** The feed is the room's,
+  and "only you can see this" has to be literally true.
+- **D-21:** The badge **counts everything**, room and personal. A badge that
+  silently means a subset is the drift the label-integrity rule is about.
+
+### Shell
+
+- **D-22:** **Tab order follows the person**, not the device. Note this cannot live
+  in `work_room_layouts`, which is keyed per work *and* per user — using it would
+  silently convert this into per-room order.
+- **D-23:** **Add-to-room belongs to the roster**, which already carries it and
+  already says "room access and song ownership stay separate." Presence shows who
+  is here; the roster changes membership.
+- **D-24:** The **Song tab is present with a real panel** saying the builder
+  arrives later. Not ghosted, not absent.
+- **D-25:** **Light mode is in, for this room only.** d9 ships light as its
+  default, so the values exist rather than needing deriving. Accepted consequence:
+  a third visual state during the transition.
+
+### The skin
+
+- **D-26:** **d9 exactly, dark variant.** `--bg #0e0d0b`, `--sf #1a1815`,
+  `--ink #ece6da`, `--mu #8a8273`, `--ac #ff9a3c`, `--ac2 #3cc8ff`, `--line`
+  `color-mix(in srgb, var(--ink) 11%, transparent)`, `--r 22px` / `--sq 4px`,
+  Instrument Serif + Instrument Sans at 15.5px/1.55.
+- **D-27:** The two accents are **semantic**: `--ac` is the *doing* colour
+  (playback, the mic), `--ac2` is the *people* colour (mentions, role badges, your
+  own messages).
+- **D-28:** The signature is a **22px radius with one 4px tail corner**, carried
+  onto the composer so it reads as part of the conversation.
+- **D-29:** **The thread card is ~521px wide.** d9 renders it in the hero's right
+  column. Build it wider and the 32px avatars read too small — the defect in the
+  first mockup.
+
+### Obligations created by D-17
+
+Requirements of the choice, not arguments against it:
+
+1. Coarse location derives from IP, and **IP is personal data** — needs a lawful
+   basis and a retention period.
+2. **Viewers are not users** and have agreed to nothing. The share page must say
+   opens are recorded, before playback, not buried.
+3. **A purge job ships with it.** Precedent: `supabase/migrations/125_rate_limit_retention.sql`.
+4. The table holds personal data, so **grants and RLS are stricter** than the
+   share-link table around it.
+5. If a room member opens a share link, that open belongs in the share log and
+   **must never surface as presence or activity about that member**.
+
+### Claude's Discretion
+
+- The tab strip and dock have no d9 equivalent and were built in its language —
+  `--mu` inactive, `--ink` active, a 2px `--ac` underline borrowed from d9's
+  carousel dots. Open to a better treatment.
+- Splits is invented; the bench stubs it. It needs a rights read, not a design
+  read.
+
+### Folded Todos
+
+- **`.planning/todos/pending/2026-09-24-writers-room-todos-tab.md`** — "a ToDos tab
+  (member-added and system-generated next actions)". Parked since the bench
+  session. The feed rule answers three of its four open questions: the Diary is the
+  index and the stream is the announcement (so a notification is unread state, not
+  a third surface); the room feed owns room events and only escalations reach the
+  global bell; and the third-nudge-channel worry resolves because **ToDos is the
+  source, the guiding line is a view of its top item, and the stream announces
+  once** — preserving `GuidingLine`'s singular contract rather than violating it.
+
+</decisions>
+
+<canonical_refs>
+## Canonical References
+
+**Downstream agents MUST read these before planning or implementing.**
+
+### This phase's own records (read first — they supersede the roadmap entry)
+- `.planning/phases/42-writer-s-room-room-shell-presentation-only-no-schema/42-RESCOPE-AGAINST-BENCH.md` — the boundary, the direction, and what it supersedes
+- `.planning/phases/42-writer-s-room-room-shell-presentation-only-no-schema/42-D9-CONVERSATION-PATTERN.md` — measured CSS, exact geometry and palette
+- `.planning/deliberations/2026-12-05-d9-becomes-the-app-palette.md` — the palette decision and Phase 42.1
+- `.planning/deliberations/2026-12-05-writers-room-43-44-rederivation.md` — what moves to 43 and 44
+- `.planning/deliberations/2026-12-05-song-builder-design-for-44.md` — parked, not this phase
+
+### Evidence gathered before the discussion
+- `.planning/phases/42-writers-room-room-shell-READINESS.md` — **on branch `docs/phase-42-readiness`, commit `817e3d82`, NOT merged into main.** Written 2026-12-05 for this session.
+- `.planning/reviews/CODEX-RESPONSE-260924-writers-room-design-wave-verification.md` — the risk register's source
+- `.planning/deliberations/writers-room-canvas-vs-tabs.md` — CLOSED as of `817e3d82`; read stale for two months
+
+### The roadmap
+- `.planning/ROADMAP.md` — **cite against `origin/main`.** The local copy is modified and line numbers drift; four research agents gave four different numbers for the same sections.
+- `ROADMAP.md` risk register **H3** — mandatory remedy for take share links
+
+### Designs (gitignored, served locally)
+- `private/bench/index.html` — the bench, the destination. `localhost:4322`
+- `private/bench/r3-d9/` — d9, the conversation pattern and skin. `localhost:4324`
+- `private/bench/r42/` — the synthesis, all tabs. `localhost:4325/all.html`
+- Artifact `05f64186-fa90-4326-b78b-e56c501adcdf` — the synthesis, published
+
+### Rules that constrain this phase
+- `components/catalogue/GuidingLine.tsx` — the one-step contract and its type-level guard
+- NUDGE-CADENCE RULE (sketch 006-A) — once per new contributor per song, never per edit
+- SPLITS-DEFAULT RULE — name people, never propose percentages
+- `components/catalogue/WriterRoomPresence.tsx` — "creative context only, no keystrokes or productivity tracking"
+- `components/catalogue/WriterRoomTabs.tsx:21-23` — no placeholder tabs
+
+</canonical_refs>
+
+<code_context>
+## Existing Code Insights
+
+### Reusable Assets
+- `lib/catalogue/take-transport.ts:107-121` — the active-player registry. D-09 depends on it.
+- `supabase/migrations/169_ideas_inbox.sql:48-63,312` — `idea_share_links`: hashed token, 1 to 30 day expiry, `revoked_at`. The token shape to copy.
+- `app/r/[projectId]/page.tsx:81-93` — server-minted short-lived signed playback URLs, never a storage path. The anonymous-playback precedent.
+- `supabase/migrations/176_writer_room_personal_layouts.sql` — `work_room_layouts`, per-viewer presentation. **Already exists.**
+- `app/api/works/[workId]/layout/route.ts` — a `PUT` to that table. **Already exists; only the client call is missing**, so `½ width` is a wiring job needing no migration.
+- `supabase/migrations/125_rate_limit_retention.sql` — the purge-job precedent D-17 needs.
+- `components/catalogue/StudioNotes.tsx:346` — a tab carrying its own entry point; the pattern the composer generalises.
+- `@dnd-kit/sortable` ^10.0.0 — already a dependency, for tab reordering.
+
+### Established Patterns
+- Every responsive split is a **Tailwind breakpoint class**. There is no `matchMedia` or `useMediaQuery` anywhere, and no sheet/drawer library.
+- On narrow viewports the tabs are **a door, not a strip** (`WriterRoomTabs.tsx:25-41`). Reordering has no direct manipulation there and needs the keyboard path.
+- `brandfuchsia` currently means **span marking and record-over** (`TimedTrackPlayer.tsx:839,917,1040,1048`). Relevant if anyone maps d9's accents onto the old palette instead of adopting d9's.
+
+### Integration Points
+- `components/catalogue/WorkPage.tsx:1515-1577` — `writerRoomTabItems`, where the index is assembled.
+- `components/catalogue/WorkPage.tsx:881` — `triggerAddAudio`, with only two call sites (`:1649`, `:1656`), both composer-card variants. **Verified. Dropping the card without D-06 removes the only Add-audio entry point.**
+- `components/catalogue/WorkPage.test.tsx:367` — enforces composer-first ordering; changes with D-07.
+
+### Migrations
+`is_favorite` on `work_versions` · take share-link table · share-link **access log** (personal data) · **tab order** at user level. **Not** `½ width` — 176 and its route already exist. C2a holds 256; claim numbers at planning time.
+
+</code_context>
+
+<specifics>
+## Specific Ideas
+
+- The cast is d9's: Maya Reyes, Jonah Vale, Rae Kim (`A&R`), Marcus Dune, song "Paper".
+- Composer copy: **"Hum it, type it, drop a take."**
+- System events are centred pills with `font-variant-numeric: tabular-nums` — that pill carries split percentages, so the digits line up.
+- Takes empty state: **"Nothing to listen back to yet."**
+- Rae Kim's `A&R` badge is a **non-member inside a writing room**. That is the account model, not the layout, and it is unresolved.
+
+</specifics>
+
+<deferred>
+## Deferred Ideas
+
+- **The Song builder** — designed in full during this discussion and parked for Phase 44. `.planning/deliberations/2026-12-05-song-builder-design-for-44.md`
+- **The app-wide palette port** — Phase 42.1, with two blockers: the money colour collides with d9's accent (`#F59E0B` vs `#ff9a3c`, 24 files), and d9 has zero gradients against the app's 220, which changes Gate 0.1's character.
+- **Download on a shared take link**, and `navigator.share({files})` — deferred with D-14. Note `ShareButton.tsx:15`: `share()` must be the first statement, no await before it.
+- **Watermarked previews for shared takes** — `lib/watermark/stream-preview.ts` is keyed to `trackId` and the Selects bucket, so applying it to `work_versions` is net-new.
+- **Where song-level tempo, metre and key live** — open for Phase 43.
+- **Splits as a rights surface** — the tab is designed; the sheet itself needs a rights read.
+- **Non-members in a writing room** — the `A&R` badge. Account model.
+
+</deferred>
+
+---
+
+*Phase: 42-writer-s-room-room-shell*
+*Context gathered: 2026-12-05*
