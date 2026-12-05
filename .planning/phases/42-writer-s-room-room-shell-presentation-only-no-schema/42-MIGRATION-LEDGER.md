@@ -1,0 +1,109 @@
+# Phase 42 Migration Ledger
+
+This is the single source every later Phase 42 migration plan reads its number from.
+If the ceiling moves before merge, this ledger moves first and every migration file
+plus its text-lock test references are renamed to match. A text-lock test reads its
+migration by path, so a rename without a test update is a silent zero-assertion pass.
+
+## Task 1 — Execution base verification
+
+Observed on **2026-12-05T15:20:08Z**, branch `phase-42-execution`:
+
+| Check | Required | Observed | Result |
+|---|---|---|---|
+| `git rev-list --count HEAD..origin/main` | `0` | `0` | PASS |
+| Installed zod major (resolved package metadata, `node -e "require('zod/package.json').version"`) | `4` | `4.6.7` | PASS |
+| `node_modules` present in this directory | present | present | PASS |
+| Highest numbered file in `supabase/migrations` | `>= 255` | `255_pre_c2a_split_sheet_transactional_rpcs.sql` (preceded by `254_split_sheet_attachments_name_their_songs.sql`, `253_crate_backfill_writer.sql`, `252_crate_capture_writer.sql`, `251_crate_quality_review_writer.sql`) | PASS (255) |
+
+All four checks pass. This checkout is a correct base for Phase 42: the branch is not behind
+`origin/main`, zod resolves to the 4.x line this phase's schemas target, `node_modules` belongs
+to this directory (not a parent's), and the migration ceiling is 255, making 256 the next free
+number.
+
+## Task 2 — Revalidation and number allocation
+
+Revalidation re-run at the same timestamp, against the three mandatory inputs:
+
+1. **`supabase/migrations` directory listing on the current base** — confirmed above: ceiling
+   is 255 (`255_pre_c2a_split_sheet_transactional_rpcs.sql`). No file numbered 256 or higher
+   exists on disk.
+2. **`.planning/STATE.md`'s applied-in-production ledger** — 248, 251, 252, 253 are recorded as
+   applied by hand on 2026-11-28. None of these conflict with 256-261; they are all below the
+   ceiling already accounted for in check 1.
+3. **Every in-flight claimed number at or above 256** — searched `.planning/phases/` for any
+   plan other than this phase's own claiming a number in that range.
+   - **Named claimant: the 50.5 contract migration.** `50.5C2a-PLAN.md` deliberately leaves this
+     migration unnumbered (its own text, found at the "MEDIUM 8" ruling: *"250 is retired, and
+     the contract has no number yet... There is no longer any [fixed number]"*). The same file's
+     "MEDIUM 15" ruling confirms the pre-C2a RPC slice **already consumed migration 255**
+     (Task 1 shipped 2026-12-01, commit `d30296cf`), and that slice's Task 2 — the route
+     rewrite — has not started. The contract migration's earliest possible slot is therefore
+     256, the same number Phase 42 wants for its first migration.
+   - No other plan under `.planning/phases/` (checked `50.5-01-PLAN.md` archive, `50.5C-PLAN.md`,
+     `50.5C-READINESS.md`) claims a fixed number at or above 256; all references found are to
+     the unnumbered-contract situation above, not to a competing fixed allocation.
+   - **Verified at planning time, restated here:** `origin/main` carries 254
+     (`254_split_sheet_attachments_name_their_songs.sql`) and 255
+     (`255_pre_c2a_split_sheet_transactional_rpcs.sql`), so C2a's pre-work already consumed its
+     numbers and 256 is free for Phase 42 to claim first. The upstream claim "C2a holds 256" is
+     stale (`42-RESEARCH.md` §C-2).
+
+**This allocation is first-claimed, not exclusively reserved.** If the 50.5 contract migration
+lands before Phase 42 merges, it will take 256 and every number below in this table shifts up by
+one at merge time, per the rule stated below.
+
+### Number allocation
+
+| Number | File name | Table / column | Plan that writes it |
+|---|---|---|---|
+| 256 | `256_*` | `is_keeper` on `work_versions`, its partial index, and the forward repair of migration 239's provenance-guard text | `42-05-PLAN.md` |
+| 257 | `257_*` | `writer_room_tab_order` JSONB on `user_profiles` | `42-05-PLAN.md` |
+| 258 | `258_*` | `work_room_messages` — the room's chat table | `42-06-PLAN.md` |
+| 259 | `259_*` | `work_room_tasks` — the ToDos table | `42-06-PLAN.md` |
+| 260 | `260_*` | `work_version_share_links` and its SECURITY DEFINER resolve function | `42-07-PLAN.md` |
+| 261 | `261_*` | `work_version_share_link_opens` and its prune function | `42-07-PLAN.md` |
+
+Restated as a flat list (same allocation, for grep-ability):
+
+- 256 — `is_keeper` on `work_versions`, its partial index, and the forward repair of migration
+  239's provenance-guard text. Written by `42-05-PLAN.md`.
+- 257 — `writer_room_tab_order` JSONB on `user_profiles`. Written by `42-05-PLAN.md`.
+- 258 — `work_room_messages`, the room's chat table. Written by `42-06-PLAN.md`.
+- 259 — `work_room_tasks`, the ToDos table. Written by `42-06-PLAN.md`.
+- 260 — `work_version_share_links` and its SECURITY DEFINER resolve function. Written by
+  `42-07-PLAN.md`.
+- 261 — `work_version_share_link_opens` and its prune function. Written by `42-07-PLAN.md`.
+
+### The rule this ledger enforces
+
+If the ceiling moves before merge — because the 50.5 contract migration lands first, or any
+other migration is applied to `origin/main` ahead of Phase 42's merge — **the ledger moves
+first.** Every migration file in this phase plus every text-lock test reference to it is renamed
+to match the new numbers, in the same commit that updates this table. A text-lock test reads its
+migration by file path; a rename without a matching test update produces a silent
+zero-assertion pass — the test still runs, still goes green, and asserts nothing about the file
+that actually ships.
+
+## Open assumptions — owner-gated and platform-gated
+
+These are recorded OPEN. None are resolved by this plan.
+
+### 1. Access-log retention period (owner-gated)
+
+**Proposed default:** 30 days, matching `supabase/migrations/218_auth_diagnostic_events.sql`.
+
+**Owner:** this is an owner decision, not the planner's. Not resolved here.
+
+### 2. Lawful basis for deriving coarse location from a request IP (owner-gated)
+
+**Proposed framing:** legitimate interest in protecting unreleased material.
+
+**Owner:** a compliance question, not a technical one. Not resolved here.
+
+### 3. Whether `x-vercel-ip-country` / `x-vercel-ip-region` are populated on this Vercel plan (platform-gated)
+
+`42-RESEARCH.md` found zero in-repo usages of any `x-vercel-ip-*` header, so the coarse-location
+column this phase introduces may be unexercised at runtime if the plan does not populate these
+headers. `42-14-PLAN.md` carries the task that verifies this directly and implements graceful-
+null behaviour if the headers are absent. Not resolved here.
