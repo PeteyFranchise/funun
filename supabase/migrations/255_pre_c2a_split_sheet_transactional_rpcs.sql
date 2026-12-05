@@ -2241,6 +2241,81 @@ GRANT EXECUTE ON FUNCTION public.release_esign_mint_claim_unsent(TEXT, UUID, UUI
 COMMENT ON FUNCTION public.release_esign_mint_claim_unsent(TEXT, UUID, UUID) IS
   'Added 2026-12-03 alongside the second arm on release_esign_mint_claim, closing the Critical in CODEX-RESPONSE-261203b-completed-slice.md. Deletes a legacy split-sheet mint claim ONLY in the exact shape 255''s claim_esign_mint creates it (claim_state ''legacy_provider_pending'', provider_request_id NULL), and only when the caller''s token matches. The caller asserts by calling this, rather than the strict release, that the provider call failed BEFORE POST /submissions was attempted and therefore cannot have created or billed a submission -- a fact no predicate over this table can check, which is why it is in the name. In app/api/split-sheets/[id]/mint-envelope/route.ts the only permitted trigger is an EsignProviderError whose submissionAttempted is false. Unreachable for ''prepared'' and ''provider_in_flight'' (migration 255''s own protocol), for NULL-state blanket_agreement claims, and for any claim that already recorded a provider id, so a mistaken call cannot widen into those. This function exists because 255 also removed the legacy path''s self-healing 900 second lease for split_sheet: claim_esign_mint now returns reconcile for any non-NULL claim_state BEFORE its claimed_at age check, and the migration backfills every existing split_sheet claim to ''legacy_provider_pending'', so without an explicit release for the provably-unsent case a single failed render or template call would strand a sheet permanently.';
 
+-- ─── public.record_esign_mint_provider ──────────────────────────────────
+-- Re-declared here 2026-12-05 over migration 216's original (216's file is
+-- checksum-pinned and untouched), the same discipline claim_esign_mint and
+-- release_esign_mint_claim already use in this file.
+--
+-- WHY. 216's predicate ends `AND provider_request_id IS NULL`, which makes
+-- this function single-shot by construction: once the column is set, the
+-- UPDATE matches zero rows and it returns FALSE. That was fine while nothing
+-- retried it. On 2026-12-03 the mint route gained a retry (the P9 fix), and
+-- a retry against a single-shot function creates a new failure:
+--
+--   1. the first call COMMITS and sets provider_request_id
+--   2. its response is lost (a timeout or a connection drop after commit)
+--   3. the route reads "not recorded" and retries
+--   4. the retry matches zero rows, because the column is no longer NULL,
+--      and returns FALSE
+--   5. the route reads FALSE as "still unrecorded" and ARCHIVES a DocuSeal
+--      submission that was in fact recorded correctly
+--
+-- So the retry threw away a good mint. Found by the review archived at
+-- .planning/reviews/CODEX-RESPONSE-261205-reconciliation-authority.md and
+-- confirmed by reading 216's predicate.
+--
+-- THE FIX, and the honest bound on it. The predicate now also accepts a row
+-- that ALREADY carries this exact provider id, so a same-id retry reports
+-- success and the route stops archiving. A row carrying a DIFFERENT provider
+-- id still matches nothing and still returns FALSE -- that case means two
+-- provider objects exist for one claim and must never be papered over as
+-- success; it is a reconciliation case, not a retry.
+--
+-- provider_recorded_at is preserved with coalesce rather than re-stamped, so
+-- a retry cannot move the moment the provider object was first recorded. Same
+-- rule this slice already applies to split_sheets.all_approved_at, and for
+-- the same reason: a timestamp that answers "when did this first happen"
+-- must not be rewritten by a repeat of the same event.
+-- provider_template_id is likewise coalesced, so a retry that omits it cannot
+-- erase a value the first call stored.
+--
+-- blanket_agreement is unaffected: this function is instrument-kind agnostic
+-- and the widened arm only ever ADMITS a row the old predicate refused, so no
+-- call that succeeded before can fail now.
+CREATE OR REPLACE FUNCTION public.record_esign_mint_provider(
+  p_instrument_kind TEXT,
+  p_subject_id UUID,
+  p_claim_token UUID,
+  p_provider_request_id TEXT,
+  p_provider_template_id TEXT DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.esign_mint_claims
+  SET provider_request_id = p_provider_request_id,
+      provider_template_id = coalesce(p_provider_template_id, provider_template_id),
+      provider_recorded_at = coalesce(provider_recorded_at, NOW())
+  WHERE instrument_kind = p_instrument_kind
+    AND subject_id = p_subject_id
+    AND claim_token = p_claim_token
+    AND (provider_request_id IS NULL
+         OR provider_request_id = p_provider_request_id);
+  RETURN FOUND;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.record_esign_mint_provider(TEXT, UUID, UUID, TEXT, TEXT)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_esign_mint_provider(TEXT, UUID, UUID, TEXT, TEXT)
+  TO service_role;
+
+COMMENT ON FUNCTION public.record_esign_mint_provider(TEXT, UUID, UUID, TEXT, TEXT) IS
+  'Re-declared here 2026-12-05 over migration 216''s original (216''s file is checksum-pinned and untouched), per CODEX-RESPONSE-261205-reconciliation-authority.md. Body is 216''s verbatim, with one widened arm and two coalesces. The arm: the predicate now accepts a row that already carries this exact provider_request_id, making the call IDEMPOTENT for a same-id retry. 216''s predicate ended AND provider_request_id IS NULL, which made the function single-shot -- fine until the mint route gained a retry on 2026-12-03, after which a first call that COMMITTED but lost its response caused the retry to match zero rows, return FALSE, and the route to archive a DocuSeal submission that had in fact been recorded correctly. A row carrying a DIFFERENT provider id still returns FALSE and must stay that way: two provider objects for one claim is a reconciliation case, never a retry. The coalesces: provider_recorded_at is preserved rather than re-stamped, so a retry cannot move the moment the provider object was first recorded (the same rule this slice applies to split_sheets.all_approved_at), and provider_template_id is preserved so a retry that omits it cannot erase what the first call stored. The widened arm only ever ADMITS a row the old predicate refused, so no call that succeeded before can fail now, and blanket_agreement is unaffected since this function is instrument-kind agnostic. SECURITY DEFINER (216''s own choice, unchanged), service_role only.';
+
 -- ─── (7) all_approved_at backfill ────────────────────────────────────────
 -- Added 2026-12-03 to close a Codex Medium finding: no write path before
 -- this revision ever cleared split_sheets.all_approved_at, so a row written

@@ -526,6 +526,23 @@ async function handleLegacy(
     // Retry once: the likely cause is a transient database failure on a
     // single-statement RPC, and a retry that lands leaves the ordinary
     // reconcilable state.
+    //
+    // This retry is only safe because migration 255 re-declares
+    // record_esign_mint_provider as IDEMPOTENT for the same provider id.
+    // Migration 216's predicate ended `AND provider_request_id IS NULL`, so
+    // it was single-shot: a first call that COMMITTED but lost its response
+    // made this retry match zero rows, return false, and the archive below
+    // fire against a submission that had in fact been recorded. That was a
+    // defect this retry introduced, found in
+    // CODEX-RESPONSE-261205-reconciliation-authority.md.
+    //
+    // So read the retry's false carefully: with the widened predicate it no
+    // longer means "the write did not land". It means either nothing landed,
+    // or the claim already carries a DIFFERENT provider id -- two provider
+    // objects for one claim, which is a reconciliation case rather than
+    // something this route can resolve. Archiving THIS submission is the
+    // right move in both, since this is the one whose id we hold and the one
+    // nobody has been invited to.
     const { data: retryRecorded } = await service.rpc('record_esign_mint_provider', {
       p_instrument_kind: 'split_sheet',
       p_subject_id: id,
@@ -1334,6 +1351,23 @@ async function handleMintViaRpc(
     // Retry once: the likely cause is a transient database failure on a
     // single-statement RPC, and a retry that lands leaves the ordinary
     // reconcilable state.
+    //
+    // This retry is only safe because migration 255 re-declares
+    // record_esign_mint_provider as IDEMPOTENT for the same provider id.
+    // Migration 216's predicate ended `AND provider_request_id IS NULL`, so
+    // it was single-shot: a first call that COMMITTED but lost its response
+    // made this retry match zero rows, return false, and the archive below
+    // fire against a submission that had in fact been recorded. That was a
+    // defect this retry introduced, found in
+    // CODEX-RESPONSE-261205-reconciliation-authority.md.
+    //
+    // So read the retry's false carefully: with the widened predicate it no
+    // longer means "the write did not land". It means either nothing landed,
+    // or the claim already carries a DIFFERENT provider id -- two provider
+    // objects for one claim, which is a reconciliation case rather than
+    // something this route can resolve. Archiving THIS submission is the
+    // right move in both, since this is the one whose id we hold and the one
+    // nobody has been invited to.
     const { data: retryRecorded } = await service.rpc('record_esign_mint_provider', {
       p_instrument_kind: 'split_sheet',
       p_subject_id: id,
