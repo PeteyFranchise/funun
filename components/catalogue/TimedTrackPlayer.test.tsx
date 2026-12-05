@@ -62,9 +62,9 @@ function baseProps() {
 }
 
 // The bar row is the first `aria-hidden="true"` block, ending right before
-// the seek `<input type="range">` — isolating it keeps a "no bg-brandindigo"
-// assertion from tripping on unrelated slash-suffixed uses elsewhere in the
-// file (`bg-brandindigo/10`, `/15`, `/80`).
+// the seek `<input type="range">` — isolating it keeps a "no bg-d9ac"
+// (the doing accent) assertion from tripping on unrelated slash-suffixed
+// uses elsewhere in the file (`bg-d9ac2/15`, `bg-d9ac/80`).
 function barRow(markup: string): string {
   return markup.slice(markup.indexOf('aria-hidden="true"'), markup.indexOf('type="range"'))
 }
@@ -157,16 +157,19 @@ describe('TimedTrackPlayer', () => {
     const markup = renderToStaticMarkup(<TimedTrackPlayer {...baseProps()} peaks={distinctivePeaks} />)
     const row = barRow(markup)
     expect(row).toContain('height:42%')
-    expect(row).toContain('bg-brandindigo')
+    // The played portion of the waveform is the doing accent (d9ac) —
+    // playback progress, not any other state.
+    expect(row).toContain('bg-d9ac')
   })
 
   it('renders an honestly empty, pulsing rest state — never a fabricated shape — when no peaks exist', () => {
     const markup = renderToStaticMarkup(<TimedTrackPlayer {...baseProps()} peaks={null} />)
     const row = barRow(markup)
     expect(row).toContain('animate-pulse')
-    expect(row).toContain('bg-lavdim/20')
+    expect(row).toContain('bg-d9mu/20')
     expect(row).toContain('height:15%')
-    expect(row).not.toContain('bg-brandindigo')
+    // No real shape to play back, so the doing accent never appears.
+    expect(row).not.toContain('bg-d9ac')
   })
 
   it('treats a wrongly sized peaks array as no peaks at all, not a partial waveform', () => {
@@ -174,7 +177,7 @@ describe('TimedTrackPlayer', () => {
     const row = barRow(markup)
     expect(row).toContain('animate-pulse')
     expect(row).toContain('height:15%')
-    expect(row).not.toContain('bg-brandindigo')
+    expect(row).not.toContain('bg-d9ac')
   })
 
   it('never calls a work_version_comments record a "note" anywhere in its rendered markup', () => {
@@ -205,23 +208,28 @@ describe('TimedTrackPlayer', () => {
     const markup = renderToStaticMarkup(<TimedTrackPlayer {...baseProps()} />)
     expect(markup).toContain('Mark span')
     expect(markup).not.toContain('cursor-crosshair')
-    expect(markup).not.toContain('ring-brandfuchsia')
+    // The span-marking ring is the attention state (amber-400), and must
+    // never render until the writer actually enters span mode.
+    expect(markup).not.toContain('ring-amber-400')
     expect(markup).not.toContain('disabled=""')
   })
 
   it('renders a committed range comment as a shaded band at its true bounds with one start-only marker pill', () => {
     const span = commentFixture({ id: 'span-1', timestampMs: 45000, endTimestampMs: 52000 })
     const markup = renderToStaticMarkup(<TimedTrackPlayer {...baseProps()} initialComments={[span]} />)
-    expect(markup).toContain('bg-brandindigo/15')
-    expect((markup.match(/rounded-full border bg-card px-1 text-\[9px\] font-bold shadow-md/g) ?? []).length).toBe(1)
+    // A committed range comment is saved content from another person, so it
+    // renders in the people accent (d9ac2), never the doing accent or the
+    // attention amber.
+    expect(markup).toContain('bg-d9ac2/15')
+    expect((markup.match(/rounded-full border bg-d9sf px-1 text-\[9px\] font-bold shadow-md/g) ?? []).length).toBe(1)
     expect(markup).toContain('aria-label="Range comment, 0:45 to 0:52, 1 comment, open"')
   })
 
   it('renders no shaded band for a point comment', () => {
     const point = commentFixture({ id: 'point-1', timestampMs: 12000, endTimestampMs: null })
     const markup = renderToStaticMarkup(<TimedTrackPlayer {...baseProps()} initialComments={[point]} />)
-    expect(markup).not.toContain('bg-brandindigo/15')
-    expect((markup.match(/rounded-full border bg-card px-1 text-\[9px\] font-bold shadow-md/g) ?? []).length).toBe(1)
+    expect(markup).not.toContain('bg-d9ac2/15')
+    expect((markup.match(/rounded-full border bg-d9sf px-1 text-\[9px\] font-bold shadow-md/g) ?? []).length).toBe(1)
   })
 
   it('flags a comment carrying needsReposition:true in amber, never rose or red', () => {
@@ -233,11 +241,18 @@ describe('TimedTrackPlayer', () => {
     expect(markerSection).not.toContain('red-')
   })
 
-  it('renders the default indigo marker with no amber chip when needsReposition is false', () => {
+  it('renders the default marker in the people accent with no amber chip when needsReposition is false', () => {
     const fitting = commentFixture({ id: 'fits-1', needsReposition: false })
     const markup = renderToStaticMarkup(<TimedTrackPlayer {...baseProps()} initialComments={[fitting]} />)
-    expect(markup).toContain('border-brandindigo/70')
-    expect(markup).not.toContain('amber-400')
+    expect(markup).toContain('border-d9ac2/70')
+    // Scoped to the marker pill itself — Record over and Mark span are
+    // legitimately amber-400 elsewhere in this markup (the attention state,
+    // see the role-mapping header), and a blanket check on the whole
+    // document would trip on them for a reason that has nothing to do with
+    // this marker.
+    const markerButton = markup.match(/<button[^>]*aria-label="1 comment at 0:45, open"[^>]*>/)?.[0] ?? ''
+    expect(markerButton).not.toBe('')
+    expect(markerButton).not.toContain('amber-400')
   })
 
   it('uses the phase\'s comment vocabulary for the composer placeholder', () => {
@@ -261,17 +276,19 @@ describe('TimedTrackPlayer', () => {
 
   it('renders no pin dot when there are no pins', () => {
     const markup = renderToStaticMarkup(<TimedTrackPlayer {...baseProps()} initialPins={[]} />)
-    expect(markup).not.toContain('bg-lav/60')
+    expect(markup).not.toContain('bg-d9ink/60')
   })
 
-  it("renders a plain lavender dot for the viewer's own pin, with a private aria-label and neither accent colour", () => {
+  it("renders a plain ink dot for the viewer's own pin, with a private aria-label and neither accent colour", () => {
     const pin = pinFixture({ id: 'pin-1', timestampMs: 45000 })
     const markup = renderToStaticMarkup(<TimedTrackPlayer {...baseProps()} initialPins={[pin]} />)
     expect(markup).toContain('aria-label="Your pin at 0:45"')
     const dot = pinButtonMarkup(markup, 'Your pin at 0:45')
-    expect(dot).toContain('bg-lav/60')
-    expect(dot).not.toContain('brandindigo')
-    expect(dot).not.toContain('brandfuchsia')
+    expect(dot).toContain('bg-d9ink/60')
+    // Neither the doing/people accents (d9ac, d9ac2 both share the "d9ac"
+    // substring) nor the attention amber — a pin is deliberately plain.
+    expect(dot).not.toContain('d9ac')
+    expect(dot).not.toContain('amber-400')
   })
 
   it('offers exactly two pin actions — turn into a comment, or remove — with no confirmation dialog', () => {

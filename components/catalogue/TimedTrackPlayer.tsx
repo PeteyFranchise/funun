@@ -31,6 +31,58 @@ import type {
   WorkVersionPinView,
 } from '@/types/catalogue'
 
+// ─── d9 role mapping (42-21) ─────────────────────────────────────────
+// This file wears the d9 tokens from tailwind.config.ts (42-04). Mapped by
+// role, not by renaming the old token in place — see 42-21-SUMMARY.md for
+// the fuller rationale. Plans 22-26 reuse this table rather than re-deriving
+// it.
+//
+//   doing / playback (d9ac)      — played waveform fill, the playhead line,
+//                                   the active playback-speed chip, the play
+//                                   button's hover ring, the active loop
+//                                   toggle. Everything that is the sound
+//                                   actually moving.
+//   people / content (d9ac2)     — the @mention highlight inside a comment,
+//                                   the comment-author initials circle, the
+//                                   committed (saved) comment band on the
+//                                   waveform, and the default comment marker
+//                                   pill. All four render another person's
+//                                   authored content, never an action you
+//                                   take.
+//   attention (amber-400)        — span-marking (the ring, the drag band,
+//                                   the Mark span control) and record-over
+//                                   (the link and its active chip). NOT
+//                                   d9ac and NOT d9ac2 (D-27: both are
+//                                   semantic, neither is free). This file
+//                                   already uses amber-400 for its "needs
+//                                   reposition" hygiene flag on a marker —
+//                                   span-marking and record-over join that
+//                                   same attention vocabulary rather than
+//                                   inventing a second one, and the two
+//                                   never render in the same spot. The
+//                                   warm-test (2026-12-05 palette
+//                                   deliberation) measured amber-400
+//                                   (#fbbf24) 14.7 degrees from the doing
+//                                   accent with a 9-point luminance gap —
+//                                   the largest separation of any warm
+//                                   candidate tested. The other tested
+//                                   candidate, earnings teal (#2dd4bf), is
+//                                   disqualified for this use by the same
+//                                   deliberation's own rule: "never for a
+//                                   chip" — and the record-over button
+//                                   (line ~1048) renders as a filled chip.
+//   the primary action            — ink inversion (bg-d9ink / text-d9bg),
+//                                   not an accent fill. Matches d9.css's own
+//                                   primary button. No gradient remains.
+//   everything else (text-d9ink   — generic links, buttons and labels that
+//     / text-d9mu)                 are neither playback, nor another
+//                                   person's content, nor a modal state:
+//                                   Save name, Reply, Resolve thread, Turn
+//                                   into a comment, Make working, Lyric
+//                                   Lift, Pin, Download, Archive. d9 has
+//                                   only two accents; giving every small
+//                                   link one of them would blur the two
+//                                   that actually carry meaning.
 type TimedTrackPlayerProps = {
   workId: string
   versionId: string
@@ -87,11 +139,11 @@ function CommentText({ comment }: { comment: WorkVersionCommentView }) {
   const handles = new Set(comment.mentioned.map(person => person.handle?.toLowerCase()).filter(Boolean))
   const parts = comment.body.split(/(@[A-Za-z0-9]+(?:[_-][A-Za-z0-9]+)*)/g)
   return (
-    <p className="whitespace-pre-wrap text-[11px] leading-5 text-lav">
+    <p className="whitespace-pre-wrap text-[11px] leading-5 text-d9ink">
       {parts.map((part, index) => {
         const handle = part.startsWith('@') ? part.slice(1).toLowerCase() : null
         return handle && handles.has(handle) ? (
-          <span key={`${part}-${index}`} className="font-semibold text-brandindigo">{part}</span>
+          <span key={`${part}-${index}`} className="font-semibold text-d9ac2">{part}</span>
         ) : <span key={`${part}-${index}`}>{part}</span>
       })}
     </p>
@@ -749,7 +801,7 @@ export function TimedTrackPlayer({
     <div
       ref={playerRef}
       onPointerDownCapture={() => claimActivePlayer(versionId)}
-      className="rounded-[11px] border border-hair bg-card px-3 py-3"
+      className="rounded-[11px] border border-d9hair bg-d9sf px-3 py-3"
     >
       <audio
         ref={audioRef}
@@ -784,14 +836,14 @@ export function TimedTrackPlayer({
       />
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-white">
+          <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-d9ink">
             <span className="truncate">{display} {description}</span>
-            {isWorking && <span className="rounded-full border border-brandindigo/50 bg-brandindigo/10 px-2 py-0.5 text-[8px] uppercase tracking-[.1em] text-brandindigo">Working take</span>}
+            {isWorking && <span className="rounded-full border border-d9hair bg-d9sf px-2 py-0.5 text-[8px] uppercase tracking-[.1em] text-d9ink">Working take</span>}
           </p>
-          <span className="mt-0.5 flex items-center gap-1 text-[9px] text-lavdim">
+          <span className="mt-0.5 flex items-center gap-1 text-[9px] text-d9mu">
             {isAiTagged ? <span>AI noted ·</span> : null}
             {roots.length > 0 ? (
-              <button type="button" onClick={viewNotes} className="font-semibold text-brandindigo underline decoration-brandindigo/40 underline-offset-2 hover:text-white">
+              <button type="button" onClick={viewNotes} className="font-semibold text-d9ink underline decoration-d9ink/40 underline-offset-2 hover:opacity-70">
                 View {visibleNoteCount} {unresolvedCount > 0 ? 'unresolved ' : ''}{visibleNoteCount === 1 ? 'comment' : 'comments'}
               </button>
             ) : <span>0 unresolved comments</span>}
@@ -801,14 +853,14 @@ export function TimedTrackPlayer({
           {/* D-17/D-18: matches VersionComparisonPanel's control exactly —
               same container classes, one real button per PLAYBACK_SPEEDS
               entry, same active/inactive treatment, aria-pressed on each. */}
-          <div className="flex items-center gap-1 rounded-full border border-hairstrong bg-card2 p-0.5 text-[9px]" role="group" aria-label="Playback speed">
+          <div className="flex items-center gap-1 rounded-full border border-d9hair bg-d9sf p-0.5 text-[9px]" role="group" aria-label="Playback speed">
             {PLAYBACK_SPEEDS.map(step => (
               <button
                 key={step}
                 type="button"
                 onClick={() => selectSpeed(step)}
                 aria-pressed={speed === step}
-                className={`rounded-full px-2 py-1 font-semibold ${speed === step ? 'bg-brandindigo text-ink font-bold' : 'text-lavdim hover:text-white'}`}
+                className={`rounded-full px-2 py-1 font-semibold ${speed === step ? 'bg-d9ac text-d9bg font-bold' : 'text-d9mu hover:text-d9ink'}`}
               >
                 {step}×
               </button>
@@ -818,7 +870,7 @@ export function TimedTrackPlayer({
             type="button"
             onClick={() => void togglePlayback()}
             aria-label={`${playing ? 'Pause' : 'Play'} ${display}`}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-hairstrong bg-card2 text-[12px] text-white hover:border-brandindigo"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-d9hair bg-d9sf text-[12px] text-d9ink hover:border-d9ac"
           >
             {playing ? 'Ⅱ' : '▶'}
           </button>
@@ -826,17 +878,17 @@ export function TimedTrackPlayer({
       </div>
 
       {renaming && onRename && (
-        <div className="mt-3 rounded-[8px] border border-hair bg-card2 p-2.5">
-          <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim">Take name<input autoFocus type="text" value={labelDraft} maxLength={200} placeholder="Hook idea, Maya’s favorite…" onChange={event => setLabelDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void saveTakeName(); if (event.key === 'Escape') setRenaming(false) }} className="mt-1.5 w-full rounded-[8px] border border-hairstrong bg-card px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-white outline-none placeholder:text-lavdim focus:border-brandindigo" /></label>
+        <div className="mt-3 rounded-[8px] border border-d9hair bg-d9sf p-2.5">
+          <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu">Take name<input autoFocus type="text" value={labelDraft} maxLength={200} placeholder="Hook idea, Maya’s favorite…" onChange={event => setLabelDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void saveTakeName(); if (event.key === 'Escape') setRenaming(false) }} className="mt-1.5 w-full rounded-[8px] border border-d9hair bg-d9sf px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-d9ink outline-none placeholder:text-d9mu focus:border-d9ink" /></label>
           <div className="mt-2 flex items-center justify-end gap-3">
-            <button type="button" disabled={takeSaving} onClick={() => { setLabelDraft(label ?? ''); setRenaming(false) }} className="text-[9px] text-lavdim hover:text-white disabled:opacity-40">Cancel</button>
-            <button type="button" disabled={takeSaving} onClick={() => void saveTakeName()} className="text-[9px] font-semibold text-brandindigo hover:text-white disabled:opacity-40">{takeSaving ? 'Saving…' : labelDraft.trim() ? 'Save name' : 'Clear name'}</button>
+            <button type="button" disabled={takeSaving} onClick={() => { setLabelDraft(label ?? ''); setRenaming(false) }} className="text-[9px] text-d9mu hover:text-d9ink disabled:opacity-40">Cancel</button>
+            <button type="button" disabled={takeSaving} onClick={() => void saveTakeName()} className="text-[9px] font-semibold text-d9ink hover:opacity-70 disabled:opacity-40">{takeSaving ? 'Saving…' : labelDraft.trim() ? 'Save name' : 'Clear name'}</button>
           </div>
         </div>
       )}
 
       <div
-        className={`relative mt-3 h-[58px]${spanMode ? ' ring-2 ring-brandfuchsia/50' : ''}`}
+        className={`relative mt-3 h-[58px]${spanMode ? ' ring-2 ring-amber-400/50' : ''}`}
         aria-label={`Timeline for ${display}`}
       >
         {/* At the `sm` breakpoint and above the hairline gap is exactly the
@@ -846,11 +898,11 @@ export function TimedTrackPlayer({
             overflow-hidden would silently clip the tail of every take on a
             phone. Mobile is a primary case for this surface, so the
             hairline collapses (gap-0) below `sm` rather than the take. */}
-        {/* Committed range-comment bands render underneath the bars — indigo
-            means "a saved comment," never "currently marking" (that's
-            fuchsia, see the in-progress/pending band below). One marker
-            pill per span, at its start, is rendered later in markerGroups —
-            no separate end-marker here. */}
+        {/* Committed range-comment bands render underneath the bars — the
+            people accent (d9ac2) means "a saved comment," never "currently
+            marking" (that's the attention amber, see the in-progress/pending
+            band below). One marker pill per span, at its start, is rendered
+            later in markerGroups — no separate end-marker here. */}
         {roots
           .filter((comment): comment is WorkVersionCommentView & { endTimestampMs: number } => comment.endTimestampMs != null)
           .map(comment => {
@@ -859,7 +911,7 @@ export function TimedTrackPlayer({
               <span
                 key={`span-${comment.id}`}
                 aria-hidden="true"
-                className="pointer-events-none absolute top-0 h-9 border-x border-brandindigo/40 bg-brandindigo/15"
+                className="pointer-events-none absolute top-0 h-9 border-x border-d9ac2/40 bg-d9ac2/15"
                 style={{ left: `${geometry.leftPercent}%`, width: `${geometry.widthPercent}%` }}
               />
             )
@@ -872,7 +924,7 @@ export function TimedTrackPlayer({
             ? drawnPeaks.map((height, index) => (
                 <span
                   key={index}
-                  className={`min-w-px flex-1 rounded-full ${index / drawnPeaks.length <= positionMs / effectiveDurationMs ? 'bg-brandindigo' : 'bg-lavdim/35'}`}
+                  className={`min-w-px flex-1 rounded-full ${index / drawnPeaks.length <= positionMs / effectiveDurationMs ? 'bg-d9ac' : 'bg-d9mu/35'}`}
                   style={{ height: `${height}%` }}
                 />
               ))
@@ -883,7 +935,7 @@ export function TimedTrackPlayer({
               Array.from({ length: PEAKS_BAR_COUNT }, (_, index) => (
                 <span
                   key={index}
-                  className="min-w-px flex-1 rounded-full bg-lavdim/20"
+                  className="min-w-px flex-1 rounded-full bg-d9mu/20"
                   style={{ height: `${REST_BAR_HEIGHT_PERCENT}%` }}
                 />
               ))}
@@ -914,14 +966,14 @@ export function TimedTrackPlayer({
         {dragBand && dragBandGeometry && (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-0 h-9 border-x border-brandfuchsia/60 ${pendingSpan && !spanMode ? 'bg-brandfuchsia/25' : 'bg-brandfuchsia/20'}`}
+            className={`pointer-events-none absolute top-0 h-9 border-x border-amber-400/60 ${pendingSpan && !spanMode ? 'bg-amber-400/25' : 'bg-amber-400/20'}`}
             style={{ left: `${dragBandGeometry.leftPercent}%`, width: `${dragBandGeometry.widthPercent}%` }}
           />
         )}
         {selectedRoot ? (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 h-9 w-px bg-brandindigo/80"
+            className="pointer-events-none absolute top-0 h-9 w-px bg-d9ac/80"
             style={{ left: `${Math.max(1, Math.min(99, (selectedRoot.timestampMs / effectiveDurationMs) * 100))}%` }}
           />
         ) : null}
@@ -941,13 +993,13 @@ export function TimedTrackPlayer({
             ? `Range comment, ${formatTrackTimestamp(rangeComment.timestampMs)} to ${formatTrackTimestamp(rangeComment.endTimestampMs!)}, ${group.comments.length} ${commentWord}, ${groupStateWord}`
             : `${group.comments.length} ${commentWord} at ${formatTrackTimestamp(group.timestampMs)}, ${groupStateWord}`
           // D-07: a carried comment whose in-point no longer fits this take
-          // recolors amber instead of indigo — hygiene, warmer than legal,
-          // never the rose/red reserved for genuine errors.
+          // recolors amber instead of the people accent (d9ac2) — hygiene,
+          // warmer than legal, never the rose/red reserved for genuine errors.
           const isFlagged = group.comments.some(comment => comment.needsReposition)
           const isSelected = group.comments.some(comment => comment.id === selectedRootId)
-          const toneClass = isFlagged ? 'border-amber-400/70 text-amber-400' : 'border-brandindigo/70 text-brandindigo'
+          const toneClass = isFlagged ? 'border-amber-400/70 text-amber-400' : 'border-d9ac2/70 text-d9ac2'
           const selectedClass = isSelected
-            ? (isFlagged ? 'ring-2 ring-amber-400/30' : 'text-white ring-2 ring-brandindigo/30')
+            ? (isFlagged ? 'ring-2 ring-amber-400/30' : 'text-d9ink ring-2 ring-d9ac2/30')
             : ''
           return (
             <button
@@ -958,17 +1010,17 @@ export function TimedTrackPlayer({
                 selectComment(group.comments[(selectedInGroup + 1) % group.comments.length]!)
               }}
               aria-label={label}
-              className={`absolute top-7 flex min-h-5 min-w-5 -translate-x-1/2 items-center justify-center rounded-full border bg-card px-1 text-[9px] font-bold shadow-md ${toneClass} ${selectedClass}`}
+              className={`absolute top-7 flex min-h-5 min-w-5 -translate-x-1/2 items-center justify-center rounded-full border bg-d9sf px-1 text-[9px] font-bold shadow-md ${toneClass} ${selectedClass}`}
               style={{ left: `${Math.max(1, Math.min(99, (group.timestampMs / effectiveDurationMs) * 100))}%` }}
             >
               {group.comments.length}
             </button>
           )
         })}
-        {/* Private pins (D-10, D-11, D-12, D-13): a plain lavender dot, no
+        {/* Private pins (D-10, D-11, D-12, D-13): a plain ink dot, no
             border, no pill, no count badge — a pin uses neither accent
-            colour, because it is neither a saved comment (indigo) nor a
-            live authoring mode (fuchsia). Positioned at `top-8`, not the
+            colour, because it is neither a saved comment (d9ac2) nor a
+            live authoring/attention mode (amber). Positioned at `top-8`, not the
             UI-SPEC's literal `bottom-1`: inside this component's existing
             58px timeline container the bottom edge is already occupied by
             the elapsed/duration timestamps below, so `bottom-1` would sit a
@@ -984,7 +1036,7 @@ export function TimedTrackPlayer({
                 type="button"
                 onClick={() => setSelectedPinId(current => (current === pin.id ? null : pin.id))}
                 aria-label={`Your pin at ${formatTrackTimestamp(pin.timestampMs)}`}
-                className="absolute top-8 h-1.5 w-1.5 -translate-x-1/2 rounded-full border-0 bg-lav/60 p-0"
+                className="absolute top-8 h-1.5 w-1.5 -translate-x-1/2 rounded-full border-0 bg-d9ink/60 p-0"
                 style={{ left: `${pinLeftPercent}%` }}
               />
               {/* Not a thread — a pin has no thread. Exactly two actions,
@@ -993,20 +1045,20 @@ export function TimedTrackPlayer({
               {selectedPinId === pin.id && (
                 <div
                   ref={pinPopoverRef}
-                  className="absolute top-8 z-10 mt-3 flex -translate-x-1/2 flex-col gap-1 rounded-[8px] border border-hairstrong bg-card2 p-2 text-[9px]"
+                  className="absolute top-8 z-10 mt-3 flex -translate-x-1/2 flex-col gap-1 rounded-[8px] border border-d9hair bg-d9sf p-2 text-[9px]"
                   style={{ left: `${pinLeftPercent}%` }}
                 >
                   <button
                     type="button"
                     onClick={() => beginPromotePin(pin)}
-                    className="text-left font-semibold text-brandindigo hover:text-white"
+                    className="text-left font-semibold text-d9ink hover:opacity-70"
                   >
                     Turn into a comment
                   </button>
                   <button
                     type="button"
                     onClick={() => { setSelectedPinId(null); void deletePin(pin.id) }}
-                    className="text-left text-lavdim hover:text-white"
+                    className="text-left text-d9mu hover:text-d9ink"
                   >
                     Remove pin
                   </button>
@@ -1015,7 +1067,7 @@ export function TimedTrackPlayer({
             </Fragment>
           )
         })}
-        <div className="absolute inset-x-0 bottom-0 flex justify-between text-[9px] text-lavdim">
+        <div className="absolute inset-x-0 bottom-0 flex justify-between text-[9px] text-d9mu">
           <span>{formatTrackTimestamp(positionMs)}</span>
           <span>{formatTrackTimestamp(effectiveDurationMs)}</span>
         </div>
@@ -1024,20 +1076,20 @@ export function TimedTrackPlayer({
           no physical keyboard to discover, so no help panel is in scope.
           Naming all four bindings here is what makes them discoverable
           without teaching them. */}
-      <p className="hidden sm:block mt-1 text-[9px] text-lavdim">
+      <p className="hidden sm:block mt-1 text-[9px] text-d9mu">
         Space play/pause · ← → seek 5s · ⇧← ⇧→ nudge 1s · [ ] comments
       </p>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-hair pt-2">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-d9hair pt-2">
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={toggleCommentsPanel}
-            className="text-[10px] font-semibold text-brandindigo hover:text-white"
+            className="text-[10px] font-semibold text-d9ink hover:opacity-70"
           >
             {open ? 'Hide comments' : `Comment at ${formatTrackTimestamp(positionMs)}`}
           </button>
-          <button type="button" onClick={onRecordOver} className="text-[10px] font-semibold text-brandfuchsia hover:text-white">
+          <button type="button" onClick={onRecordOver} className="text-[10px] font-semibold text-amber-400 hover:opacity-70">
             {recordOverLabel}
           </button>
           <button
@@ -1045,8 +1097,8 @@ export function TimedTrackPlayer({
             onClick={() => (spanMode ? exitSpanMode() : enterSpanMode())}
             aria-pressed={spanMode}
             className={spanMode
-              ? 'inline-flex min-h-[44px] items-center justify-center rounded-full bg-brandfuchsia px-2 py-1 text-[9px] font-bold text-ink sm:min-h-0'
-              : 'inline-flex min-h-[44px] items-center text-[10px] font-semibold text-brandfuchsia hover:text-white sm:min-h-0'}
+              ? 'inline-flex min-h-[44px] items-center justify-center rounded-full bg-amber-400 px-2 py-1 text-[9px] font-bold text-d9bg sm:min-h-0'
+              : 'inline-flex min-h-[44px] items-center text-[10px] font-semibold text-amber-400 hover:opacity-70 sm:min-h-0'}
           >
             {spanMode ? (
               <>Marking span<span className="hidden sm:inline"> — Esc to exit</span></>
@@ -1057,14 +1109,14 @@ export function TimedTrackPlayer({
               <button
                 type="button"
                 onClick={confirmSpan}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-grad px-3 text-[10px] font-bold text-white sm:min-h-0 sm:px-2 sm:py-1"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-d9ink px-3 text-[10px] font-bold text-d9bg sm:min-h-0 sm:px-2 sm:py-1"
               >
                 Confirm span
               </button>
               <button
                 type="button"
                 onClick={cancelSpan}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-hairstrong px-3 text-[10px] text-lavdim hover:text-white sm:min-h-0 sm:border-0 sm:px-0 sm:py-0"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-d9hair px-3 text-[10px] text-d9mu hover:text-d9ink sm:min-h-0 sm:border-0 sm:px-0 sm:py-0"
               >
                 Cancel
               </button>
@@ -1075,28 +1127,28 @@ export function TimedTrackPlayer({
                 low-ceremony, and it is never a waveform tap, which is
                 reserved for seeking (same hard constraint comments already
                 live under). */}
-            <button type="button" onClick={() => void dropPin()} className="text-[10px] text-lavdim hover:text-brandindigo">
+            <button type="button" onClick={() => void dropPin()} className="text-[10px] text-d9mu hover:text-d9ink">
               Pin
             </button>
             {!pinsCoachmarkDismissed && (
-              <span className="flex items-center gap-1.5 rounded-full border border-hairstrong bg-card2 px-2 py-1 text-[9px] text-lavdim">
+              <span className="flex items-center gap-1.5 rounded-full border border-d9hair bg-d9sf px-2 py-1 text-[9px] text-d9mu">
                 Pins are private — only you can see them.
-                <button type="button" onClick={dismissPinsCoachmark} aria-label="Dismiss pins privacy note" className="text-lavdim hover:text-white">✕</button>
+                <button type="button" onClick={dismissPinsCoachmark} aria-label="Dismiss pins privacy note" className="text-d9mu hover:text-d9ink">✕</button>
               </span>
             )}
           </span>
           {onPullLyrics && (
-            <button type="button" onClick={onPullLyrics} aria-label={`Use Lyric Lift to pull lyrics from ${display}`} className="text-[10px] font-semibold text-brandindigo hover:text-white">
+            <button type="button" onClick={onPullLyrics} aria-label={`Use Lyric Lift to pull lyrics from ${display}`} className="text-[10px] font-semibold text-d9ink hover:opacity-70">
               Lyric Lift
             </button>
           )}
-          {downloadUrl && <a href={downloadUrl} download aria-label={`Download ${display} ${description}`} className="text-[10px] text-lavdim hover:text-white">Download</a>}
-          {onRename && <button type="button" disabled={takeSaving} onClick={() => { setTakeError(null); setRenaming(current => !current) }} className="text-[10px] text-lavdim hover:text-white disabled:opacity-40">Name</button>}
-          {!isWorking && onMakeWorking && <button type="button" disabled={takeSaving} onClick={() => void makeWorkingTake()} className="text-[10px] text-lavdim hover:text-brandindigo disabled:opacity-40">Make working</button>}
-          {onArchive && <button type="button" onClick={() => void onArchive()} className="text-[10px] text-lavdim hover:text-white">Archive</button>}
+          {downloadUrl && <a href={downloadUrl} download aria-label={`Download ${display} ${description}`} className="text-[10px] text-d9mu hover:text-d9ink">Download</a>}
+          {onRename && <button type="button" disabled={takeSaving} onClick={() => { setTakeError(null); setRenaming(current => !current) }} className="text-[10px] text-d9mu hover:text-d9ink disabled:opacity-40">Name</button>}
+          {!isWorking && onMakeWorking && <button type="button" disabled={takeSaving} onClick={() => void makeWorkingTake()} className="text-[10px] text-d9mu hover:text-d9ink disabled:opacity-40">Make working</button>}
+          {onArchive && <button type="button" onClick={() => void onArchive()} className="text-[10px] text-d9mu hover:text-d9ink">Archive</button>}
           <TakeMarkerExport workId={workId} versionId={versionId} />
         </div>
-        {roots.length > 0 && <span className="text-[9px] text-lavdim">Click a marker to open its thread</span>}
+        {roots.length > 0 && <span className="text-[9px] text-d9mu">Click a marker to open its thread</span>}
       </div>
       {takeError && <p role="alert" className="mt-2 text-[10px] text-red-300">{takeError}</p>}
       {/* A take with simply no peaks yet shows no error at all — that state
@@ -1105,15 +1157,15 @@ export function TimedTrackPlayer({
       {waveformError && <p role="alert" className="mt-2 text-[10px] text-red-300">{waveformError}</p>}
 
       {isLatest && carryOffer && (
-        <div className="mt-3 border-t border-hair pt-3">
-          <p className="text-[11px] font-semibold text-white">Bring comments forward from {carryOffer.sourceVersionDisplay}?</p>
-          <p className="mt-1 text-[10px] leading-4 text-lavdim">Choose unresolved comments to copy here, or start this take fresh. Nothing moves automatically.</p>
+        <div className="mt-3 border-t border-d9hair pt-3">
+          <p className="text-[11px] font-semibold text-d9ink">Bring comments forward from {carryOffer.sourceVersionDisplay}?</p>
+          <p className="mt-1 text-[10px] leading-4 text-d9mu">Choose unresolved comments to copy here, or start this take fresh. Nothing moves automatically.</p>
           {!reviewingCarry ? (
             <div className="mt-2 flex flex-wrap gap-3">
-              <button type="button" onClick={() => setReviewingCarry(true)} className="text-[10px] font-semibold text-brandindigo hover:text-white">
+              <button type="button" onClick={() => setReviewingCarry(true)} className="text-[10px] font-semibold text-d9ink hover:opacity-70">
                 Review {carryOffer.comments.length} {carryOffer.comments.length === 1 ? 'comment' : 'comments'}
               </button>
-              <button type="button" disabled={saving} onClick={() => void saveCarryChoice([])} className="text-[10px] text-lavdim hover:text-white disabled:opacity-50">
+              <button type="button" disabled={saving} onClick={() => void saveCarryChoice([])} className="text-[10px] text-d9mu hover:text-d9ink disabled:opacity-50">
                 Start fresh
               </button>
             </div>
@@ -1129,7 +1181,7 @@ export function TimedTrackPlayer({
                   ? clampCarriedSpan({ startMs: comment.timestampMs, endMs: comment.endTimestampMs, targetDurationMs: carryTargetDurationMs })
                   : null
                 return (
-                  <label key={comment.id} className="flex cursor-pointer items-start gap-2 rounded-[9px] border border-hair bg-card2 px-2.5 py-2">
+                  <label key={comment.id} className="flex cursor-pointer items-start gap-2 rounded-[9px] border border-d9hair bg-d9sf px-2.5 py-2">
                     <input
                       type="checkbox"
                       checked={selectedCarryIds.includes(comment.id)}
@@ -1138,8 +1190,8 @@ export function TimedTrackPlayer({
                         : current.filter(id => id !== comment.id))}
                       className="mt-0.5"
                     />
-                    <span className="min-w-0 text-[10px] leading-4 text-lav">
-                      <b className={needsReposition ? 'text-amber-400' : 'text-white'}>{formatTrackTimestamp(comment.timestampMs)}</b> · {comment.body}
+                    <span className="min-w-0 text-[10px] leading-4 text-d9ink">
+                      <b className={needsReposition ? 'text-amber-400' : 'text-d9ink'}>{formatTrackTimestamp(comment.timestampMs)}</b> · {comment.body}
                       {needsReposition && (
                         <span className="mt-1 block text-[9px] text-amber-400">
                           Needs a new position in this take
@@ -1153,10 +1205,10 @@ export function TimedTrackPlayer({
                 )
               })}
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <button type="button" disabled={saving} onClick={() => void saveCarryChoice(selectedCarryIds)} className="text-[10px] font-semibold text-brandindigo hover:text-white disabled:opacity-50">
+                <button type="button" disabled={saving} onClick={() => void saveCarryChoice(selectedCarryIds)} className="text-[10px] font-semibold text-d9ink hover:opacity-70 disabled:opacity-50">
                   {saving ? 'Copying…' : `Carry ${selectedCarryIds.length} selected`}
                 </button>
-                <button type="button" disabled={saving} onClick={() => setReviewingCarry(false)} className="text-[10px] text-lavdim hover:text-white disabled:opacity-50">Cancel</button>
+                <button type="button" disabled={saving} onClick={() => setReviewingCarry(false)} className="text-[10px] text-d9mu hover:text-d9ink disabled:opacity-50">Cancel</button>
               </div>
             </div>
           )}
@@ -1164,19 +1216,19 @@ export function TimedTrackPlayer({
       )}
 
       {open && (
-        <div className="mt-3 border-t border-hair pt-3">
+        <div className="mt-3 border-t border-d9hair pt-3">
           {loading ? (
-            <p className="text-[10px] text-lavdim">Loading comments…</p>
+            <p className="text-[10px] text-d9mu">Loading comments…</p>
           ) : selectedRoot ? (
             <div className="space-y-2">
-              <div className={`rounded-[9px] border border-hairstrong bg-card2 p-2.5 ${selectedRoot.resolvedAt ? 'opacity-70' : ''}`}>
-                <div className="mb-2 flex items-center justify-between gap-3 border-b border-hair pb-2 text-[9px] text-lavdim">
+              <div className={`rounded-[9px] border border-d9hair bg-d9sf p-2.5 ${selectedRoot.resolvedAt ? 'opacity-70' : ''}`}>
+                <div className="mb-2 flex items-center justify-between gap-3 border-b border-d9hair pb-2 text-[9px] text-d9mu">
                   <span>Comment {selectedRootIndex + 1} of {roots.length}</span>
                   <span className="flex items-center gap-3">
                     {roots.length > 1 && (
                       <>
-                        <button type="button" onClick={() => stepSelectedNote(-1)} className="font-semibold hover:text-white">← Previous</button>
-                        <button type="button" onClick={() => stepSelectedNote(1)} className="font-semibold hover:text-white">Next →</button>
+                        <button type="button" onClick={() => stepSelectedNote(-1)} className="font-semibold hover:text-d9ink">← Previous</button>
+                        <button type="button" onClick={() => stepSelectedNote(1)} className="font-semibold hover:text-d9ink">Next →</button>
                       </>
                     )}
                     {/* Opening a range comment always plays its span once
@@ -1187,7 +1239,7 @@ export function TimedTrackPlayer({
                       type="button"
                       onClick={() => setLoopEnabled(current => !current)}
                       aria-pressed={loopEnabled}
-                      className={loopEnabled ? 'font-semibold text-brandindigo' : 'text-lavdim hover:text-white'}
+                      className={loopEnabled ? 'font-semibold text-d9ac' : 'text-d9mu hover:text-d9ink'}
                     >
                       Loop ⟲
                     </button>
@@ -1195,16 +1247,16 @@ export function TimedTrackPlayer({
                 </div>
                 <div className="flex items-start justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brandindigo/15 text-[9px] font-bold text-brandindigo">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-d9ac2/15 text-[9px] font-bold text-d9ac2">
                       {initials(selectedRoot.author?.name ?? 'Former member')}
                     </span>
                     <span className="min-w-0">
-                      <b className="block truncate text-[10px] text-white">{selectedRoot.author?.name ?? 'Former member'}</b>
-                      <span className="text-[9px] text-lavdim">{formatTrackTimestamp(selectedRoot.timestampMs)} · {formatDate(selectedRoot.createdAt)}</span>
+                      <b className="block truncate text-[10px] text-d9ink">{selectedRoot.author?.name ?? 'Former member'}</b>
+                      <span className="text-[9px] text-d9mu">{formatTrackTimestamp(selectedRoot.timestampMs)} · {formatDate(selectedRoot.createdAt)}</span>
                     </span>
                   </span>
                   {selectedRoot.carriedFromVersionDisplay && (
-                    <span className="shrink-0 rounded-full border border-hair px-2 py-1 text-[8px] text-lavdim">Carried from {selectedRoot.carriedFromVersionDisplay}</span>
+                    <span className="shrink-0 rounded-full border border-d9hair px-2 py-1 text-[8px] text-d9mu">Carried from {selectedRoot.carriedFromVersionDisplay}</span>
                   )}
                   {selectedRoot.needsReposition && (
                     <span className="shrink-0 rounded-full border border-amber-400/70 px-2 py-1 text-[8px] text-amber-400">Needs a new position in this take</span>
@@ -1212,38 +1264,38 @@ export function TimedTrackPlayer({
                 </div>
                 <div className="mt-2"><CommentText comment={selectedRoot} /></div>
                 <MicroReactionBar workId={workId} source="audio" noteId={selectedRoot.id} reactions={selectedRoot.reactions ?? []} onChanged={() => void loadComments()} />
-                <div className="mt-2 flex flex-wrap gap-3 border-t border-hair pt-2">
+                <div className="mt-2 flex flex-wrap gap-3 border-t border-d9hair pt-2">
                   {!selectedRoot.resolvedAt && (
-                    <button type="button" onClick={() => { setPendingSpan(null); setReplyingToId(selectedRoot.id) }} className="text-[9px] text-lavdim hover:text-white">Reply</button>
+                    <button type="button" onClick={() => { setPendingSpan(null); setReplyingToId(selectedRoot.id) }} className="text-[9px] text-d9mu hover:text-d9ink">Reply</button>
                   )}
                   {selectedRoot.needsReposition && selectedRoot.endTimestampMs != null && (
-                    <button type="button" onClick={() => repositionComment(selectedRoot)} className="text-[9px] font-semibold text-amber-400 hover:text-white">Reposition</button>
+                    <button type="button" onClick={() => repositionComment(selectedRoot)} className="text-[9px] font-semibold text-amber-400 hover:text-d9ink">Reposition</button>
                   )}
                   {selectedRoot.canResolve && (
-                    <button type="button" disabled={saving} onClick={() => void setResolved(selectedRoot, !selectedRoot.resolvedAt)} className="text-[9px] font-semibold text-brandindigo hover:text-white disabled:opacity-50">
+                    <button type="button" disabled={saving} onClick={() => void setResolved(selectedRoot, !selectedRoot.resolvedAt)} className="text-[9px] font-semibold text-d9ink hover:opacity-70 disabled:opacity-50">
                       {selectedRoot.resolvedAt ? 'Reopen thread' : 'Resolve thread'}
                     </button>
                   )}
                 </div>
               </div>
               {replies.map(reply => (
-                <div key={reply.id} className="ml-4 rounded-[9px] border border-hair bg-card2/70 p-2.5">
-                  <p className="text-[9px] text-lavdim"><b className="text-white">{reply.author?.name ?? 'Former member'}</b> · {formatDate(reply.createdAt)}</p>
+                <div key={reply.id} className="ml-4 rounded-[9px] border border-d9hair bg-d9sf/70 p-2.5">
+                  <p className="text-[9px] text-d9mu"><b className="text-d9ink">{reply.author?.name ?? 'Former member'}</b> · {formatDate(reply.createdAt)}</p>
                   <div className="mt-1"><CommentText comment={reply} /></div>
                   <MicroReactionBar workId={workId} source="audio" noteId={reply.id} reactions={reply.reactions ?? []} onChanged={() => void loadComments()} />
                 </div>
               ))}
             </div>
           ) : roots.length > 0 ? (
-            <p className="text-[10px] text-lavdim">Choose a marker, or leave a new comment at {formatTrackTimestamp(positionMs)}.</p>
+            <p className="text-[10px] text-d9mu">Choose a marker, or leave a new comment at {formatTrackTimestamp(positionMs)}.</p>
           ) : (
-            <p className="text-[10px] text-lavdim">No timed comments yet. Play or seek to the moment you want to discuss.</p>
+            <p className="text-[10px] text-d9mu">No timed comments yet. Play or seek to the moment you want to discuss.</p>
           )}
 
           {replyingToId && (
-            <div className="mt-3 flex items-center justify-between gap-2 text-[9px] text-lavdim">
+            <div className="mt-3 flex items-center justify-between gap-2 text-[9px] text-d9mu">
               <span>Replying to the comment at {formatTrackTimestamp(selectedRoot?.timestampMs ?? positionMs)}</span>
-              <button type="button" onClick={() => setReplyingToId(null)} className="hover:text-white">Cancel reply</button>
+              <button type="button" onClick={() => setReplyingToId(null)} className="hover:text-d9ink">Cancel reply</button>
             </div>
           )}
           <textarea
@@ -1255,20 +1307,20 @@ export function TimedTrackPlayer({
             rows={2}
             maxLength={2000}
             placeholder={replyingToId ? 'Reply to this thread' : `Leave a comment at ${formatTrackTimestamp(positionMs)}`}
-            className="mt-3 w-full resize-none rounded-[9px] border border-hair bg-card2 px-3 py-2 text-[11px] leading-5 text-white outline-none placeholder:text-lavdim focus:border-brandindigo"
+            className="mt-3 w-full resize-none rounded-[9px] border border-d9hair bg-d9sf px-3 py-2 text-[11px] leading-5 text-d9ink outline-none placeholder:text-d9mu focus:border-d9ink"
           />
           {mentionable.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="text-[9px] text-lavdim">Mention:</span>
+              <span className="text-[9px] text-d9mu">Mention:</span>
               {mentionable.map(person => (
-                <button key={person.userId} type="button" onClick={() => insertMention(person.handle!)} className="rounded-full border border-hairstrong px-2 py-1 text-[9px] text-lavdim hover:text-white">
+                <button key={person.userId} type="button" onClick={() => insertMention(person.handle!)} className="rounded-full border border-d9hair px-2 py-1 text-[9px] text-d9mu hover:text-d9ink">
                   @{person.handle}
                 </button>
               ))}
             </div>
           )}
           <div className="mt-2 flex justify-end">
-            <button type="button" disabled={saving || !draft.trim()} onClick={() => void submitComment()} className="rounded-[8px] border border-hairstrong bg-card2 px-3 py-1.5 text-[10px] font-semibold text-white hover:border-brandindigo disabled:opacity-40">
+            <button type="button" disabled={saving || !draft.trim()} onClick={() => void submitComment()} className="rounded-[8px] border border-d9hair bg-d9sf px-3 py-1.5 text-[10px] font-semibold text-d9ink hover:border-d9ink disabled:opacity-40">
               {saving ? 'Posting…' : replyingToId ? 'Post reply' : `Post at ${formatTrackTimestamp(positionMs)}`}
             </button>
           </div>
