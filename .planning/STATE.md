@@ -34,6 +34,59 @@ See: .planning/PROJECT.md (updated 2026-07-03)
 
 ## Current Position
 
+### UPDATE 2026-12-05 (later) — 254 AND 255 ARE APPLIED IN PRODUCTION, and D-21's hand task was a no-op
+
+**Owner-applied 2026-12-05 via `supabase db push --linked`, both in one push, each in its own
+transaction.** The section below this one says 255 is apply-ready; it is now APPLIED. Read this
+first.
+
+Pushed from a detached worktree at `origin/main` because the owner's checkout sits on
+`phase46-finding-handoff`, 133 commits behind, and did not contain the migration files at all --
+`supabase migration list` from there showed 244-253 as remote-only, which looks alarming and simply
+meant the files were missing locally. The owner's branch and its four uncommitted `.planning` files
+were never touched.
+
+**THE CRITICAL IS NOW ACTUALLY CLOSED.** Until this push, migration 216's `claim_esign_mint` was
+what ran in production, so a DocuSeal call whose response was lost freed its claim after ~900
+seconds and a retry could open a SECOND signable submission. Six PRs of work had been protecting
+nothing. `claim_state` now prevents that reclaim.
+
+**Pre-apply gate: one FAIL, and it was the expected one.** Check 10 reported 254 unregistered, which
+`supabase migration list` independently confirmed. Everything else passed, including check 40 --
+`extensions.digest(text,text)` resolves and pgcrypto is in the `extensions` schema, which is the
+failure that killed two earlier applies in this project (STATE's "uuid-ossp in public"). The owner
+chose to finish D-21 first and apply both in order, which `db push` does by construction.
+
+**Post-apply verification: 15 of 15 PASS**, run against production. Seven new functions exist with
+no leftover overload, none executable by `anon`/`authenticated` while `service_role` still can (the
+must-succeed partner), all eight columns present, the `claim_state` CHECK admits all three values,
+both backfills did their work, `blanket_agreement` claims untouched, and no sheet asserts a
+consensus its party rows contradict. Plus D-21's own step 2: the names-its-song CHECK is `NOT VALID`
+(correct for now) and the FK reads `NO ACTION` rather than 067's `SET NULL`.
+
+**D-21's hand classification is a NO-OP: zero null attachment rows, zero sheets affected.** Its plan
+assumed a per-row classification task over legacy rows and there are none, so steps 3-5 are complete
+by vacancy. The plan's own Query 1 says exactly this: *"If null_attachment_rows is 0, the live path
+is already the only thing that needed closing and classification is a no-op."*
+
+**D-21's step 7 follow-up is NOT done and is a separate change:** `VALIDATE CONSTRAINT
+split_sheet_attachments_names_its_song` and dropping
+`idx_split_sheet_attachments_unique_project_only`. **UNVERIFIED and it matters:** the plan gates
+that on `remaining_nulls = 0` AND `total_attachments > 0`. Only the first half was measured. If the
+table is empty altogether, validating proves nothing and the gate's second condition exists for
+exactly that reason. Measure `total_attachments` before anyone runs it.
+
+**NOTHING IS ACTIVATED.** `SPLIT_SHEET_RPC_WRITES` is still `false`, so the six RPCs are inert and
+the legacy mint path still runs. Applying was never the same as switching on. Activation remains
+gated on the reconciliation ledger and resolver RPC, the draft-deletion orphan (`subject_id` has no
+FK and a draft sheet is deletable mid-mint), and four open P9 durability items -- all in
+`CODEX-RESPONSE-261205-reconciliation-authority.md`. Phase 50.5 clearance activation is a separate
+switch again, and D-21's Query 4 condition for it is now satisfied on the nulls half.
+
+**Still open for the owner:** the DocuSeal searchability question (ten minutes, shapes the resolver's
+design), who may declare a provider request dead, and whether AM-3 is split-sheet-only or
+account-wide.
+
 ### UPDATE 2026-12-05 — migration 255 is APPLY-READY; six PRs landed; next session is Phase 42
 
 **Migration 255 is still UNAPPLIED and `SPLIT_SHEET_RPC_WRITES` is still false.** Everything below
