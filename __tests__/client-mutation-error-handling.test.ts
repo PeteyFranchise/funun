@@ -246,7 +246,9 @@ const ALLOWLIST: Array<{ file: string; line: number; reason: string }> = [
   },
   {
     file: 'components/catalogue/TimedTrackPlayer.tsx',
-    line: 243,
+    // Moved 243 -> 295 by 42-21's d9 re-skin, which added a role-table comment
+    // block to the file header. Same call site, byte-identical, same reason.
+    line: 295,
     reason:
       "One-time waveform-peaks backfill PATCH, explicitly documented at the call site as best-effort: the current viewer already has the real shape in memory, and a failed write-back just means the next opener triggers another one-time decode. Self-healing by design, not a user-facing save.",
   },
