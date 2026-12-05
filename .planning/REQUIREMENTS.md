@@ -1028,3 +1028,73 @@ pre-satisfied by #148 (merged); the requirement remains open for the broader cro
 ---
 *Requirements defined: 2026-07-03*
 *Last updated: 2026-10-04 — Phase 50 RE-PLANNED after an adversarial review returned NO-GO on the first pass (`.planning/deliberations/2026-10-04-phase-50-adversarial-review-corrections.md`). CSUB-06, 07, 11, 12, 13, 14 rewritten (not reworded) — the valve now gates submission creation rather than account creation, and "accepted but not rights-ready" is modeled as four distinct lifecycle facts rather than a display badge on an unchanged, splits-blocking admit gate. CSUB-19/20/21 added (two-stage intake lifecycle, abuse controls, audit/scope guarantees). 21 requirements total, same 10-slice count, reordered so catalogue-admission eligibility enforcement is a prerequisite ahead of every intake-expanding slice. Prior entry: 2026-10-04 — Phase 50 registered CSUB-01..CSUB-18 (The Crate Submissions Door: valve, invites, rights-enforced advance; 10 slices across the phase, derived from `2026-10-04-owner-decisions-submissions-and-gate-0.md` §16 and the work→track eligibility companion deliberation). IDs derived from the owner-ratified deliberation directly (no separate CONTEXT.md yet — phase not discussed); phase-scoped. Prior entry: 2026-09-06 — Phase 38.0.1 registered WSR-01..WSR-27 (Workspace Authorization Remediation; slices A + B + E + WSR-27 planned as Phase 38.0.1, C + D proposed as Phase 38.0.2). IDs derived from 38.0.1-CONTEXT.md R-01..R-18; phase-scoped. Prior entry: 2026-09-05 — Phase 38 registered WS-01..WS-31 (Member Organization & Team Workspaces; Slices A–D planned as Phase 38, E–G as 38.1, H–I as 38.2). IDs derived from 38-CONTEXT.md D-01..D-56; phase-scoped. Prior entry: 2026-08-17 — Phase 33 registered PLAYBOOK-01..10 (The Playbook double-sidebar shell + IT Team room read-only v1: `it` StaffRole + owner-run migration 114, Rail 1 entry + Rail 2 rooms/ghosts/role-conditional IT room, 4 markdown-rendered doc pages + Vercel file-tracing, bespoke live Monitoring Dashboard — health/digest/thresholds/vendors/uptime link-out). IDs derived from 33-CONTEXT.md D-01..D-10 (no SPEC.md for this phase); phase-scoped. Prior 2026-08-16 entry: Phase 31 Slice-1 R1/R2/R5/R10/R11/R12 — phase-scoped, distinct from Phase 19's.*
+
+## v1.2 — Phase 42: Writer's Room — Room Shell Requirements
+
+**Derived at planning time, 2026-12-05, because this registry carried no IDs for Phase 42.** Search
+space, stated: the whole 1,058-line file grepped for `42` and `Writer` — the only hits were `D-42`
+(a Phase 38 decision) and a migration-ceiling note. IDs are derived from
+`.planning/phases/42-writer-s-room-room-shell-presentation-only-no-schema/42-CONTEXT.md`'s **D-01
+through D-33**, which is the authoritative decision record for the phase, plus the five corrections
+`42-RESEARCH.md` made to upstream claims. Phase-scoped, per this file's own convention.
+
+**The ROADMAP's nine items for Phase 42 are SUPERSEDED** and are not the source of these IDs. They
+were written on 2026-09-24 as a diff against the room as it then stood; the phase was re-scoped
+against the bench and against d9 on 2026-12-05. Where the roadmap entry and `42-CONTEXT.md` disagree,
+CONTEXT and `42-RESCOPE-AGAINST-BENCH.md` win.
+
+| ID | Requirement | Decision | Plan |
+|---|---|---|---|
+| WRM-01 | The stream is the feed and the tabs are the index: one announcement per object at creation, interleaved by `created_at`, projected from `work_diary_events` plus one chat table plus the room's tasks | D-01, D-04 | 02, 10, 17 |
+| WRM-02 | The stream excludes `kind='comment'` explicitly; anchored take and lyric comments never post to it | D-02, D-33 | 02, 10 |
+| WRM-03 | The stream is an announcement surface, not a system of record: deleting a message removes nothing from `work_diary_events`, which has no UPDATE and no DELETE policy and none may be added | D-03 | 06, 10 |
+| WRM-04 | Announce once, at creation. No announcement row is stored for a task, so re-announcement on a state change is impossible by construction, and ordering keys on `created_at` and never `updated_at` | D-05 | 02, 06 |
+| WRM-05 | The composer is the add affordance, present on every tab, carrying all five ways into the song; the four-verb card is retired and Add audio stays reachable | D-06, D-07 | 16 |
+| WRM-06 | First-visit tiles name the tab their result lands in and open the action in place, lighting that tab | D-08 | 16 |
+| WRM-07 | Compact take rows expand into the full player, the working take starts expanded, and one player holds at a time through `take-transport.ts`'s registry | D-09 | 12 |
+| WRM-08 | `is_keeper` is a shared boolean on `work_versions`, independent of the working take | D-10, D-32 | 05, 08, 12 |
+| WRM-09 | Takes ships Recent and Starred, three source chips, label search and day groups | D-11 | 03, 12 |
+| WRM-10 | The working take renders in a separate block ABOVE the sorted list, never as its first row; `workingTakeFirst` is deliberately not reused | D-12 | 03, 12 |
+| WRM-11 | Anonymous, stream-only playback from a share link: no sign-in, no download, no membership granted, and a revoked, expired or never-issued token are indistinguishable | D-13, D-14 | 07, 14, 15 |
+| WRM-12 | Expiry is 1, 7 or 30 days with 7 the default; only a 64-character token hash is stored and the plaintext token exists once, in the mint response | D-15 | 07, 14 |
+| WRM-13 | Live share links list in a collapsed section inside the Takes tab, not as a fourth tab | D-16 | 12 |
+| WRM-14 | H3's audit trail is a full access log: one row per open with a timestamp and at most a coarse country and region, no IP and no identity; a notice above the player before playback; a purge job shipping with it; and stricter grants than the share-link table around it | D-17, H3 | 07, 08, 14, 15 |
+| WRM-15 | ToDos joins the index with two sections, For the room and Yours | D-18, D-19 | 06, 11, 17 |
+| WRM-16 | A personal task never posts to the stream, and RLS rather than a projection filter is what hides it | D-20 | 02, 06, 11 |
+| WRM-17 | The ToDos badge is open room tasks plus the viewer's own open personal tasks, and the tab reads that count rather than recomputing it | D-21 | 03, 11 |
+| WRM-18 | Tab order follows the person across devices, stored as JSONB on `user_profiles` private by omission of a grant, with a keyboard reorder path that is the only path on a phone | D-22 | 03, 05, 08, 09, 17 |
+| WRM-19 | Add-to-room stays in the roster; presence shows who is here and collapses to a pill | D-23 | 13 |
+| WRM-20 | The Song tab is present with a real panel, not ghosted and not absent | D-24 | 09, 17 |
+| WRM-21 | Light mode, this room only, gated on a chip test re-run on the light ground and droppable without unwinding anything | D-25 | 27, 28 |
+| WRM-22 | d9's dark values exactly, the 22px radius with one 4px tail corner, the ~521px thread column, and Instrument Serif with Instrument Sans — applied to every component the Writer's Room renders | D-26, D-28, D-29 | 04, 09, 10, 13, 16, 18, 21, 22, 23, 24, 25, 26 |
+| WRM-23 | The two accents are semantic: `--ac` is the doing colour and `--ac2` is the people colour. Status keeps its own triad and the doing accent is never a status | D-27 | 02, 04, 10, 21, 22, 23, 24, 25, 26 |
+| WRM-24 | `½ width` lyric placement is rebuilt in `LyricsPad` with the `/layout` write path restored, module interleaving staying retired, and the absence assertion superseded rather than deleted | D-30 | 18 |
+| WRM-25 | Splits ships as a tab with the sheet behind it, after a written rights read that gates it | D-31 | 19, 20 |
+| WRM-26 | A docked transport is reachable from every tab, in take mode only, holding no player state of its own; bars and the Song-mode readout are Phases 43 and 44 | re-scope item 6 | 13 |
+| WRM-27 | Migration 239's provenance-guard error message and function comment no longer assert a writable-column inventory that `is_keeper` falsifies, repaired forward in the migration that adds the column | label-integrity | 05, 08 |
+| WRM-28 | Phase 42 executes on a base rebased onto `origin/main` (zod 4, migration ceiling 255) and claims 256 onward after a three-input revalidation against the live directory, the production ledger and every in-flight claimed number | C-2, C-3 | 01, 08 |
+
+**Excluded, by decision, and not gaps.** From `42-CONTEXT.md`'s Deferred Ideas: the Song builder
+(Phase 44); the app-wide palette port (Phase 42.1); download on a shared take link and
+`navigator.share({files})`; watermarked previews for shared takes; song-level tempo, metre and key
+(Phase 43); Splits as a rights *surface* beyond the tab; and non-members in a writing room, which is
+the account model rather than the layout. From `42-RESEARCH.md`'s Open Questions, out by the
+researcher's own recommendation: the unread model, and stream pagination beyond the first 60 rows.
+
+**One overruled recommendation, recorded because the overrule has a condition attached.**
+`42-RESEARCH.md` Open Question 2 recommended **no Splits tab in Phase 42**. D-31 (owner, 2026-12-05)
+puts it back **with a rights review as a hard gate before it ships**. WRM-25 therefore has two plans:
+`42-19-PLAN.md` is the gate and `42-20-PLAN.md` is the implementation. Skipping the gate is not a
+shortcut; it is a different decision from the one the owner took.
+
+**Coverage:** 28 requirements across 28 plans in 10 waves. Every ID appears in at least one plan's
+`requirements` frontmatter. Three assumptions are carried rather than resolved and are recorded as
+OPEN in `42-MIGRATION-LEDGER.md`: the access-log retention period (proposed 30 days, matching
+migration 218), the lawful basis for deriving coarse location from a request IP (proposed legitimate
+interest in protecting unreleased material), and whether the platform geo headers are populated on
+this Vercel plan (zero in-repo usages today, verified in `42-14-PLAN.md` before anything depends on
+it, with a graceful null either way).
+
+---
+---
+*Requirements defined: 2026-07-03*
