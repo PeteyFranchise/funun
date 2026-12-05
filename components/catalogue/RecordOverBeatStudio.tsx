@@ -58,6 +58,29 @@ async function errorMessage(response: Response, fallback: string): Promise<strin
   return typeof body?.error === 'string' ? body.error : fallback
 }
 
+// ─── d9 role mapping (42-21) ─────────────────────────────────────────
+// Reuses TimedTrackPlayer.tsx's role table (see that file's header)
+// rather than re-deriving it, extended with three studio-specific calls:
+//
+//   the whole studio surface  — framed in the attention amber (border on
+//                                the outer card, the "Record over this
+//                                beat" label, the Re-record-selection
+//                                button/range). This IS the modal,
+//                                destructive-adjacent state Task 1 named,
+//                                so the surface carries it in its framing
+//                                rather than painting every control amber
+//                                — a studio where everything is the alert
+//                                colour stops signalling anything.
+//   mic / live recording      — the doing accent (d9ac), both idle and
+//                                mid-punch. d9.css's own 34px mic circle
+//                                is filled with --ac; this file keeps one
+//                                colour across both Record/Stop states and
+//                                lets the icon and label (●/■, "Record"/
+//                                "Stop section") carry the state instead.
+//   a recorded vocal clip     — the people accent (d9ac2). A punched-in
+//                                take is a person's recorded voice, the
+//                                same category TimedTrackPlayer.tsx uses
+//                                ac2 for (another person's content).
 export function RecordOverBeatStudio({
   workId,
   baseVersionId,
@@ -707,39 +730,39 @@ export function RecordOverBeatStudio({
   const audibleClips = activeClips.filter(clip => !clip.muted)
 
   return (
-    <div className="w-full max-w-[760px] rounded-[14px] border border-hairstrong bg-card p-4 shadow-2xl sm:p-6">
+    <div className="w-full max-w-[760px] rounded-[14px] border border-amber-400/30 bg-d9sf p-4 shadow-2xl sm:p-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-brandindigo">Record over this beat</p>
-          <h2 className="mt-1 text-[16px] font-semibold text-white">{baseDisplay} · {baseDescription}</h2>
-          <p className="mt-1 text-[11px] leading-5 text-lavdim">Use headphones for a cleaner take. Tap record on and off to punch sections into one vocal lane.</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-amber-400">Record over this beat</p>
+          <h2 className="mt-1 text-[16px] font-semibold text-d9ink">{baseDisplay} · {baseDescription}</h2>
+          <p className="mt-1 text-[11px] leading-5 text-d9mu">Use headphones for a cleaner take. Tap record on and off to punch sections into one vocal lane.</p>
         </div>
-        <button type="button" disabled={saving || syncState === 'saving' || syncState === 'offline'} onClick={closeStudio} aria-label="Close recorder" className="text-[15px] text-lavdim hover:text-white disabled:opacity-40">✕</button>
+        <button type="button" disabled={saving || syncState === 'saving' || syncState === 'offline'} onClick={closeStudio} aria-label="Close recorder" className="text-[15px] text-d9mu hover:text-d9ink disabled:opacity-40">✕</button>
       </div>
 
-      <div className="relative mt-5 rounded-[11px] border border-hair bg-card2 p-3">
-        {countdown !== null && <div className="absolute inset-0 z-10 grid place-items-center rounded-[11px] bg-ink/80 text-[64px] font-bold text-white">{countdown}</div>}
+      <div className="relative mt-5 rounded-[11px] border border-d9hair bg-d9sf p-3">
+        {countdown !== null && <div className="absolute inset-0 z-10 grid place-items-center rounded-[11px] bg-d9bg/80 text-[64px] font-bold text-d9ink">{countdown}</div>}
         <div className="flex items-center gap-3">
-          <button type="button" disabled={!backing || recording} onClick={() => playing ? stopSources() : void playFrom()} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-hairstrong text-[13px] text-white disabled:opacity-40">{playing ? 'Ⅱ' : '▶'}</button>
-          <button type="button" disabled={!backing || !mimeType || saving || (!recording && syncState !== 'saved') || countdown !== null} onClick={recording ? stopPunch : () => void startNewPunch()} className={`h-10 rounded-full px-4 text-[11px] font-semibold text-white shadow-cta disabled:opacity-40 ${recording ? 'bg-red-500' : 'bg-grad'}`}>{recording ? '■ Stop section' : '● Record'}</button>
-          <button type="button" disabled={!backing || !mimeType || saving || recording || countdown !== null || syncState !== 'saved' || rangeEndMs - rangeStartMs < 250} onClick={() => void rerecordRange()} className="h-10 rounded-full border border-brandfuchsia/50 px-4 text-[11px] font-semibold text-white hover:bg-brandfuchsia/15 disabled:opacity-40">↺ Re-record selection</button>
-          <button type="button" disabled={editHistory.length === 0 || recording || syncState === 'saving'} onClick={() => void undoEdit()} className="text-[10px] font-semibold text-lavdim hover:text-white disabled:opacity-35">Undo</button>
-          <span className="ml-auto font-mono text-[13px] text-white">{formatRecorderTime(positionMs)} <span className="text-lavdim">/ {formatRecorderTime(durationMs)}</span></span>
+          <button type="button" disabled={!backing || recording} onClick={() => playing ? stopSources() : void playFrom()} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-d9hair text-[13px] text-d9ink disabled:opacity-40">{playing ? 'Ⅱ' : '▶'}</button>
+          <button type="button" disabled={!backing || !mimeType || saving || (!recording && syncState !== 'saved') || countdown !== null} onClick={recording ? stopPunch : () => void startNewPunch()} className="h-10 rounded-full bg-d9ac px-4 text-[11px] font-semibold text-d9bg shadow-cta disabled:opacity-40">{recording ? '■ Stop section' : '● Record'}</button>
+          <button type="button" disabled={!backing || !mimeType || saving || recording || countdown !== null || syncState !== 'saved' || rangeEndMs - rangeStartMs < 250} onClick={() => void rerecordRange()} className="h-10 rounded-full border border-amber-400/50 px-4 text-[11px] font-semibold text-d9ink hover:bg-amber-400/15 disabled:opacity-40">↺ Re-record selection</button>
+          <button type="button" disabled={editHistory.length === 0 || recording || syncState === 'saving'} onClick={() => void undoEdit()} className="text-[10px] font-semibold text-d9mu hover:text-d9ink disabled:opacity-35">Undo</button>
+          <span className="ml-auto font-mono text-[13px] text-d9ink">{formatRecorderTime(positionMs)} <span className="text-d9mu">/ {formatRecorderTime(durationMs)}</span></span>
         </div>
 
         <div className="mt-4 space-y-2">
           <div className="grid grid-cols-[46px_1fr] items-center gap-2">
-            <span className="text-[9px] font-semibold uppercase text-lavdim">Beat</span>
-            <div className="relative flex h-12 items-center gap-px overflow-hidden rounded-[7px] bg-ink/50 px-2">
-              {beatPeaks.map((peak, index) => <span key={index} className="min-w-px flex-1 rounded-full bg-brandindigo/60" style={{ height: `${Math.max(7, peak * 100)}%` }} />)}
-              <span className="pointer-events-none absolute inset-y-0 border-x border-white/70 bg-white/10" style={{ left: `${selectionLeft}%`, width: `${selectionWidth}%` }} />
-              <span className="pointer-events-none absolute inset-y-0 w-px bg-white/80" style={{ left: `${(Math.min(positionMs, timelineDurationMs) / timelineDurationMs) * 100}%` }} />
+            <span className="text-[9px] font-semibold uppercase text-d9mu">Beat</span>
+            <div className="relative flex h-12 items-center gap-px overflow-hidden rounded-[7px] bg-d9bg/50 px-2">
+              {beatPeaks.map((peak, index) => <span key={index} className="min-w-px flex-1 rounded-full bg-d9ac/60" style={{ height: `${Math.max(7, peak * 100)}%` }} />)}
+              <span className="pointer-events-none absolute inset-y-0 border-x border-amber-400/70 bg-amber-400/10" style={{ left: `${selectionLeft}%`, width: `${selectionWidth}%` }} />
+              <span className="pointer-events-none absolute inset-y-0 w-px bg-d9ac/80" style={{ left: `${(Math.min(positionMs, timelineDurationMs) / timelineDurationMs) * 100}%` }} />
             </div>
           </div>
           <div className="grid grid-cols-[46px_1fr] items-center gap-2">
-            <span className="text-[9px] font-semibold uppercase text-lavdim">Vocal</span>
-            <div className="relative h-14 overflow-hidden rounded-[7px] border border-hair bg-ink/50">
-              <span className="pointer-events-none absolute inset-y-0 z-10 border-x border-white/70 bg-white/10" style={{ left: `${selectionLeft}%`, width: `${selectionWidth}%` }} />
+            <span className="text-[9px] font-semibold uppercase text-d9mu">Vocal</span>
+            <div className="relative h-14 overflow-hidden rounded-[7px] border border-d9hair bg-d9bg/50">
+              <span className="pointer-events-none absolute inset-y-0 z-10 border-x border-amber-400/70 bg-amber-400/10" style={{ left: `${selectionLeft}%`, width: `${selectionWidth}%` }} />
               {activeClips.map((clip, index) => {
                 const window = clipTimelineWindow(clip, timingOffsetMs)
                 const left = (Math.max(0, window.timelineStartMs) / timelineDurationMs) * 100
@@ -752,124 +775,124 @@ export function RecordOverBeatStudio({
                     type="button"
                     onClick={() => setSelectedClipId(clip.id)}
                     title={`Select vocal ${index + 1}`}
-                    className={`absolute inset-y-1 flex items-center gap-px overflow-hidden rounded-[5px] border px-1 transition ${selected ? 'z-20 border-white bg-brandfuchsia/45' : 'border-brandfuchsia/50 bg-brandfuchsia/25 hover:bg-brandfuchsia/35'} ${clip.muted ? 'opacity-35' : ''} ${soloClipId === clip.id ? 'ring-1 ring-amber-300' : ''}`}
+                    className={`absolute inset-y-1 flex items-center gap-px overflow-hidden rounded-[5px] border px-1 transition ${selected ? 'z-20 border-d9ink bg-d9ac2/45' : 'border-d9ac2/50 bg-d9ac2/25 hover:bg-d9ac2/35'} ${clip.muted ? 'opacity-35' : ''} ${soloClipId === clip.id ? 'ring-1 ring-amber-300' : ''}`}
                     style={{ left: `${left}%`, width: `${Math.min(width, Math.max(1.5, 100 - left))}%` }}
                   >
-                    {peaks.map((peak, peakIndex) => <span key={peakIndex} className="min-w-px flex-1 rounded-full bg-white/80" style={{ height: `${Math.max(8, peak * 100)}%` }} />)}
-                    <span className="absolute bottom-0.5 left-1 text-[7px] font-semibold text-white">{index + 1}{clip.muted ? ' · muted' : ''}</span>
+                    {peaks.map((peak, peakIndex) => <span key={peakIndex} className="min-w-px flex-1 rounded-full bg-d9ink/80" style={{ height: `${Math.max(8, peak * 100)}%` }} />)}
+                    <span className="absolute bottom-0.5 left-1 text-[7px] font-semibold text-d9ink">{index + 1}{clip.muted ? ' · muted' : ''}</span>
                   </button>
                 )
               })}
-              <span className="pointer-events-none absolute inset-y-0 z-30 w-px bg-white/80" style={{ left: `${(Math.min(positionMs, timelineDurationMs) / timelineDurationMs) * 100}%` }} />
-              {activeClips.length === 0 && <span className="absolute inset-0 grid place-items-center text-[9px] text-lavdim">Your punch-ins will appear here</span>}
+              <span className="pointer-events-none absolute inset-y-0 z-30 w-px bg-d9ac/80" style={{ left: `${(Math.min(positionMs, timelineDurationMs) / timelineDurationMs) * 100}%` }} />
+              {activeClips.length === 0 && <span className="absolute inset-0 grid place-items-center text-[9px] text-d9mu">Your punch-ins will appear here</span>}
             </div>
           </div>
           <div className="relative ml-[54px] h-5">
-            <input type="range" min={0} max={timelineDurationMs} step={50} value={Math.min(positionMs, timelineDurationMs)} onChange={event => seek(Number(event.target.value))} aria-label="Recording timeline" className="absolute inset-x-0 top-0 w-full accent-indigo-400" />
+            <input type="range" min={0} max={timelineDurationMs} step={50} value={Math.min(positionMs, timelineDurationMs)} onChange={event => seek(Number(event.target.value))} aria-label="Recording timeline" className="absolute inset-x-0 top-0 w-full accent-d9ac" />
           </div>
         </div>
 
-        <div className="mt-3 rounded-[8px] border border-hair bg-ink/30 p-3">
+        <div className="mt-3 rounded-[8px] border border-d9hair bg-d9bg/30 p-3">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-[9px] font-semibold uppercase tracking-[.12em] text-lavdim">Re-record range</p>
-            <p className="font-mono text-[10px] text-white">{formatRecorderTime(rangeStartMs)} — {formatRecorderTime(rangeEndMs)}</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[.12em] text-d9mu">Re-record range</p>
+            <p className="font-mono text-[10px] text-d9ink">{formatRecorderTime(rangeStartMs)} — {formatRecorderTime(rangeEndMs)}</p>
           </div>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            <label className="text-[9px] text-lavdim">In<input type="range" min={0} max={timelineDurationMs} step={50} value={Math.min(rangeStartMs, timelineDurationMs)} onChange={event => setRangeStartMs(Math.min(Number(event.target.value), Math.max(0, rangeEndMs - 250)))} className="ml-2 w-[calc(100%-28px)] accent-indigo-400" /></label>
-            <label className="text-[9px] text-lavdim">Out<input type="range" min={0} max={timelineDurationMs} step={50} value={Math.min(rangeEndMs, timelineDurationMs)} onChange={event => setRangeEndMs(Math.max(Number(event.target.value), Math.min(timelineDurationMs, rangeStartMs + 250)))} className="ml-2 w-[calc(100%-34px)] accent-fuchsia-400" /></label>
+            <label className="text-[9px] text-d9mu">In<input type="range" min={0} max={timelineDurationMs} step={50} value={Math.min(rangeStartMs, timelineDurationMs)} onChange={event => setRangeStartMs(Math.min(Number(event.target.value), Math.max(0, rangeEndMs - 250)))} className="ml-2 w-[calc(100%-28px)] accent-amber-400" /></label>
+            <label className="text-[9px] text-d9mu">Out<input type="range" min={0} max={timelineDurationMs} step={50} value={Math.min(rangeEndMs, timelineDurationMs)} onChange={event => setRangeEndMs(Math.max(Number(event.target.value), Math.min(timelineDurationMs, rangeStartMs + 250)))} className="ml-2 w-[calc(100%-34px)] accent-amber-400" /></label>
           </div>
-          <p className="mt-1 text-[9px] leading-4 text-lavdim">Choose a section, then re-record it. The earlier performance stays in the session as a muted alternate.</p>
+          <p className="mt-1 text-[9px] leading-4 text-d9mu">Choose a section, then re-record it. The earlier performance stays in the session as a muted alternate.</p>
         </div>
       </div>
 
       {selectedClip && !selectedClip.removed && selectedWindow && (
-        <div className="mt-4 rounded-[11px] border border-brandfuchsia/30 bg-card2 p-3">
+        <div className="mt-4 rounded-[11px] border border-d9ac2/30 bg-d9sf p-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[.12em] text-brandfuchsia">Selected vocal</p>
-              <p className="mt-1 text-[11px] text-white">{formatRecorderTime(selectedWindow.timelineStartMs)} — {formatRecorderTime(selectedWindow.timelineEndMs)} · {formatRecorderTime(selectedWindow.playableDurationMs)}</p>
+              <p className="text-[9px] font-semibold uppercase tracking-[.12em] text-d9ac2">Selected vocal</p>
+              <p className="mt-1 text-[11px] text-d9ink">{formatRecorderTime(selectedWindow.timelineStartMs)} — {formatRecorderTime(selectedWindow.timelineEndMs)} · {formatRecorderTime(selectedWindow.playableDurationMs)}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => void editClip(selectedClip.id, { startMs: Math.max(0, selectedClip.startMs - 100) })} className="rounded-md border border-hairstrong px-2 py-1 text-[9px] text-white hover:bg-white/5">−100 ms</button>
-              <button type="button" onClick={() => void editClip(selectedClip.id, { startMs: selectedClip.startMs + 100 })} className="rounded-md border border-hairstrong px-2 py-1 text-[9px] text-white hover:bg-white/5">+100 ms</button>
-              <button type="button" onClick={() => void editClip(selectedClip.id, { muted: !selectedClip.muted })} className="rounded-md border border-hairstrong px-2 py-1 text-[9px] text-white hover:bg-white/5">{selectedClip.muted ? 'Unmute' : 'Mute'}</button>
-              <button type="button" onClick={() => { stopSources(); setSoloClipId(current => current === selectedClip.id ? null : selectedClip.id) }} className="rounded-md border border-hairstrong px-2 py-1 text-[9px] text-white hover:bg-white/5">{soloClipId === selectedClip.id ? 'Clear solo' : 'Solo'}</button>
+              <button type="button" onClick={() => void editClip(selectedClip.id, { startMs: Math.max(0, selectedClip.startMs - 100) })} className="rounded-md border border-d9hair px-2 py-1 text-[9px] text-d9ink hover:bg-d9ink/5">−100 ms</button>
+              <button type="button" onClick={() => void editClip(selectedClip.id, { startMs: selectedClip.startMs + 100 })} className="rounded-md border border-d9hair px-2 py-1 text-[9px] text-d9ink hover:bg-d9ink/5">+100 ms</button>
+              <button type="button" onClick={() => void editClip(selectedClip.id, { muted: !selectedClip.muted })} className="rounded-md border border-d9hair px-2 py-1 text-[9px] text-d9ink hover:bg-d9ink/5">{selectedClip.muted ? 'Unmute' : 'Mute'}</button>
+              <button type="button" onClick={() => { stopSources(); setSoloClipId(current => current === selectedClip.id ? null : selectedClip.id) }} className="rounded-md border border-d9hair px-2 py-1 text-[9px] text-d9ink hover:bg-d9ink/5">{soloClipId === selectedClip.id ? 'Clear solo' : 'Solo'}</button>
               <button type="button" onClick={() => removeClip(selectedClip.id)} className="rounded-md border border-red-400/30 px-2 py-1 text-[9px] text-red-200 hover:bg-red-500/10">Remove</button>
             </div>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="text-[9px] text-lavdim">Trim start <span className="float-right font-mono text-white">{selectedClip.trimStartMs ?? 0} ms</span><input type="range" min={0} max={Math.max(0, selectedClip.durationMs - (selectedClip.trimEndMs ?? 0) - 50)} step={10} value={selectedClip.trimStartMs ?? 0} onPointerDown={rememberEdit} onChange={event => updateClipLocal(selectedClip.id, { trimStartMs: Number(event.target.value) })} onPointerUp={() => void commitClipShape(selectedClip.id)} onBlur={() => void commitClipShape(selectedClip.id)} className="mt-2 w-full accent-fuchsia-400" /></label>
-            <label className="text-[9px] text-lavdim">Trim end <span className="float-right font-mono text-white">{selectedClip.trimEndMs ?? 0} ms</span><input type="range" min={0} max={Math.max(0, selectedClip.durationMs - (selectedClip.trimStartMs ?? 0) - 50)} step={10} value={selectedClip.trimEndMs ?? 0} onPointerDown={rememberEdit} onChange={event => updateClipLocal(selectedClip.id, { trimEndMs: Number(event.target.value) })} onPointerUp={() => void commitClipShape(selectedClip.id)} onBlur={() => void commitClipShape(selectedClip.id)} className="mt-2 w-full accent-fuchsia-400" /></label>
+            <label className="text-[9px] text-d9mu">Trim start <span className="float-right font-mono text-d9ink">{selectedClip.trimStartMs ?? 0} ms</span><input type="range" min={0} max={Math.max(0, selectedClip.durationMs - (selectedClip.trimEndMs ?? 0) - 50)} step={10} value={selectedClip.trimStartMs ?? 0} onPointerDown={rememberEdit} onChange={event => updateClipLocal(selectedClip.id, { trimStartMs: Number(event.target.value) })} onPointerUp={() => void commitClipShape(selectedClip.id)} onBlur={() => void commitClipShape(selectedClip.id)} className="mt-2 w-full accent-d9ac2" /></label>
+            <label className="text-[9px] text-d9mu">Trim end <span className="float-right font-mono text-d9ink">{selectedClip.trimEndMs ?? 0} ms</span><input type="range" min={0} max={Math.max(0, selectedClip.durationMs - (selectedClip.trimStartMs ?? 0) - 50)} step={10} value={selectedClip.trimEndMs ?? 0} onPointerDown={rememberEdit} onChange={event => updateClipLocal(selectedClip.id, { trimEndMs: Number(event.target.value) })} onPointerUp={() => void commitClipShape(selectedClip.id)} onBlur={() => void commitClipShape(selectedClip.id)} className="mt-2 w-full accent-d9ac2" /></label>
           </div>
         </div>
       )}
 
       {removedClips.length > 0 && (
-        <details className="mt-3 rounded-[9px] border border-hair bg-card2 px-3 py-2">
-          <summary className="cursor-pointer text-[10px] text-lavdim">Removed vocals ({removedClips.length})</summary>
+        <details className="mt-3 rounded-[9px] border border-d9hair bg-d9sf px-3 py-2">
+          <summary className="cursor-pointer text-[10px] text-d9mu">Removed vocals ({removedClips.length})</summary>
           <div className="mt-2 flex flex-wrap gap-2">
-            {removedClips.map((clip, index) => <button key={clip.id} type="button" onClick={() => void editClip(clip.id, { removed: false })} className="rounded-md border border-hairstrong px-2 py-1 text-[9px] text-white hover:bg-white/5">Restore vocal {clip.position !== undefined ? clip.position + 1 : index + 1}</button>)}
+            {removedClips.map((clip, index) => <button key={clip.id} type="button" onClick={() => void editClip(clip.id, { removed: false })} className="rounded-md border border-d9hair px-2 py-1 text-[9px] text-d9ink hover:bg-d9ink/5">Restore vocal {clip.position !== undefined ? clip.position + 1 : index + 1}</button>)}
           </div>
         </details>
       )}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <label className="text-[10px] text-lavdim">Beat level <span className="float-right text-white">{Math.round(beatGain * 100)}%</span><input type="range" min={0} max={1.5} step={0.05} value={beatGain} onChange={event => { setBeatGain(Number(event.target.value)); if (sessionIdRef.current) setSyncState('saving') }} className="mt-2 w-full accent-indigo-400" /></label>
-        <label className="text-[10px] text-lavdim">Vocal level <span className="float-right text-white">{Math.round(vocalGain * 100)}%</span><input type="range" min={0} max={1.5} step={0.05} value={vocalGain} onChange={event => { setVocalGain(Number(event.target.value)); if (sessionIdRef.current) setSyncState('saving') }} className="mt-2 w-full accent-fuchsia-400" /></label>
-        <label className="text-[10px] text-lavdim">Vocal timing <span className="float-right text-white">{timingOffsetMs > 0 ? '+' : ''}{timingOffsetMs} ms</span><input type="range" min={-500} max={500} step={10} value={timingOffsetMs} onChange={event => { stopSources(); setTimingOffsetMs(Number(event.target.value)); if (sessionIdRef.current) setSyncState('saving') }} className="mt-2 w-full accent-fuchsia-400" /></label>
+        <label className="text-[10px] text-d9mu">Beat level <span className="float-right text-d9ink">{Math.round(beatGain * 100)}%</span><input type="range" min={0} max={1.5} step={0.05} value={beatGain} onChange={event => { setBeatGain(Number(event.target.value)); if (sessionIdRef.current) setSyncState('saving') }} className="mt-2 w-full accent-d9ac" /></label>
+        <label className="text-[10px] text-d9mu">Vocal level <span className="float-right text-d9ink">{Math.round(vocalGain * 100)}%</span><input type="range" min={0} max={1.5} step={0.05} value={vocalGain} onChange={event => { setVocalGain(Number(event.target.value)); if (sessionIdRef.current) setSyncState('saving') }} className="mt-2 w-full accent-d9ac2" /></label>
+        <label className="text-[10px] text-d9mu">Vocal timing <span className="float-right text-d9ink">{timingOffsetMs > 0 ? '+' : ''}{timingOffsetMs} ms</span><input type="range" min={-500} max={500} step={10} value={timingOffsetMs} onChange={event => { stopSources(); setTimingOffsetMs(Number(event.target.value)); if (sessionIdRef.current) setSyncState('saving') }} className="mt-2 w-full accent-d9ac2" /></label>
       </div>
 
       {!mimeType && <p className="mt-3 text-[11px] text-amber-200">This browser cannot record a supported audio format. You can still upload a take from the main room.</p>}
       {handoffOpen && (
-        <div className="mt-4 rounded-[11px] border border-brandindigo/35 bg-card2 p-3">
+        <div className="mt-4 rounded-[11px] border border-d9hair bg-d9sf p-3">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-brandindigo">Producer handoff</p>
-              <p className="mt-1 text-[10px] leading-4 text-lavdim">Send this rough mix with a dry vocal WAV aligned from 0:00. It does not mark a master or approve any rights.</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-d9ink">Producer handoff</p>
+              <p className="mt-1 text-[10px] leading-4 text-d9mu">Send this rough mix with a dry vocal WAV aligned from 0:00. It does not mark a master or approve any rights.</p>
             </div>
-            <button type="button" disabled={saving} onClick={() => setHandoffOpen(false)} className="text-[12px] text-lavdim hover:text-white disabled:opacity-40">✕</button>
+            <button type="button" disabled={saving} onClick={() => setHandoffOpen(false)} className="text-[12px] text-d9mu hover:text-d9ink disabled:opacity-40">✕</button>
           </div>
           {handoffRecipients.length > 0 ? (
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim">Send to<select value={handoffRecipientId} onChange={event => setHandoffRecipientId(event.target.value)} className="mt-1.5 w-full rounded-[8px] border border-hairstrong bg-card px-2.5 py-2 text-[11px] normal-case tracking-normal text-white outline-none focus:border-brandindigo">{handoffRecipients.map(person => <option key={person.userId} value={person.userId}>{person.name}</option>)}</select></label>
-              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim">Round name (optional)<input type="text" value={handoffRoundLabel} maxLength={80} onChange={event => setHandoffRoundLabel(event.target.value)} placeholder="First pass, vocal-up revision…" className="mt-1.5 w-full rounded-[8px] border border-hairstrong bg-card px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-white outline-none placeholder:text-lavdim focus:border-brandindigo" /></label>
-              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim">BPM (optional)<input type="number" min={20} max={300} step={1} value={handoffBpm} onChange={event => setHandoffBpm(event.target.value)} placeholder="92" className="mt-1.5 w-full rounded-[8px] border border-hairstrong bg-card px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-white outline-none placeholder:text-lavdim focus:border-brandindigo" /></label>
-              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim">Key (optional)<input type="text" value={handoffMusicalKey} maxLength={24} onChange={event => setHandoffMusicalKey(event.target.value)} placeholder="F# minor" className="mt-1.5 w-full rounded-[8px] border border-hairstrong bg-card px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-white outline-none placeholder:text-lavdim focus:border-brandindigo" /></label>
-              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim sm:col-span-2">Reference link (optional)<input type="url" value={handoffReferenceUrl} maxLength={500} onChange={event => setHandoffReferenceUrl(event.target.value)} placeholder="Spotify, Apple Music, YouTube, or another https:// link" className="mt-1.5 w-full rounded-[8px] border border-hairstrong bg-card px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-white outline-none placeholder:text-lavdim focus:border-brandindigo" /></label>
-              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim sm:col-span-2">What are we changing? (optional)<textarea value={handoffNote} maxLength={PRODUCER_HANDOFF_NOTE_MAX} onChange={event => setHandoffNote(event.target.value)} rows={2} placeholder="Bring the drums forward in the hook; keep the vocal intimate." className="mt-1.5 w-full resize-none rounded-[8px] border border-hairstrong bg-card px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-white outline-none placeholder:text-lavdim focus:border-brandindigo" /></label>
-              <fieldset className="rounded-[9px] border border-hair bg-card p-3 sm:col-span-2">
-                <legend className="px-1 text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim">Timed feedback to include (optional)</legend>
-                {handoffFeedbackLoading ? <p className="text-[10px] text-lavdim">Loading open timed comments…</p> : handoffFeedback.length > 0 ? (
+              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu">Send to<select value={handoffRecipientId} onChange={event => setHandoffRecipientId(event.target.value)} className="mt-1.5 w-full rounded-[8px] border border-d9hair bg-d9sf px-2.5 py-2 text-[11px] normal-case tracking-normal text-d9ink outline-none focus:border-d9ink">{handoffRecipients.map(person => <option key={person.userId} value={person.userId}>{person.name}</option>)}</select></label>
+              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu">Round name (optional)<input type="text" value={handoffRoundLabel} maxLength={80} onChange={event => setHandoffRoundLabel(event.target.value)} placeholder="First pass, vocal-up revision…" className="mt-1.5 w-full rounded-[8px] border border-d9hair bg-d9sf px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-d9ink outline-none placeholder:text-d9mu focus:border-d9ink" /></label>
+              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu">BPM (optional)<input type="number" min={20} max={300} step={1} value={handoffBpm} onChange={event => setHandoffBpm(event.target.value)} placeholder="92" className="mt-1.5 w-full rounded-[8px] border border-d9hair bg-d9sf px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-d9ink outline-none placeholder:text-d9mu focus:border-d9ink" /></label>
+              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu">Key (optional)<input type="text" value={handoffMusicalKey} maxLength={24} onChange={event => setHandoffMusicalKey(event.target.value)} placeholder="F# minor" className="mt-1.5 w-full rounded-[8px] border border-d9hair bg-d9sf px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-d9ink outline-none placeholder:text-d9mu focus:border-d9ink" /></label>
+              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu sm:col-span-2">Reference link (optional)<input type="url" value={handoffReferenceUrl} maxLength={500} onChange={event => setHandoffReferenceUrl(event.target.value)} placeholder="Spotify, Apple Music, YouTube, or another https:// link" className="mt-1.5 w-full rounded-[8px] border border-d9hair bg-d9sf px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-d9ink outline-none placeholder:text-d9mu focus:border-d9ink" /></label>
+              <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu sm:col-span-2">What are we changing? (optional)<textarea value={handoffNote} maxLength={PRODUCER_HANDOFF_NOTE_MAX} onChange={event => setHandoffNote(event.target.value)} rows={2} placeholder="Bring the drums forward in the hook; keep the vocal intimate." className="mt-1.5 w-full resize-none rounded-[8px] border border-d9hair bg-d9sf px-2.5 py-2 text-[11px] font-normal normal-case tracking-normal text-d9ink outline-none placeholder:text-d9mu focus:border-d9ink" /></label>
+              <fieldset className="rounded-[9px] border border-d9hair bg-d9sf p-3 sm:col-span-2">
+                <legend className="px-1 text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu">Timed feedback to include (optional)</legend>
+                {handoffFeedbackLoading ? <p className="text-[10px] text-d9mu">Loading open timed comments…</p> : handoffFeedback.length > 0 ? (
                   <div className="space-y-2">
                     {handoffFeedback.map(comment => (
-                      <label key={comment.id} className="flex items-start gap-2 text-[10px] leading-4 text-lav">
-                        <input type="checkbox" checked={selectedHandoffFeedbackIds.includes(comment.id)} onChange={event => setSelectedHandoffFeedbackIds(current => event.target.checked ? [...current, comment.id] : current.filter(id => id !== comment.id))} className="mt-0.5 accent-indigo-400" />
-                        <span><b className="text-white">{formatTrackTimestamp(comment.timestampMs)}</b> · {comment.body}</span>
+                      <label key={comment.id} className="flex items-start gap-2 text-[10px] leading-4 text-d9ink">
+                        <input type="checkbox" checked={selectedHandoffFeedbackIds.includes(comment.id)} onChange={event => setSelectedHandoffFeedbackIds(current => event.target.checked ? [...current, comment.id] : current.filter(id => id !== comment.id))} className="mt-0.5 accent-d9ink" />
+                        <span><b className="text-d9ink">{formatTrackTimestamp(comment.timestampMs)}</b> · {comment.body}</span>
                       </label>
                     ))}
                   </div>
-                ) : <p className="text-[10px] text-lavdim">No open timed comments on the backing take. You can still send the pack.</p>}
+                ) : <p className="text-[10px] text-d9mu">No open timed comments on the backing take. You can still send the pack.</p>}
               </fieldset>
               <div className="sm:col-span-2 flex justify-end">
-                <button type="button" disabled={saving || syncState !== 'saved' || !handoffRecipientId} onClick={() => void saveRoughTake(true)} className="rounded-[9px] bg-grad px-4 py-2 text-[11px] font-semibold text-white shadow-cta disabled:opacity-40">{saving ? saveStage : sessionStatus === 'saved' ? 'Send producer pack' : 'Save & send producer pack'}</button>
+                <button type="button" disabled={saving || syncState !== 'saved' || !handoffRecipientId} onClick={() => void saveRoughTake(true)} className="rounded-[9px] bg-d9ink px-4 py-2 text-[11px] font-semibold text-d9bg shadow-cta disabled:opacity-40">{saving ? saveStage : sessionStatus === 'saved' ? 'Send producer pack' : 'Save & send producer pack'}</button>
               </div>
             </div>
           ) : (
-            <p className="mt-3 text-[10px] text-lavdim">Invite or connect another member to this Writer’s Room before sending a producer handoff.</p>
+            <p className="mt-3 text-[10px] text-d9mu">Invite or connect another member to this Writer’s Room before sending a producer handoff.</p>
           )}
         </div>
       )}
       {error && <p role="alert" className="mt-3 text-[11px] leading-5 text-red-300">{error}</p>}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-hair pt-4">
-        <p className="text-[10px] text-lavdim">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-d9hair pt-4">
+        <p className="text-[10px] text-d9mu">
           {syncState === 'loading' ? 'Loading session…' : syncState === 'saving' ? 'Saving…' : syncState === 'offline' ? 'Offline — vocal waiting to sync' : 'Saved'}
           {' · '}{activeClips.length} {activeClips.length === 1 ? 'section' : 'sections'}
-          {syncState === 'offline' && <button type="button" onClick={() => void retrySync()} className="ml-2 font-semibold text-brandindigo hover:text-white">Retry sync</button>}
+          {syncState === 'offline' && <button type="button" onClick={() => void retrySync()} className="ml-2 font-semibold text-d9ink hover:opacity-70">Retry sync</button>}
         </p>
         <div className="flex items-center gap-3">
-          <button type="button" disabled={saving || recording || audibleClips.length === 0} onClick={() => setHandoffOpen(current => !current)} className="text-[11px] font-semibold text-brandindigo hover:text-white disabled:opacity-40">Send to producer</button>
-          <button type="button" disabled={saving || syncState === 'saving' || syncState === 'offline'} onClick={closeStudio} className="text-[11px] text-lavdim hover:text-white disabled:opacity-40">{activeClips.length > 0 ? 'Save draft & leave' : 'Cancel'}</button>
-          <button type="button" disabled={audibleClips.length === 0 || saving || recording || syncState !== 'saved'} onClick={() => void saveRoughTake(false)} className="rounded-[9px] bg-grad px-4 py-2 text-[11px] font-semibold text-white shadow-cta disabled:opacity-40">{saving ? saveStage : 'Save rough take'}</button>
+          <button type="button" disabled={saving || recording || audibleClips.length === 0} onClick={() => setHandoffOpen(current => !current)} className="text-[11px] font-semibold text-d9ink hover:opacity-70 disabled:opacity-40">Send to producer</button>
+          <button type="button" disabled={saving || syncState === 'saving' || syncState === 'offline'} onClick={closeStudio} className="text-[11px] text-d9mu hover:text-d9ink disabled:opacity-40">{activeClips.length > 0 ? 'Save draft & leave' : 'Cancel'}</button>
+          <button type="button" disabled={audibleClips.length === 0 || saving || recording || syncState !== 'saved'} onClick={() => void saveRoughTake(false)} className="rounded-[9px] bg-d9ink px-4 py-2 text-[11px] font-semibold text-d9bg shadow-cta disabled:opacity-40">{saving ? saveStage : 'Save rough take'}</button>
         </div>
       </div>
     </div>
