@@ -34,6 +34,90 @@ See: .planning/PROJECT.md (updated 2026-07-03)
 
 ## Current Position
 
+### UPDATE 2026-12-05 — migration 255 is APPLY-READY; six PRs landed; next session is Phase 42
+
+**Migration 255 is still UNAPPLIED and `SPLIT_SHEET_RPC_WRITES` is still false.** Everything below
+is committed and dark.
+
+**The thing to know first, because it is the one open money exposure.** The duplicate-submission
+defect this slice calls Critical is **still live in production**, because migration 216's
+`claim_esign_mint` is what runs there. The route fixes merged in #241 and #242 stopped the immediate
+release of an uncertain claim, but they cannot stop 216's age-based reclaim: roughly 900 seconds
+after a DocuSeal call whose response was lost, the claim frees itself and a retry can open a second
+signable submission. **255's `claim_state` tag is what closes that, and applying it is the highest
+value action available.** Six PRs of work protect nothing until it is applied.
+
+| merge | what |
+| --- | --- |
+| `0165dcb7` #241 | the `release_esign_mint_claim` Critical, plus P2/P3/P4/P9 from the completeness pass |
+| `0d38b228` #242 | the apply-ordering regression #241 introduced, plus a NEW high dompurify advisory that had silently turned main red |
+| `51249fab` #243 | `record_esign_mint_provider` made idempotent, because #241's retry archived good mints; plus both reconciliation review archives |
+| `7d54188e` #244 | the plan record said `Task 2 — NOT STARTED` through seven merges; corrected, with the billing framing |
+| `3718abb5` #245 | the apply preflight: transaction envelope, gate, inventory, post-apply verify, and a rollback that has actually been run |
+
+**APPLYING IT.** Read `.planning/phases/50.5-buyer-song-unit/255-APPLY-RUNBOOK.md`. Four files are
+ready: `255-PRE-APPLY-GATE.sql`, `255-PRE-APPLY-INVENTORY.sql`, `255-POST-APPLY-VERIFY.sql`, and
+`rollback/255-ROLLBACK.sql`. 255 is now wrapped in `BEGIN/COMMIT` with `SET LOCAL lock_timeout = '5s'`
+and `statement_timeout = '120s'`, so it lands whole or not at all.
+
+**TWO THINGS NEED THE OWNER BEFORE THE APPLY RUNS.** (1) Pick the apply mechanism: 255 contains 15
+legitimate `SELECT ... INTO v_*` statements inside PL/pgSQL bodies, and Phase 38.0.3 recorded the
+Supabase SQL editor mangling `INTO <name>`; its remedy there was rewording prose, which cannot work
+here. (2) Run the gate from the session you will actually apply from, because check 50 asks whether
+that session is privileged for migration 237's `all_approved_at` trigger and the scratch harness
+stubs `auth.role()` so it is privileged there by construction.
+
+**GATES ACTIVATION, NOT THE APPLY** (from `CODEX-RESPONSE-261205-reconciliation-authority.md`):
+no auditable reconciliation operation for a claim whose provider outcome is unknown (ruled:
+`requireStaff(['leadership','accounting'])`, a separate append-only `esign_mint_reconciliation_log`,
+and the `workspace_audit_log` integrity pattern with the audit insert IN the same transaction); the
+draft-deletion orphan, since `esign_mint_claims.subject_id` has no foreign key and a draft sheet is
+deletable mid-mint; and four open P9 durability items. Codex was explicit that this work must not
+become a reason to leave the retry protection unapplied.
+
+**OWNER DECISION, TEN MINUTES, GATES THE LEDGER'S SHAPE:** can DocuSeal be searched well enough for
+"no submission exists for this sheet" to be a truthful assertion? The submission title is only
+`Split Sheet — <song name>`; the sheet UUID appears only in the uploaded filename as
+`split-sheet-<uuid>.pdf`, and party UUIDs only in submitter `external_id`. If none of filename,
+`external_id` or a reliable time window is searchable, one of the resolver's two decisions is not
+offerable. There is also no search method on the provider interface at all today.
+
+**THE BILLING QUESTION IS CLOSED, and was never open.** `FINANCIALS.md:15` has recorded
+$20/user/month plus **$0.20 per COMPLETED document** since 2026-07-20, verified live on submissions
+`9477115` and `9477116`. A stale note in this very file said the void-billing verification was still
+"pending Pete's provider-verification pass" for over four months after that pass ran, and reading the
+stale half rather than the verified half is how "bills on send" got asserted into a review prompt and
+came back as corroborated fact. That note is corrected in #244.
+
+**AM-3 IS MEASURING LESS THAN THE INVOICE.** Blanket-agreement completions live in `vault_documents`
+and never get an `esign_envelopes` row, while the usage page and API count only `esign_envelopes`.
+The page is locally honest because it labels itself split-sheet usage, but FINANCIALS describes the
+rate as applying to every e-signature type. Decide whether AM-3's $500/month trigger is
+split-sheet-only or account-wide.
+
+**STILL OPEN, apply-time or CI rather than code:** no migration-255 text-lock test and the whole SQL
+harness sitting outside CI (an edit to 255, including a mutation left behind, has zero automated
+detection); and the bills-on-send comment inventory across code, tests, migration comments, scripts
+and planning docs that `CODEX-RESPONSE-261205` enumerates.
+
+**A STANDING CAVEAT ON THIS SLICE'S COVERAGE NUMBERS.** The harness reports 740 assertions and 0 of
+48 mutation sites escaping, and that is a real measurement of what it measures. It is **refusals
+only** — no accept site has ever been mutated. Every defect found across three days of review lived
+in an accept path, a liveness property, or error handling, which is precisely what that census
+cannot see. Four of the fixes in the table above were fixing an earlier fix in the same table, and
+an external pass caught every one. Treat an assertion count from this harness as evidence about
+refusals and nothing else.
+
+**NEXT SESSION: Phase 42, the Writer's Room room shell**, which is unrelated to all of the above and
+blocked by none of it. Start from
+`.planning/phases/42-writers-room-room-shell-READINESS.md`, written 2026-12-05 with verified
+`origin/main` citations. Short version: the old blocker is gone (Gate 0 closed 2026-10-05, the
+replacement tabs shipped in #141-#144), the only unmet declared dependency is Gate 0.1 (gradient
+budget, not started, blocks finishing rather than starting), and the real blocker is simply that the
+phase was designed in a bench session and never discussed or planned. Run `/gsd-discuss-phase 42`
+with the Claim Verification Gate as its first step. Phase 42 carries no money-bug risk; Phase 44
+does, and it must not be inherited by proximity.
+
 ### UPDATE 2026-12-01 — the pre-C2a RPC slice shipped Task 1; C2a is 256, not 254
 
 **Two merges to `main`, now at `d30296cf`.**
