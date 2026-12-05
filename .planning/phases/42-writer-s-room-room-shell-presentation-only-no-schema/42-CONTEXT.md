@@ -125,6 +125,21 @@ musical grid (Phase 43), and the app-wide palette port (Phase 42.1).
   column. Build it wider and the 32px avatars read too small — the defect in the
   first mockup.
 
+### Corrections from the research pass, 2026-12-05
+
+- **D-30:** **`½ width` stays in Phase 42 as a rebuild** (owner, 2026-12-05, after the correction
+  above). Costs: rebuild in `LyricsPad`, reverse the absence assertion at `WorkPage.test.tsx:590-600`,
+  and revive four unused exports in `writer-room-layout.ts`. Still no migration — 176 exists.
+- **D-31:** **Splits ships as a tab with the sheet behind it** (owner, 2026-12-05). **GATE: a rights
+  review before it ships, not after.** Every other tab in this phase is presentation over existing
+  data; Splits is the one surface where a layout decision could misstate ownership.
+- **D-32:** **Name the column `is_keeper`, not `is_favorite`.** `collaborators.is_favorite` is honest
+  because that row belongs to one person (`user_id` NOT NULL). A `work_versions` row is shared, so
+  `is_favorite` would assert a personal preference while carrying a shared fact (D-10).
+- **D-33:** **The stream must filter `kind='comment'` explicitly.** D-02 says anchored comments never
+  post to the stream, but migration 146 already emits `kind='comment'` from triggers on lyric-block
+  comments. Without the filter the first lyric comment floods the room.
+
 ### Obligations created by D-17
 
 Requirements of the choice, not arguments against it:
@@ -204,7 +219,11 @@ Requirements of the choice, not arguments against it:
 - `supabase/migrations/169_ideas_inbox.sql:48-63,312` — `idea_share_links`: hashed token, 1 to 30 day expiry, `revoked_at`. The token shape to copy.
 - `app/r/[projectId]/page.tsx:81-93` — server-minted short-lived signed playback URLs, never a storage path. The anonymous-playback precedent.
 - `supabase/migrations/176_writer_room_personal_layouts.sql` — `work_room_layouts`, per-viewer presentation. **Already exists.**
-- `app/api/works/[workId]/layout/route.ts` — a `PUT` to that table. **Already exists; only the client call is missing**, so `½ width` is a wiring job needing no migration.
+- `app/api/works/[workId]/layout/route.ts` — a `PUT` to that table. The table and route exist and
+  need no migration, **but `½ width` is a REBUILD, not a wiring job.** `LyricsPad.tsx:49-57` records
+  that slice 4 *"removed it for good"*; `WorkPage.test.tsx:590-600` **asserts its absence**; and four
+  of six exports in `writer-room-layout.ts` have no production callers. Corrected 2026-12-05 by the
+  research pass — the earlier claim came from confirming the route existed and inferring the rest.
 - `supabase/migrations/125_rate_limit_retention.sql` — the purge-job precedent D-17 needs.
 - `components/catalogue/StudioNotes.tsx:346` — a tab carrying its own entry point; the pattern the composer generalises.
 - `@dnd-kit/sortable` ^10.0.0 — already a dependency, for tab reordering.
@@ -220,7 +239,11 @@ Requirements of the choice, not arguments against it:
 - `components/catalogue/WorkPage.test.tsx:367` — enforces composer-first ordering; changes with D-07.
 
 ### Migrations
-`is_favorite` on `work_versions` · take share-link table · share-link **access log** (personal data) · **tab order** at user level. **Not** `½ width` — 176 and its route already exist. C2a holds 256; claim numbers at planning time.
+`is_keeper` on `work_versions` · take share-link table · share-link **access log** (personal data) ·
+**tab order** as a JSONB column on `user_profiles` · a **chat** table (D-04) · a **ToDos** table (D-18).
+**Five or six files, not four** — the chat and ToDos tables were missing from the earlier ledger.
+`½ width` needs none; 176 and its route exist, though the client is a rebuild.
+**256 is free** — main already carries 254 and 255, so the earlier "C2a holds 256" was stale.
 
 </code_context>
 

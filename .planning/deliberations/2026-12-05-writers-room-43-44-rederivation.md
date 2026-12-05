@@ -76,9 +76,11 @@ settles two things that were open:
 2. **The "orphaned" layout route is not dead code and not a new build.**
    `app/api/works/[workId]/layout/route.ts` is a `PUT` to that table; the server
    already reads it via `parseWriterRoomLayout`
-   (`app/(artist)/vault/works/[workId]/page.tsx:24`). **Only the client call is
-   missing.** So `½ width` lyric placement is a *wiring job and needs no
-   migration* — a smaller item than Phase 42's re-scope assumed.
+   (`app/(artist)/vault/works/[workId]/page.tsx:24`). **CORRECTED 2026-12-05:** the
+   client call was not merely missing, it was **deliberately removed** — slice 4
+   *"removed it for good"* (`LyricsPad.tsx:49-57`) and `WorkPage.test.tsx:590-600`
+   asserts its absence. So `½ width` needs **no migration** but is a **rebuild**,
+   not the wiring job this document first claimed.
 
 It also sharpens 44's warning rather than softening it: `work_room_layouts` is
 **private, per-viewer presentation**; an arrangement is **shared, authoritative
@@ -96,12 +98,14 @@ decision into per-room order, which was a rejected option.
 
 | phase | needs |
 |---|---|
-| **42** | `is_favorite` on `work_versions` · take share-link table · share-link **access log** (personal data) · **tab order** at user level |
-| **42** | **not** `½ width` — 176 and the route already exist |
+| **42** | `is_keeper` on `work_versions` · take share-link table · share-link **access log** (personal data) · **tab order** as JSONB on `user_profiles` · a **chat** table · a **ToDos** table |
+| **42** | **not** `½ width` — 176 and the route exist, though the client is a rebuild |
 | **43** | song-level `bpm`/`num`/`den`/`key`/`offset`, plus an override shape on versions |
 | **44** | `work_sections`, `work_assemblies`, `work_assembly_sections`, `work_assembly_layers`, `work_version_credit_sources`; `'assembly'` added in **five** exhaustive places |
 
-C2a holds 256. Claim numbers at planning time.
+**256 is free.** `origin/main` already carries 254 and 255, so the earlier "C2a holds 256" was
+stale. Claim numbers at planning time, and note 50.5 has an unnumbered contract migration contesting
+the same slot.
 
 ---
 

@@ -72,8 +72,13 @@ The canvas-vs-tabs deliberation held this open on one owner question: *does
 per-lyric-block half-width placement need to survive independently of modules?*
 
 **The bench answers it.** `index.html:1958` renders a `½ width` button on every
-lyric block. Naming the bench as the destination means the write path gets wired
-up, not deleted. That question can be closed.
+lyric block. Naming the bench as the destination means the write path comes back.
+
+> **CORRECTED 2026-12-05 by the research pass.** This section said the client call
+> was merely missing. It was **deliberately removed** — `LyricsPad.tsx:49-57` records
+> slice 4 *"removed it for good"* and `WorkPage.test.tsx:590-600` asserts its
+> absence. So `½ width` is a **rebuild plus a test reversal**, not wiring. The owner
+> kept it in Phase 42 knowing that. The table and route still need no migration.
 
 ---
 
@@ -100,7 +105,8 @@ surface, which is the only content tab the phase changes.
 4. Presence pill (item 4).
 5. Docked transport (item 6), **take mode only** — the bar readout is Phase 43.
 6. Take browser (item 7) and share links (item 8), with **H3 answered**.
-7. Wire the `/layout` write path so `½ width` persists.
+7. **Rebuild** `½ width` and re-wire the `/layout` write path. Not the wiring job this
+   document first claimed — see the correction above.
 
 **Explicitly out, and why:**
 
