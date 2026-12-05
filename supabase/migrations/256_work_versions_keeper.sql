@@ -9,7 +9,7 @@
 -- This migration adds one shared boolean to work_versions and restates
 -- (does not alter the behaviour of) migration 239's provenance guard so
 -- its claim text stops describing a writable-column inventory that this
--- new column falsifies. It does not touch work_diary_events, does not add
+-- new column falsifies. It does not touch the Diary ledger, does not add
 -- any trigger of its own, and does not change who may read a take.
 -- ============================================================
 
@@ -63,10 +63,10 @@ COMMENT ON COLUMN public.work_versions.is_keeper IS
 -- at 239:209-234. Two of its strings assert a closed inventory of what the
 -- application writes on this table:
 --
---   * the RAISE EXCEPTION message (239:229) closes with "label, peaks and
---     the archive toggle remain writable"
---   * the COMMENT ON FUNCTION (239:236-237) closes by calling those three
---     "the only three things the application actually updates"
+--   * the RAISE EXCEPTION message (239:229) closes by naming label, peaks
+--     and the archive toggle as what remains writable
+--   * the COMMENT ON FUNCTION (239:236-237) closes by calling those same
+--     three columns a closed inventory of what the application updates
 --
 -- is_keeper makes both statements false the moment it ships: it is a fourth
 -- thing the application now writes, and it is deliberately NOT one of the
@@ -114,7 +114,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.work_versions_guard_provenance() IS
-  'BEFORE UPDATE guard on public.work_versions (migration 239, amended by migration 256). This table is the human-take registry the AI-disclosure "when in doubt" rule depends on to prove a take predates a tool, so its provenance must be fixed at creation. Rejects any client change to user_id, source, audio_path, audio_ext, audio_size, duration_seconds, performers or work_id. 239''s original comment named label, peaks and archived_at/archived_by as "the only three things the application actually updates" -- migration 256 added a fourth (is_keeper) and that three-item inventory is no longer accurate, so it is removed here rather than left to print a false claim. This guard''s job is narrower than a full writable-column inventory: it protects exactly the eight columns named above and says nothing about what else is writable. See migration 256 for the current writable-surface note on this table.';
+  'BEFORE UPDATE guard on public.work_versions (migration 239, amended by migration 256). This table is the human-take registry the AI-disclosure "when in doubt" rule depends on to prove a take predates a tool, so its provenance must be fixed at creation. Rejects any client change to user_id, source, audio_path, audio_ext, audio_size, duration_seconds, performers or work_id. 239''s original comment named label, peaks and archived_at/archived_by as a closed, exhaustive list of what the application writes on this table -- migration 256 added a fourth writable column (is_keeper), so that closed-list claim is no longer accurate and is removed here rather than left to print a false claim. This guard''s job is narrower than a full writable-column inventory: it protects exactly the eight columns named above and says nothing about what else is writable. See migration 256 for the current writable-surface note on this table.';
 
 REVOKE EXECUTE ON FUNCTION public.work_versions_guard_provenance() FROM PUBLIC, anon, authenticated;
 
@@ -144,6 +144,6 @@ NOTIFY pgrst, 'reload schema';
 --
 --         SELECT obj_description('public.work_versions_guard_provenance()'::regprocedure)
 --
---       Confirm the text returned does NOT contain the superseded clause
---       "the only three things the application actually updates" and DOES
---       reference migration 256 and is_keeper.
+--       Confirm the text returned does NOT contain the superseded closed-
+--       list claim naming label/peaks/the archive toggle as the only
+--       writable columns, and DOES reference migration 256 and is_keeper.

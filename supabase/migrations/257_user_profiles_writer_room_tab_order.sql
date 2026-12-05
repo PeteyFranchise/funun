@@ -6,7 +6,7 @@
 -- `supabase db push` after reviewing this file.
 --
 -- This migration adds one private, server-owned presentation column. It
--- does not touch work_diary_events, adds no trigger, and changes nothing
+-- does not touch the Diary ledger, adds no trigger, and changes nothing
 -- about which tabs exist, which a person may open, room access, or
 -- anything a tab contains.
 -- ============================================================
