@@ -2797,7 +2797,6 @@ already on Funūn — without treating an address book as a platform-owned lead 
 - Provide **Not now**, permission-revocation recovery, contact-refresh controls, and a clear method to
   delete any retained discovery state. The app must remain fully usable without contact access.
 
-
 **The blocking technical question.** Unsalted hashes of phone numbers and emails are explicitly rejected:
 those identifier spaces are small and guessable, so a hash is not a privacy control. A private-contact-
 discovery design must be **selected and threat-modelled before implementation** — for example an
@@ -2819,7 +2818,6 @@ Plans:
 
 - [ ] TBD — run `/gsd-discuss-phase 41.1` first, then a research-only pass. Do not plan implementation
   before the threat model and vendor decision exist.
-
 
 ---
 
@@ -2874,6 +2872,7 @@ gloss scrim, a status chip, a coloured readiness ring and a right-hand label.
 
 1. Does the ~4% separation between `#000` and `#0a0a0c` hold when twelve cards tile, or do the
    hairlines have to carry the whole grid and turn it into a spreadsheet?
+
 2. Does cover art read as attached to the page, or does it float?
 3. Is the emerald/amber/rose readiness banding informative at twelve-up, or noise?
 
@@ -2939,6 +2938,7 @@ reaches for constantly reachable from anywhere in it.
    each tile naming the tab its result will live in (`lands in Takes`, `lands in Lyrics`). Tapping
    one opens the real action inline and lights the destination tab. The room teaches its own
    structure by being used.
+
 2. **Drop the four-verb composer from the in-progress room.** Owner decision, 2026-09-24. This
    **departs from sketch 005-C** ("every song page leads with the composer"), ratified before these
    tabs existed and before every verb had a better home. The guiding line survives and still carries
@@ -2955,25 +2955,32 @@ reaches for constantly reachable from anywhere in it.
    the ratified Phase 37 contract (`37-10-PLAN.md`) — re-verify this at discuss-phase rather than
    assume the wiring is complete just because the tabs exist. Deleting the card before that
    confirmation removes working entry points with nothing confirmed behind them.
+
 3. ~~**Origin line**~~ — **CUT. This already ships.**
    `app/(artist)/vault/works/[workId]/page.tsx:868-879` renders "Started as an idea … View origin →"
    from the `promoted_work_id` query. The original claim that the data was "fetched and discarded"
    was wrong — the query was read at line 398 and the render was never checked. Whatever design work
    happens here is a **restyle of a shipped feature**, not a new one.
+
 4. **Presence as a collapsing pill** that opens into the avatar grid, with add-to-room. Reclaims
    ~75px of vertical space on every visit. **Presence ≠ roster**: added people show as "not in the
    room" and anyone currently present cannot be removed from a presence widget.
+
 5. **Rearrangeable tabs** with no visual change at rest — `@dnd-kit/sortable` is already a
    dependency. Needs a keyboard path (`Cmd/Ctrl+Arrow`) since there is no visible handle.
+
 6. **Docked transport** on every tab, context-aware: the arrangement on the Song tab, the current
    take elsewhere. Must route through `take-transport.ts`'s active-player registry rather than
    assuming one player exists — that registry is why one spacebar does not toggle every take.
+
 7. **Take browser** — a flat pill row stops working around six takes. Recent (default) / Starred /
    source filters / search / date groups. Needs **`is_favorite` on work_versions** (precedent:
    `collaborators.is_favorite`, `IdeaRating`).
+
 8. **Share a take as a link** — revocable and expiring, with the file a deliberate second step.
    `navigator.share({files})` covers Mail/Messages/AirDrop in one API where supported.
    Rename the existing take "Export" to **Markers**, which is what it does.
+
 9. **Light mode** — Funūn is dark-only by construction (`color-scheme: dark`). The bench proved it
    is achievable but the state colours do not survive a flip: dark encodes state as a light tint
    on a dark wash, light needs the inverse. Every hardcoded tint is a bug waiting.
@@ -2984,7 +2991,7 @@ reaches for constantly reachable from anywhere in it.
 
 **Status:** Designed and prototyped 2026-09-24. Not discussed, not planned.
 
-**Plans:** 0 plans — run the **Claim Verification Gate** above (the take-browser and share-link claims), then `/gsd-discuss-phase 42`.
+**Plans:** 1/28 plans executed
 
 ---
 
@@ -2997,12 +3004,15 @@ actually say; `2:14` is what the product currently forces.
    rare take cut to a different click. This is the **DEFAULT-PERFORMER RULE's** inheritance shape
    ("sections inherit unless tagged") and storing it per-take instead was a modelling error caught
    by the owner during the bench session.
+
 2. **A musical counter docked above the waveform** — bar|beat|tick at 960 ppqn, selection start/end/
    length, and the song facts editable in place. Collapsible, because a grid of numbers is the most
    intimidating thing on the screen for someone who has never used a DAW; the choice is remembered.
+
 3. **Bar lines on the waveform**, thinning automatically as they crowd.
 4. **Grid snapping and bar-range selection** — drag to select bars 17–21, snapped to the current
    grid resolution.
+
 5. **Notes pinned to bars, not just timestamps.** Pre-roll already exists — `PRE_ROLL_MS = 2000` in
    `take-transport.ts` means jumping to a stamp lands 2s early so you hear the run-up.
 
@@ -3060,9 +3070,11 @@ not *lyrics doing double duty as structure*.
 
 1. **The instrumental is one continuous bed**, ducked by gain automation per section — not a clip
    re-assigned per section. A section with no vocal keeps playing.
+
 2. **Vocals are a stack**, all layers scheduled at the same `when`. This is what makes the feature
    work with **no instrumental at all** — an a cappella arrangement of stacked takes is a song, and
    must be a clean state rather than a degraded one.
+
 3. **A linked repeat inherits its source's take** by default.
 
 ### Further corrections from the same review
@@ -3072,17 +3084,21 @@ not *lyrics doing double duty as structure*.
   (`migrations/176_writer_room_personal_layouts.sql`). An arrangement is **shared, authoritative**
   state needing FK-backed references, concurrency handling and explicit inherit-unless-overridden
   rules.
+
 - **Reordering becomes a provenance fact.** `migrations/138`'s reorder RPC permits a null actor
   precisely because position is presentation today. If reordering changes rendered audio, record
   the authenticated actor and an immutable arrangement revision.
+
 - **`performers` JSON is not evidence of a performance.** Every uploaded version automatically
   receives the work's primary performer regardless of what is audible
   (`versions/complete/route.ts:80-123`), and block singer lists are declared *plans*. An assembly
   cannot treat either as proof that a contributing take contains that person.
+
 - **Derived credits need a new relation**, not JSON copying — assembly→source edges with lineage
   (`work_assemblies`, `work_assembly_sections`, `work_assembly_layers(source_version_id, role,
   gain, timing)`, `work_version_credit_sources`), materialised server-side, never accepted from a
   client.
+
 - **`'assembly'` must be added in five exhaustive places**, not one: the DB check constraint
   (`migrations/162`), two TypeScript unions (`versions.ts`, `types/catalogue.ts`), the route
   allowlists (`upload-intent`, `complete`) and the presentation map.
@@ -3164,17 +3180,22 @@ before planning any phase above.
 - **Audio content hashing** — `lib/metadata/delivery-safe.ts:72-89`,
   `app/api/works/[workId]/passport/artifacts/route.ts`, `migrations/155` — SHA-256 over master bytes
   and generated artifacts, in an append-only Passport custody ledger. Runs at export, not upload.
+
 - **Metadata-delivery hashing** — `app/api/vault/[projectId]/tracks/[trackId]/metadata/sidecar/route.ts`,
   `migrations/142` — source audio and derived sidecars hashed independently with immutable manifests.
+
 - **Expiring, revocable share links** — `app/api/ideas/[ideaId]/share-links/route.ts`,
   `migrations/169` — hashed 1–30-day tokens with revocation and single-claimant enforcement. This is
   an invitation flow, not anonymous playback, but Phase 42's take-sharing should follow its shape
   rather than invent one.
+
 - **Audio header inspection** — `lib/watermark/stream-preview.ts:104-152` — a RIFF/WAVE parser
   reading sample rate, bit depth and channels. Built for watermarking, not wired to upload
   validation, but it is the nearest thing to a spec validator in the tree.
+
 - **Section reordering** — `app/api/works/[workId]/blocks/reorder/route.ts`, `migrations/138` — a
   transactional complete-set reorder RPC with concurrency validation and one diary event.
+
 - **Working BPM/key precedent** — `migrations/168`, the producer-handoff complete route — bounded
   BPM and normalised key already stored as handoff context.
 
@@ -3209,21 +3230,22 @@ favouriting. Those are net-new.
   `.planning/todos/pending/2026-09-24-actions-slash-commands-in-composers.md`. Mechanism
   prototyped; the command set needs product input. Must be a **shared composer behaviour** across
   all five conversation surfaces, not a chat feature.
+
 - **`#hashtag` filing and recognition** —
   `.planning/todos/pending/2026-09-24-hashtag-filing-and-recognition.md`. **Blocked on a
   decision**, not on effort: `lib/tagging/ai-tag.ts` constrains tags to a controlled vocabulary
   *on purpose* ("constrain, then drop the rest", T-30-04). Open hashtags would be a third
   namespace and would recreate the filter-invisibility that comment guards against.
+
 - **Pro-audio upgrades within the mission** (discussion) —
   `.planning/todos/pending/2026-09-24-discuss-pro-audio-upgrades-within-mission.md`. Proposes a
   test ("does this strengthen rights, provenance or delivery — or is it a production feature
   wearing audio clothes?") and a principle to ratify: **measure and deliver, never alter the
   stored bytes.**
+
 - **Room chat is a fifth conversation surface.** Funūn already has DMs, Studio Notes threads with
   reactions, timed take comments and per-block lyric comments. Decide what belongs in chat versus
   Notes before building it, or the same conversation splits across two tabs.
-
-
 
 ### ⚑ Codex risk register — Writer's Room wave (2026-09-24, folded in 2026-09-25)
 
@@ -3424,11 +3446,13 @@ being finished; all of it stops it going live.
 
 - **No enforced storage cap.** Metered only — migration 222 says it *"does not enforce a limit"*.
   The page implies a ceiling in two places.
+
 - **No tiers in code.** Writer / Studio / Room and Entourage are bench placeholders.
 - **PitchPlug is metered** (`claimAiUsage`) with no quota stated on the page.
 - **The Room service promises have no implementation**: no Talent Services staff role (`StaffRole`
   has nine values, none is it — `tms` is HR), no assignment model, no console, no à la carte
   services catalogue. Seven-item gap list in the hub todo.
+
 - **Shipping means changing `app/page.tsx`'s logged-out redirect**, which is the decision that
   makes this page the homepage.
 
@@ -3476,9 +3500,11 @@ Three things this needs that the four subscription tiers do not:
 
 - **A one-time price, not recurring.** `STRIPE_PRICE_FOUNDING` already exists as an env var and is
   kept for exactly this; it must not be created as a recurring price.
+
 - **A cap that is enforced server-side, and cannot oversell.** "Limited spots" is a promise with
   money attached — the count has to be authoritative and race-safe at checkout, not a number on a
   page.
+
 - **Entitlements that survive forever.** 47.3 decides what a tier unlocks; this one has to keep
   unlocking it with no renewal event ever arriving, including after the tiers themselves change.
   A lifetime grant is the hardest entitlement to get right and the most expensive to get wrong.
@@ -3549,9 +3575,11 @@ Two of them change v1 scope. All three are Codex disagreeing with a stated owner
 1. **Does the AI writing assistant ship in v1?** Owner asked for chat-to-edit from the dashboard.
    Doctrine says defer it until a claim registry exists, *"otherwise the assistant will provide
    confidence theatre."*
+
 2. **Open testimonial intake form, or an expiring subject-specific link?** Owner asked for an
    online form. Doctrine wants the open form only after moderation, identity confirmation and
    malware handling have been exercised.
+
 3. **Emergency suppression bypasses leadership approval** — *"suppress first and investigate
    second."* A deliberate carve-out from the owner's approval rule. Right, but accept it knowingly.
 
@@ -3570,10 +3598,13 @@ approval invalidates approval. One person holding both roles still performs two 
 - **`safeNext()`** (`lib/auth/postSignInPath.ts:32`) already validates destinations — rejects
   protocol-relative `//host` and backslash `/\host`, then re-checks the resolved origin. The CTA
   allowlist extends this, rather than growing a second validator with different edge cases.
+
 - **`song_passport_snapshots`** (`151_song_passport_foundation.sql:227`) is already a
   purpose-tagged, schema-versioned snapshot table. A page manifest is the same idea.
+
 - **Playbook lifecycle and `playbook_entry_revisions`** for revision vocabulary and immutable
   history — reused by *pattern*, not by putting marketing rows in the Playbook's tables.
+
 - **`marketing` is already in `OPERATIONAL_STAFF_ROLES`** — the role passes the staff gate today.
   What is missing is the page, not the access foundation.
 
@@ -3658,6 +3689,7 @@ A catalogue is not just songs. Anything the person would lose by leaving:
 - works, projects, tracks, versions and their audio;
 - split sheets — **including executed PDFs and their signature evidence**, which is the part with
   legal weight and the part hardest to reconstruct elsewhere;
+
 - collaborator roster and rights identifiers;
 - contracts and documents;
 - metadata, credits, lyrics and arrangement data;
@@ -3668,17 +3700,21 @@ A catalogue is not just songs. Anything the person would lose by leaving:
 1. **Asynchronous, not a request/response.** Audio alone will exceed any sane request timeout.
    Job + notification + signed download link, expiring. `app/api/vault/[projectId]/export/status`
    already establishes the status-polling shape — reuse it rather than inventing another.
+
 2. **Standard formats, not a Funūn dump.** The claim says *"the standard formats the rest of the
    industry reads."* That means CWR for registration, original-quality audio, CSV/JSON for
    tabular data, and PDFs as PDFs. A proprietary archive would make the sentence false in spirit
    while technically true.
+
 3. **Exports must respect the rights boundary.** A Member's export contains other people's
    personal data — collaborators' legal names, PROs, IPIs, addresses. It must carry what they
    legitimately hold as a party to those works and no more. This needs the same thinking as
    `2026-09-26-cross-reference-identity-against-pro-databases.md`, and probably counsel.
+
 4. **A read-only workspace must still export.** The FAQ answer is specifically about a *paused or
    cancelled* workspace. If export is gated behind an active subscription the answer is false in
    exactly the case it was written for. **This is the requirement most likely to be missed.**
+
 5. **Rate-limit and audit it.** A full-catalogue export is also the perfect exfiltration primitive
    if an account is compromised.
 
@@ -3702,10 +3738,12 @@ review passes have since found more, and the re-plan has not absorbed them:
 - **Pass 2** (recorded in the corrections document) — **eight more contradictions** between the
   owner's own decisions, three ratified, five resolved by reading. The four-field provenance
   model and the two access classes change what the slices must build.
+
 - **Pass 3** (`2026-10-05-pass-3-claim-verification.md`) — stale citations, the most dangerous
   being **Slice 1's instruction to modify migration 098's signup trigger when the live definition
   is 214**. Building from 098 would silently drop provision-intent, handle assignment and
   token-bound invite-claim hardening on a `SECURITY DEFINER` function.
+
 - **Pass 4** (`2026-10-05-pass-4-submissions-code-review.md`) — **Slice 3 does not do what it
   claims.** Dropping `rightsClear` at admit only changes the status; `isRightsReady()` is a
   second, independent gate that still hides the song from the catalogue. And **"admitted" is a
@@ -3718,6 +3756,7 @@ review passes have since found more, and the re-plan has not absorbed them:
    authority to shop, negotiate and execute licences for songs it *"admits into the Sync
    Library."* Phase 50 proposes that word mean catalogue-visible only. The project's
    legal-review gate applies.
+
 2. **Slice 3 needs redesigning**, not patching — around `isRightsReady()`, the catalogue query,
    `authorizeRequestTarget`, shortlists and Selects, with separate named predicates for
    catalogue visibility, licensing readiness and execution eligibility.
@@ -3751,18 +3790,23 @@ re-gating catalogue admission on paperwork the owner explicitly decided should n
 blanket-agreement wiring already built. A plan that stands up a second submissions screen is wrong.
 
 **Depends on:**
+
 - Phase 26 (Sync-Library Inclusion & Artist Submission) and Phase 30 (The Crate / Sync Readiness) —
   the surface and tables this phase extends.
+
 - Phase 27 (Artist Invitation-Only Onboarding) — this phase adds a new, unconditional no-invite
   branch to `handle_new_user()` (live body is migration 214's, not 098's — re-verify at execution
   time that 214 is actually what is running in production). The valve does **not** live in this
   trigger in the corrected plan — it lives in application code at submission-creation time — which
   is itself the headline correction from the review.
+
 - **Already live on `main`, not a future dependency:** A&R admit/reject/quality-review/invite
   access (#147, MERGED) — the exposure the eligibility-enforcement slice closes is open **today**,
   independent of whether the rest of this phase ships.
+
 - **Already live on `main`, not a future dependency:** the Selects admission gap is CLOSED (#148,
   MERGED) — the old "Slice 9" is pre-satisfied; only the broader cross-surface test remains.
+
 - **External, not built by this phase:** migration 230 (`tracks.work_id` direct link) and
   `resolveTrackAiProvenance()`, code-complete and MERGED to `main` via PR #151 as of this
   re-plan pass — the migration itself remains unapplied. The
@@ -3774,38 +3818,48 @@ blanket-agreement wiring already built. A plan that stands up a second submissio
 rewritten this pass, not merely reworded; CSUB-19/20/21 are new.
 
 **Success Criteria** (what must be TRUE):
+
 1. An existing Member or a newly-signed-up visitor can submit up to 3 songs in one pass, uploading
    the audio strictly before any question is asked; staff see each song as its own independently
    reviewable, admit/reject/claim-able item — never a bundle; the artist sees "received, awaiting
    review" immediately, not after some later staff action.
+
 2. Leadership can close and reopen unsolicited submission *creation* — not account creation — and
    see the effect immediately on existing traffic, not only on a future population; when closed, a
    submission already begun while it was open still completes.
+
 3. A brand-new visitor can create an account for the sole purpose of submitting a song with no
    invite, unconditionally — account creation never checks the valve, by design.
+
 4. A Funūn Team Member can invite a specific artist to submit a specific publicly shared song, or
    send a single-use invite to someone with no particular song in mind — both are exempt from the
    valve via the same submission-creation check everything else uses, and the queue shows who
    invited them and why.
+
 5. A submission's intake decision (does this enter review at all?) is visibly distinct in the
    queue from its eventual review outcome, and claiming a submission for review is an atomic
    compare-and-set proven safe under concurrent attempts, not merely named as one.
+
 6. Advancing a song into The Crate (catalogue admission) requires only quality judgment, metadata
    completeness, and project-type eligibility — never rights-completeness. A song accepted but not
    yet rights-ready is therefore genuinely admittable: visible and pitchable, routed to "contact,"
    never instantly licensable.
+
 7. AI-provenance eligibility is checked at the moment of advance as an independent licensing-
    readiness signal; when it cannot be determined, the song reads "cannot determine, check by
    hand" — never a confident "clean" — and routes to the same "contact" state an uncleared sample
    already uses.
+
 8. Staff can see what's outstanding on an admitted-but-not-rights-ready song, prompt the artist by
    default, draft a proposed entry that takes no effect until confirmed, or — only when absolutely
    necessary — direct-fill an entry that takes real effect immediately, gated by permission, a
    stated reason, an immutable audit record, and artist notification.
+
 9. Staff reviewing the same submission can leave comments (general and pinned to a moment in the
    track) and reactions visible only to staff, nudge a colleague who already has access, or grant
    a scoped look (audited on both grant and open) to someone who does not — none of this is ever
    visible to the artist.
+
 10. A submission that has not been admitted cannot be mechanically added to a Selects (already
     true, #148) or reach any other buyer-facing surface, verified by a cross-surface test, not a
     Selects-only one.
@@ -3860,6 +3914,35 @@ its own `### Gate 0` entry above, not a Phase 50 gap).
 **Plans:** 0 plans
 
 Plans:
+
+- [x] 42-01-PLAN.md
+- [ ] 42-02-PLAN.md
+- [ ] 42-03-PLAN.md
+- [ ] 42-04-PLAN.md
+- [ ] 42-05-PLAN.md
+- [ ] 42-06-PLAN.md
+- [ ] 42-07-PLAN.md
+- [ ] 42-08-PLAN.md
+- [ ] 42-09-PLAN.md
+- [ ] 42-10-PLAN.md
+- [ ] 42-11-PLAN.md
+- [ ] 42-12-PLAN.md
+- [ ] 42-13-PLAN.md
+- [ ] 42-14-PLAN.md
+- [ ] 42-15-PLAN.md
+- [ ] 42-16-PLAN.md
+- [ ] 42-17-PLAN.md
+- [ ] 42-18-PLAN.md
+- [ ] 42-19-PLAN.md
+- [ ] 42-20-PLAN.md
+- [ ] 42-21-PLAN.md
+- [ ] 42-22-PLAN.md
+- [ ] 42-23-PLAN.md
+- [ ] 42-24-PLAN.md
+- [ ] 42-25-PLAN.md
+- [ ] 42-26-PLAN.md
+- [ ] 42-27-PLAN.md
+- [ ] 42-28-PLAN.md
 
 - [ ] TBD — run `/gsd-discuss-phase 50`. Ten slices pre-identified in
   `.planning/phases/50-crate-submissions-door-valve-rights-enforcement/50-SLICES.md`, reordered
