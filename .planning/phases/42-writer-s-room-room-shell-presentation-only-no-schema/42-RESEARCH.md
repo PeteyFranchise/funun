@@ -1680,7 +1680,7 @@ OS/platform registration, so the categories are answered explicitly rather than 
 | **Live service config** | **`vercel.json` crons.** Eight entries exist, one at `* * * * *`. Phase 42 adds share-link retention. This file **is** in git, so it is a code edit — but the cron registration itself is Vercel-side and only takes effect on deploy | Code edit + a deploy. Prefer one combined route over two entries |
 | **OS-registered state** | None. No Task Scheduler, launchd, pm2 or systemd involvement. Verified by enumerating `vercel.json`, `.github/workflows/`, and `package.json` scripts — all scheduling is Vercel cron |
 | **Secrets / env vars** | **`CRON_SECRET`** must already be set in Vercel for the new retention route to run — the route returns 401 if `!process.env.CRON_SECRET`. It is already required by five existing cron routes, so it exists. **No new secret is needed** unless a geo-IP provider is introduced (prefer platform `x-vercel-ip-*` headers, which need none) | None, if geo comes from platform headers. If a provider key is added: rotate and **fully overwrite the `Funūn .env.local` Dashlane note** (standing rule) |
-| **Build artifacts / installed packages** | **Two Google fonts are net-new.** `app/layout.tsx:2-8` loads only `Inter` via `next/font/google` into `--font-sans`. D-26 needs **Instrument Sans** and **Instrument Serif**, so `layout.tsx` gains two `next/font/google` imports and two CSS variables. No npm install. No other artifact is stale |
+| **Build artifacts / installed packages** | **CORRECTED 2026-12-05 — this row was wrong.** `app/layout.tsx:2` loads Inter via **`next/font/local`** from seven self-hosted `.woff2` subsets, NOT `next/font/google`. Commit `5698c8af` moved deliberately away from the Google loader because it fetches at build time and broke PRs #215 and #219 in three hours; `app/fonts/PROVENANCE.md` documents it. **Instrument Sans and Instrument Serif must be self-hosted the same way** (owner, 2026-12-05) — vendored woff2 plus `next/font/local`, never two `next/font/google` imports |
 
 ---
 
@@ -1882,7 +1882,7 @@ register them, per the file's own convention.
 | jest + ts-jest | all tests | ✓ | 30.5.1 / ^29.4.11 | — |
 | jsdom | interaction tests | ✗ | — | **No fallback.** Static markup only; every interaction is manual-only |
 | `@testing-library/*` | component interaction | ✗ | — | **No fallback.** `renderToStaticMarkup` |
-| Instrument Sans / Instrument Serif | D-26 typography | ✗ | — | `next/font/google` in `app/layout.tsx` (two imports, two CSS vars). No install |
+| Instrument Sans / Instrument Serif | D-26 typography | ✗ | — | **`next/font/local`** in `app/layout.tsx`, matching Inter's self-hosted pattern. Vendored woff2 into `app/fonts/` plus a PROVENANCE entry. NOT `next/font/google` — see the corrected row above |
 | Geo-IP source | D-17 coarse location | **unverified** | — | Platform `x-vercel-ip-*` headers (zero usages today) → a provider (new secret) → **drop the column**. `getClientIp()` exists for rate limiting either way |
 | `CRON_SECRET` in Vercel | the retention route | ✓ (inferred) | — | Already required by five live cron routes |
 | Vercel cron slots | the retention job | **unverified** | 8 entries used, one `* * * * *` | One combined retention route instead of two |
@@ -1894,7 +1894,7 @@ register them, per the file's own convention.
 
 **Missing with a fallback:**
 - Geo-IP → platform headers, then a provider, then drop the column.
-- The two fonts → `next/font/google`.
+- The two fonts → **`next/font/local`**, self-hosted. Corrected 2026-12-05; the original `next/font/google` answer would have reintroduced the build failure commit `5698c8af` had just removed.
 - zod 4 → rebase onto `origin/main`.
 
 ---
