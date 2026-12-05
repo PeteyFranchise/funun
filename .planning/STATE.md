@@ -99,7 +99,32 @@ gate's **first** condition is now closed by D-21 (the whole-release default is g
 are unclassified by design, so the gate stands), and it counted **two** attach surfaces where there
 are **three** (`ContractLocker.tsx` is the third).
 
-**NEXT:** Task 2 of the RPC slice, which is what makes the RPCs live. C2a stays NO-GO behind its
+**NEXT:** ~~Task 2 of the RPC slice~~ — **superseded 2026-12-05.** Task 2 shipped dark at
+`feadd265` (#237) and six more merges landed on it, three of them fixing the merge before.
+`main` is at `51249fab`. The RPCs are still inert: `SPLIT_SHEET_RPC_WRITES` is false and migration
+255 is committed but NOT APPLIED.
+
+The next buildable work is no longer in the plan. Two reviews
+(`CODEX-RESPONSE-261203b-completed-slice.md`, `CODEX-RESPONSE-261205-reconciliation-authority.md`)
+put three HIGHs ahead of the plan's own Task 3:
+
+1. an append-only `esign_mint_reconciliation_log` plus an atomic resolver RPC and a
+   `requireStaff(['leadership', 'accounting'])` route — because the Critical fix deliberately made
+   uncertain provider claims unresolvable by any automatic path, and no operation exists to resolve
+   them by hand
+2. draft-deletion protection — deleting a `draft` sheet mid-mint orphans its claim unreachably,
+   since `esign_mint_claims.subject_id` has no foreign key
+3. the four remaining P9 durability items, all of which need that ledger
+
+**BLOCKED ON THE OWNER, and it gates the shape of (1):** can DocuSeal be searched well enough for
+"no submission exists for this sheet" to be a truthful assertion? The submission title is only
+`Split Sheet — <song name>` and the sheet UUID appears only in the uploaded filename. If filename,
+submitter `external_id` and a reliable time window are all unsearchable, then one of the resolver's
+two decisions is not offerable and the design changes before it is built.
+
+Applying migration 255 is NOT blocked by any of the above, and the review is explicit that this work
+must not become a reason to leave the retry protection unapplied indefinitely. Apply, activation and
+deploy remain owner-gated. C2a stays NO-GO behind its
 activation gate.
 
 ### UPDATE 2026-11-23 — the handback landed, coverage is complete, and CI is the gate
@@ -1173,7 +1198,7 @@ Recent decisions affecting current work (v1.2 The Green Room):
 - [Phase ?]: 13-03: existing follows/connections rows are not severed when a block is placed afterward — no precedent trigger exists; every content-read surface re-derives no_block() independently, so this is a data-hygiene deferral, not a leak
 - [Phase 17]: 17-01: DocuSeal webhook signature format defined as {timestampMs}.{hexHmac} HMAC-SHA256; documented for 17-07 to verify against live payload
 - [Phase 17]: 17-01: SPLIT_SHEET_TIER_MAP is the single source of truth both the DB trigger (17-02) and TS twin must consume to prevent tier-parity drift
-- [Phase 17]: 17-01: VOIDED_ENVELOPES_COUNT_TOWARD_CAP is a single named flag (currently false) pending Pete's DocuSeal void-billing provider-verification pass
+- [Phase 17]: 17-01: VOIDED_ENVELOPES_COUNT_TOWARD_CAP is a single named flag, false, and NO LONGER PENDING — the provider-verification pass it was waiting for ran on 2026-07-20 and confirmed it live on submission 9477116: an archived DocuSeal submission stays 'pending', never reaches 'completed', and therefore never bills (17-PROVIDER-VERIFICATION.md row (c); FINANCIALS.md:15). This entry sat stale for over four months and was corrected 2026-12-05 after a review found the repo asserting both billing models at once. The flag's value is right; only this note was wrong
 - [Phase 17-03]: partyRoleTag(index) = Party${index+1} — deterministic, DocuSeal-safe role tag shared by the PDF's literal signature text tag and (in 17-06) the mint route's submitters[].role
 - [Phase 17-03]: jest.config.js + new jest.babel-plugins.js: added a scoped ESM transform (babel-jest + next/babel) and an import.meta.url shim for @react-pdf/renderer's ESM-only dependency tree (first exercised by a test in this codebase) — no new npm packages installed; full suite 47->48 suites / 455->462 tests, zero regressions
 - [Phase ?]: 17-04: resolvePartyPhase() splits /approve/[token] gating into token-validity vs. lifecycle-phase questions, fixing RESEARCH Pitfall 1 (approved parties no longer see 'expired')
