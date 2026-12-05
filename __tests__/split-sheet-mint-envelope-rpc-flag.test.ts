@@ -68,9 +68,21 @@ const START_MARKER = 'const apiClient = await createApiClient()'
 // __tests__/migration-255-apply-ordering.test.ts now exists to answer the
 // question this constant cannot.
 //
+// MOVED A FOURTH TIME 2026-12-05, and this one is COMMENT-ONLY: `git diff`
+// filtered to non-comment lines is empty. The retry added in the second move
+// was only safe once migration 255 re-declared record_esign_mint_provider as
+// idempotent for the same provider id, so the comment at that call now says
+// what the retry rests on. The behaviour did not change here; the SQL did.
+//
+// Worth stating plainly, since this constant is starting to look like a
+// formality: it has moved four times in three days on a branch whose entire
+// purpose is not moving, and on this occasion for a comment. The hash cannot
+// distinguish a comment from a money-path edit, which is the whole reason
+// __tests__/migration-255-apply-ordering.test.ts exists alongside it.
+//
 // Previous baselines: 0a3a523d... (pre-fix), 7aff80a3... (the Critical fix),
-// f71f7e6f... (P9).
-const EXPECTED_LEGACY_HASH = '041eb2ea4bf93ed1120e15280ac26ef3a78c4a404cfb63d1250f364c1c651adc'
+// f71f7e6f... (P9), 041eb2ea... (the apply-ordering fallback).
+const EXPECTED_LEGACY_HASH = '71fafdea00407f0bd0f949581b93dd33bc7c7ce2d6f2fd01576c3dfcd3021979'
 
 // ─── FLAG OFF — the legacy branch is unchanged, verified by hash ───────
 describe('FLAG OFF — the legacy branch is unchanged, verified by hash', () => {

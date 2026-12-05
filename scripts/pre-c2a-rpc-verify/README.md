@@ -39,6 +39,49 @@ scratch `CREATE OR REPLACE FUNCTION` against the running test database (never co
 named probe confirmed to fail, then the real migration file was re-applied via `run-all.mjs` and the
 full suite reconfirmed green.
 
+**Revised 2026-12-05: `record_esign_mint_provider` is re-declared idempotent, because the P9 retry
+made a single-shot function retryable.** Migration 216's predicate ends `AND provider_request_id IS
+NULL`, so once the column is set the UPDATE matches nothing and the function returns FALSE. Harmless
+until the mint route gained a retry on 2026-12-03. After that, a first call that COMMITTED but lost
+its response made the retry report failure, and the route archived a DocuSeal submission that had
+been recorded correctly. The retry I added to fix one defect created another; found by
+`CODEX-RESPONSE-261205-reconciliation-authority.md` and confirmed by reading 216's predicate.
+
+The predicate now also admits a row carrying this exact provider id, so a same-id retry succeeds. A
+DIFFERENT id still returns FALSE and must: two provider objects for one claim is a reconciliation
+case, never a retry. `provider_recorded_at` and `provider_template_id` are coalesced rather than
+overwritten, so a retry cannot move the moment the object was first recorded or erase a template id
+it omits. The widened arm only ever ADMITS a row the old predicate refused, so nothing that
+succeeded before can fail now, and `blanket_agreement` is untouched.
+
+**One of the three mutations ESCAPED on the first attempt, and that is the useful part of this
+entry.** The timestamp assertion originally compared the two observed values directly. Replacing the
+coalesce with a bare `NOW()` produced `MUTATED_EXIT=0`: both calls landed inside the same
+millisecond, the pg driver returns millisecond-precision Dates, and the comparison passed by
+coincidence. The assertion now pins `provider_recorded_at` to a known past instant first, so a
+re-stamp has to move it by months and no clock accident can hide it. Re-run against the same
+mutation: `MUTATED_EXIT=1`, failing with
+`provider_recorded_at moved off the pinned value`.
+
+| mutation | assertion that it landed | result |
+| --- | --- | --- |
+| revert to 216's `provider_request_id IS NULL` | `MUTATION_LANDED`, live definition changed | `MUTATED_EXIT=1`; the same-id retry assertions FAIL, one reading `the route would archive a recorded submission` |
+| replace the coalesce with a bare `NOW()` | `MUTATION_LANDED` | **first attempt escaped, `MUTATED_EXIT=0`**; after pinning the timestamp, `MUTATED_EXIT=1` |
+| drop the `provider_request_id` condition entirely | `MUTATION_LANDED` | `MUTATED_EXIT=1`; the different-id must-fail block FAILs and the stored id is overwritten |
+
+Nine new assertions in `probe-legacy-cutover-fence.mjs` (Test 7e and its must-fail set), each with a
+must-succeed partner: the first record lands, a same-id retry succeeds, the timestamp is pinned and
+preserved, a template-less retry preserves the stored template id, a different id is refused and
+overwrites nothing, and a stranger `claim_token` is still refused exactly as 216 did. `run-all.mjs`
+after restoring: exit 0, **740 OK / 0 FAIL**. Full CI validate gate green, 5 of 5, 715 suites and
+9291 tests.
+
+Deliberately NOT done here, and still open: validating `archiveSubmission`'s response rather than
+only that DELETE returned, persisting the provider id to a durable ledger, releasing the claim
+automatically on a confirmed archive, and a non-database fallback signal for when the failure being
+handled is itself a database outage. All four need the reconciliation ledger that the same review
+rules on, which is a planned slice rather than a follow-up commit.
+
 **Revised again 2026-12-03 for four gaps the review and its own verification both missed** (the
 completeness pass over `CODEX-RESPONSE-261203b-completed-slice.md`). None was reachable through a
 refusal probe, which is the running theme: all four live in accept paths, liveness, or error

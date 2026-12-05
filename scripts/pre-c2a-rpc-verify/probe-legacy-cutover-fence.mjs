@@ -114,6 +114,15 @@ async function recordProvider(sheetId, claimToken, requestId, templateId = 'tmpl
   ])
 }
 
+/** Same call, but RETURNING the boolean. Added 2026-12-05 for the
+ *  idempotency tests: the existing helper above discards it, which is
+ *  exactly why nothing noticed the function was single-shot. */
+async function recordProviderReturning(sheetId, claimToken, requestId, templateId = 'tmpl') {
+  return (await c.query('SELECT public.record_esign_mint_provider($1,$2,$3,$4,$5) AS recorded', [
+    'split_sheet', sheetId, claimToken, requestId, templateId,
+  ])).rows[0].recorded
+}
+
 async function finalize(sheetId, claimToken, requestId, partyIds) {
   const signers = JSON.stringify(partyIds.map((id, i) => ({ party_id: id, docuseal_submitter_id: `sub-${i}`, signer_slug: `slug-${i}` })))
   return (await c.query(
@@ -650,6 +659,112 @@ async function sendForApproval(sheetId, expectedStatus, actor = INITIATOR) {
   // below still sees no row for this subject and its fresh-claim assertion
   // means what it says. This block runs before Test 8 on purpose.
   await releaseClaim('blanket_agreement', SOLO_WRITER, token)
+}
+
+// ── Test 7e — record_esign_mint_provider is idempotent for the SAME id ─
+// Added 2026-12-05. Migration 216's predicate ended
+// `AND provider_request_id IS NULL`, making the function single-shot: once
+// set, a repeat matched zero rows and returned FALSE. Harmless until the
+// mint route gained a retry on 2026-12-03, after which a first call that
+// COMMITTED but lost its response made the retry report failure and the
+// route archive a submission that had been recorded correctly.
+//
+// So the must-succeed half here is the actual fix, and the must-fail half
+// is the line it must not cross: a DIFFERENT provider id is a
+// reconciliation case, never a retry.
+{
+  const sheet = await newSheet('approved')
+  await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+  if (await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken) !== 'claimed') {
+    fail('Test 7e setup: claim_esign_mint did not return claimed')
+  }
+
+  // Baseline: the first record lands. Without this the retry assertion
+  // below would pass just as well over a function that always returns true.
+  const first = await recordProviderReturning(sheet, legacyToken, 'req-7e', 'tmpl-7e')
+  if (first === true) ok('Test 7e: the first record_esign_mint_provider call records the provider id (returns true)')
+  else fail('Test 7e: expected true on the first record, got: ' + first)
+
+  const afterFirst = await claimRow('split_sheet', sheet)
+  if (afterFirst.provider_request_id === 'req-7e' && afterFirst.provider_recorded_at !== null) {
+    ok('Test 7e: the claim carries the provider id and a provider_recorded_at')
+  } else {
+    fail('Test 7e: the claim is wrong after the first record: ' + JSON.stringify(afterFirst))
+  }
+
+  // THE FIX: the same call again must report success, because the route
+  // cannot tell a lost response from a failure.
+  const retry = await recordProviderReturning(sheet, legacyToken, 'req-7e', 'tmpl-7e')
+  if (retry === true) ok('Test 7e: a SAME-ID retry returns true, so a lost response can no longer be read as "never recorded"')
+  else fail('Test 7e: expected true on a same-id retry, got: ' + retry + ' -- the route would archive a recorded submission')
+
+  // And it must not move the moment the provider object was first recorded.
+  //
+  // BACKDATED on purpose. The first version of this assertion compared the
+  // two observed timestamps directly, and a mutation that replaced the
+  // coalesce with a bare NOW() ESCAPED it: both calls landed inside the same
+  // millisecond, the pg driver returns millisecond-precision Dates, and the
+  // comparison passed by coincidence. Pinning the value to a known past
+  // instant first makes the assertion deterministic -- a re-stamp has to move
+  // it by five minutes, which no clock accident can hide.
+  const PINNED = '2026-01-02T03:04:05.000Z'
+  await c.query(
+    `UPDATE public.esign_mint_claims SET provider_recorded_at = $1
+      WHERE instrument_kind='split_sheet' AND subject_id=$2`,
+    [PINNED, sheet]
+  )
+  const retryAfterPin = await recordProviderReturning(sheet, legacyToken, 'req-7e', 'tmpl-7e')
+  if (retryAfterPin !== true) fail('Test 7e: the pinned-timestamp retry did not return true: ' + retryAfterPin)
+  const afterRetry = await claimRow('split_sheet', sheet)
+  if (Date.parse(afterRetry.provider_recorded_at) === Date.parse(PINNED)) {
+    ok('Test 7e: provider_recorded_at is preserved by the retry, not re-stamped (pinned to a past instant, so this cannot pass by clock accident)')
+  } else {
+    fail('Test 7e: provider_recorded_at moved off the pinned value: ' + JSON.stringify({ pinned: PINNED, after: afterRetry.provider_recorded_at }))
+  }
+
+  // A retry that omits the template id must not erase the stored one.
+  const retryNoTemplate = await recordProviderReturning(sheet, legacyToken, 'req-7e', null)
+  if (retryNoTemplate === true) ok('Test 7e: a same-id retry with a NULL template id still returns true')
+  else fail('Test 7e: expected true, got: ' + retryNoTemplate)
+  const afterNullTemplate = await claimRow('split_sheet', sheet)
+  if (afterNullTemplate.provider_template_id === 'tmpl-7e') {
+    ok('Test 7e: provider_template_id survives a retry that omits it')
+  } else {
+    fail('Test 7e: the template id was erased by a retry: ' + JSON.stringify(afterNullTemplate))
+  }
+}
+// Test 7e must-fail set: the widened arm must not become a blanket allow.
+{
+  // (a) a DIFFERENT provider id is refused and overwrites nothing. Two
+  //     provider objects for one claim is a reconciliation case.
+  const sheet = await newSheet('approved')
+  await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+  if (await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken) !== 'claimed') fail('Test 7e (must-fail a) setup failed')
+  if (await recordProviderReturning(sheet, legacyToken, 'req-7e-first') !== true) fail('Test 7e (must-fail a) setup: first record did not land')
+
+  const other = await recordProviderReturning(sheet, legacyToken, 'req-7e-DIFFERENT')
+  if (other === false) ok('Test 7e (must-fail a): a DIFFERENT provider id is refused (returns false)')
+  else fail('Test 7e (must-fail a): expected false for a different provider id, got: ' + other)
+
+  const unchanged = await claimRow('split_sheet', sheet)
+  if (unchanged.provider_request_id === 'req-7e-first') {
+    ok('Test 7e (must-fail a): the originally recorded provider id is NOT overwritten')
+  } else {
+    fail('Test 7e (must-fail a): the provider id was overwritten: ' + JSON.stringify(unchanged))
+  }
+}
+{
+  // (b) a wrong claim_token is still refused -- unchanged from 216, and the
+  //     proof that the widened arm did not weaken token matching.
+  const sheet = await newSheet('approved')
+  await newParty(sheet, COLLAB_A, 100)
+  const legacyToken = randomUUID()
+  if (await claimEsignMint('split_sheet', sheet, INITIATOR, legacyToken) !== 'claimed') fail('Test 7e (must-fail b) setup failed')
+  const wrong = await recordProviderReturning(sheet, randomUUID(), 'req-7e-stranger')
+  if (wrong === false) ok('Test 7e (must-fail b): a stranger claim_token is still refused -- unchanged from migration 216')
+  else fail('Test 7e (must-fail b): expected false for a wrong token, got: ' + wrong)
 }
 
 // ── Test 8 — blanket_agreement is unaffected by every change above ─────
