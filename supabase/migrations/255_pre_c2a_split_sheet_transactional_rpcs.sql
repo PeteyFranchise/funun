@@ -219,6 +219,37 @@
 -- Idempotent guard matching migration 111's precedent: pgcrypto is already
 -- installed on production (111 put it in `extensions`), this statement is
 -- a no-op there and makes the scratch-verify harness self-sufficient.
+-- ─── APPLY ENVELOPE ─────────────────────────────────────────────────────
+-- Added 2026-12-05. This migration had NO explicit transaction, and it was
+-- the only one in its neighbourhood without one: 247, 248, 251, 252, 253, 254
+-- and the 216 it re-declares functions from are all BEGIN/COMMIT pairs.
+--
+-- Why that mattered. The last statement in this file is an unbounded UPDATE
+-- repairing stale split_sheets.all_approved_at rows. Without an envelope, a
+-- failure there leaves eight replaced functions committed, the repair not
+-- done, and the PostgREST schema reload never sent -- a half-applied
+-- migration whose halves disagree. The scratch harness never showed this,
+-- because it sends the whole file as one multi-statement query and
+-- PostgreSQL wraps that in an implicit transaction; `supabase db push` and a
+-- Dashboard paste are different mechanisms and neither was verified to wrap.
+--
+-- SET LOCAL, so both timeouts die with this transaction and leak into no
+-- later session.
+--
+-- lock_timeout exists because this file takes ACCESS EXCLUSIVE twice: the
+-- ALTER TABLE below, and the DO block's DROP-then-ADD of the claim_state
+-- CHECK constraint, which also validates by scanning. Failing fast and
+-- rolling back whole is strictly better than holding that lock while
+-- production queues behind it. If the apply times out, retry it in a quieter
+-- window -- a timeout here is the control working, not a defect.
+--
+-- statement_timeout is the generous one, sized for the backfill rather than
+-- the DDL. Both backfills are idempotent, so a retry after a timeout is safe.
+BEGIN;
+
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '120s';
+
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
 -- ─── (0) public.esign_mint_claims: four columns for the prepare/finalize
@@ -2357,3 +2388,5 @@ UPDATE public.split_sheets s
    );
 
 NOTIFY pgrst, 'reload schema';
+
+COMMIT;
