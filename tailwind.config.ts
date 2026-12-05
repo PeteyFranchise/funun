@@ -21,6 +21,32 @@ const config: Config = {
         money2: '#F4C77B',
         hair: 'rgba(255,255,255,.08)', // hairline border
         hairstrong: 'rgba(255,255,255,.16)', // emphasis border
+
+        // ─── d9 tokens (42-04) — additive, temporary fork ───────────────
+        // 1. Temporary fork by decision: Phase 42 applies d9 to the
+        //    Writer's Room only; Phase 42.1 ports it app-wide and these
+        //    `d9`-prefixed names are renamed to the canonical ones.
+        // 2. The colours above (`card`, `lav`, `hair`, ...) are literal
+        //    hex, not `var()` references, so a scoped custom-property
+        //    block cannot re-skin an existing utility — that is why these
+        //    are new names rather than an override of the existing keys.
+        // 3. Phase 42.1 converts the theme to the `rgb(var(--x) /
+        //    <alpha-value>)` channel-triplet form, because 356 existing
+        //    slash-opacity usages across app/, components/ and lib/
+        //    depend on it; these d9 literals are not yet in that form.
+        // 4. Accepted consequence (see
+        //    .planning/deliberations/2026-12-05-d9-becomes-the-app-palette.md):
+        //    between 42 and 42.1 the Writer's Room looks like d9 and the
+        //    rest of the app does not. That two-visual-worlds state is
+        //    accepted as a transition — if 42.1 slips, the split becomes
+        //    permanent by default.
+        d9bg: '#0e0d0b',
+        d9sf: '#1a1815',
+        d9ink: '#ece6da',
+        d9mu: '#8a8273',
+        d9ac: '#ff9a3c',
+        d9ac2: '#3cc8ff',
+        d9hair: 'color-mix(in srgb, #ece6da 11%, transparent)',
       },
       backgroundImage: {
         grad: 'linear-gradient(105deg,#818CF8 0%,#D946EF 100%)',
@@ -41,12 +67,31 @@ const config: Config = {
           'system-ui',
           'sans-serif',
         ],
+        // d9 fonts (42-04): point at the CSS variables declared in
+        // app/layout.tsx. D-26 — Instrument Serif is the display face,
+        // Instrument Sans is the body face at 15.5px / 1.55.
+        d9serif: ['var(--font-d9-serif)', 'Georgia', 'serif'],
+        d9sans: [
+          'var(--font-d9-sans)',
+          '-apple-system',
+          'Segoe UI',
+          'Roboto',
+          'Helvetica',
+          'Arial',
+          'sans-serif',
+        ],
       },
       boxShadow: {
         cta: '0 12px 30px -10px rgba(217,70,239,.5)',
       },
       borderRadius: {
         card: '18px',
+        // d9 radii (42-04, D-28): the 22px signature radius and the 4px
+        // tail corner. The signature is a large radius with exactly one
+        // 4px corner acting as the tail, applied to bubbles and to the
+        // composer so the composer reads as part of the conversation.
+        d9r: '22px',
+        d9sq: '4px',
       },
     },
   },
