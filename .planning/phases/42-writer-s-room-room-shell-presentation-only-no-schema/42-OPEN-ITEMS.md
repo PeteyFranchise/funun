@@ -1,5 +1,40 @@
 # Phase 42 — open items carried across waves
 
+## WHERE EXECUTION STOPPED — 2026-12-05
+
+**Waves 1 and 2 are DONE and verified.** Branch `phase-42-execution`, pushed.
+The merged result passes the **full CI validate job**: `security:migrations:verify`
+PASS, `typecheck:strict` clean, `lint` clean, **726 suites / 9402 tests**,
+`audit:gate` clean. (`npm audit` reports 16 advisories, but `package-lock.json` is
+byte-identical to `origin/main` — inherited, not this phase's.)
+
+**Six migrations written and text-locked, NONE APPLIED:**
+256 `is_keeper` + migration 239's guard text repaired forward · 257 tab order on
+`user_profiles` · 258 room messages · 259 room tasks · 260 share links ·
+261 the access log.
+
+### Next action: WAVE 3, and it needs the owner
+
+**`42-08` is an owner gate.** It applies 256–261 against production and runs the
+probe footers — three one-step `checkpoint:human-action` tasks, each with
+must-succeed positive controls, not refusals alone. An agent cannot do this.
+
+`42-22` and `42-23` (roster/passport/handoff and diary/notes/lyric-card re-skins)
+can run in parallel with it and do not depend on the migrations.
+
+**Run waves in isolated worktrees, one per plan.** See item 5 below for why.
+
+### NEW — a palette decision an executor made, needs the owner's eye
+
+`42-21` moved **span-marking and record-over** off `brandfuchsia` onto
+**`amber-400`**, reasoning that earnings teal is disqualified for chips and amber
+already carries that file's "needs repositioning" semantic. Defensible — but
+**amber is also the warn colour** in the triad settled during planning. Span-marking
+and "not yet eligible" are now the same hue.
+
+Decide before the remaining five re-skin plans (42-22 … 42-26) copy the pattern.
+
+
 Things that are NOT in any plan's done-criteria and will be lost if nobody
 re-reads this. Opened after Wave 1, 2026-12-05.
 
