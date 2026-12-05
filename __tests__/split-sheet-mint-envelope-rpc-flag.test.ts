@@ -53,8 +53,24 @@ const START_MARKER = 'const apiClient = await createApiClient()'
 // signed or completed. The critic that found this named only the flag-on
 // site; fixing the dark path and leaving the live one would have been the
 // wrong half.
-// Previous baselines: 0a3a523d... (pre-fix), 7aff80a3... (the Critical fix).
-const EXPECTED_LEGACY_HASH = 'f71f7e6ffa92ac75874bae858f04cf70da09d73ccd0d9ca02c75b99cfff21281'
+// MOVED A THIRD TIME 2026-12-05, for the apply-ordering fix. The second
+// move (P9) shipped a call to release_esign_mint_claim_unsent from THIS
+// branch -- the live, flag-off one -- while that function exists only in
+// unapplied migration 255. supabase-js returns { data, error } rather than
+// throwing and the result was discarded, so in production the call failed
+// silently as an unknown function and the claim was never released. The
+// error is now captured and falls back to migration 216's
+// release_esign_mint_claim when the narrow function is absent.
+//
+// Three moves in three days on a branch whose whole point is that it does
+// not change is worth noticing. The hash guard did its job every time: it
+// cannot tell a safe intentional change from an unsafe one, which is why
+// __tests__/migration-255-apply-ordering.test.ts now exists to answer the
+// question this constant cannot.
+//
+// Previous baselines: 0a3a523d... (pre-fix), 7aff80a3... (the Critical fix),
+// f71f7e6f... (P9).
+const EXPECTED_LEGACY_HASH = '041eb2ea4bf93ed1120e15280ac26ef3a78c4a404cfb63d1250f364c1c651adc'
 
 // ─── FLAG OFF — the legacy branch is unchanged, verified by hash ───────
 describe('FLAG OFF — the legacy branch is unchanged, verified by hash', () => {
