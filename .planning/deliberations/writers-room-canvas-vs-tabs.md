@@ -1,10 +1,25 @@
 # Writer's Room — what belongs in the canvas, and what needs its own tab
 
 **Opened:** 2026-10-04, while scoping the Writer's Room restyle.
-**Status:** Studio Notes routing is **DECIDED** (owner, 2026-10-04). The canvas-vs-tabs
-sort and the mobile case remain proposals awaiting ratification.
-**Supersedes nothing yet.** Phase 37 decision 001 stands until the owner rules on the
-layout question.
+**Status:** **CLOSED — DECIDED AND SHIPPED.** Corrected 2026-12-05.
+
+Studio Notes routing was DECIDED by the owner on 2026-10-04, and the canvas-vs-tabs sort
+and the mobile case were decided the same day and **built**: PRs #141 (`9fd32764`), #142
+(`5489f2cf`), #143 (`a44ef3ef`) and #144 (`83bfc80c`), all merged 2026-10-04.
+`components/catalogue/WriterRoomTabs.tsx` is imported at `WorkPage.tsx:11` and rendered at
+`WorkPage.tsx:1725`.
+
+This header read *"remain proposals awaiting ratification"* for two months after the work
+shipped, and in that time it misled a research pass into reporting the work unexecuted. The
+decision is closed; only the paperwork was open.
+
+**Supersedes Phase 37 decision 001** on the layout question.
+
+**Still genuinely open, and deliberately deferred** (see the body): nothing carries the
+single count of what is unresolved now that one note list became three, and
+`lib/catalogue/writer-room-layout.ts` plus `app/api/works/[workId]/layout/route.ts` remain
+in place with no client callers, pending an owner answer on whether per-lyric-block
+half-width placement needs to survive independent of modules.
 
 ---
 
