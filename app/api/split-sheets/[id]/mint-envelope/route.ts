@@ -452,11 +452,44 @@ async function handleLegacy(
     // second billable submission on the next attempt.
     const neverSent = e instanceof EsignProviderError && !e.submissionAttempted
     if (neverSent) {
-      await service.rpc('release_esign_mint_claim_unsent', {
+      // PRE-APPLY COMPATIBILITY, and the reason it is needed: this is
+      // handleLegacy, which runs TODAY with SPLIT_SHEET_RPC_WRITES false,
+      // while release_esign_mint_claim_unsent exists only in migration 255
+      // -- which is committed and NOT applied. supabase-js returns
+      // { data, error } rather than throwing, so without this check the
+      // call fails silently as an unknown function and the claim is never
+      // released. That is a regression against the behaviour this branch
+      // had before the fix: a legacy mint that failed before POST
+      // /submissions used to free its claim at once, and would instead have
+      // waited out migration 216's 900 second age reclaim.
+      //
+      // So: try the narrow function, and fall back to the release that has
+      // existed since 216 when it is not there yet. The fallback is correct
+      // in both worlds. Before 255 is applied, esign_mint_claims has no
+      // claim_state column, so 216's predicate is just the
+      // provider_request_id IS NULL arm and the claim is dropped exactly as
+      // it always was. After 255 is applied the first call succeeds and the
+      // fallback never runs; and if it somehow did, the strict release
+      // refuses a 'legacy_provider_pending' claim and no-ops, which is the
+      // post-apply behaviour we want anyway.
+      //
+      // Delete this fallback once 255 is applied in every environment. It
+      // is the only 255-only function reachable with the flag off; the six
+      // split_sheet_* RPCs are all inside the *ViaRpc handlers, and
+      // __tests__/migration-255-apply-ordering.test.ts fails if that ever
+      // stops being true.
+      const { error: unsentError } = await service.rpc('release_esign_mint_claim_unsent', {
         p_instrument_kind: 'split_sheet',
         p_subject_id: id,
         p_claim_token: mintClaimToken,
       })
+      if (unsentError) {
+        await service.rpc('release_esign_mint_claim', {
+          p_instrument_kind: 'split_sheet',
+          p_subject_id: id,
+          p_claim_token: mintClaimToken,
+        })
+      }
       return NextResponse.json(
         { error: 'Could not start the signature request. Give it another shot.' },
         { status: 502 }
