@@ -1,7 +1,7 @@
 ---
 date: 2026-11-29
 decision: D-21
-status: AWAITING OWNER RUN
+status: RUN 2026-12-05 -- migration 254 applied; classification was a NO-OP (zero null rows). Step 7 follow-up (VALIDATE CONSTRAINT, drop the index) remains, and needs total_attachments > 0 measured first.
 area: rights-evidence-scope
 blocks: Phase 50.5 clearance activation
 ---
