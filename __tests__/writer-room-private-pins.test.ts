@@ -60,17 +60,30 @@ describe('a pin never speaks to the room (D-11 doctrine gate)', () => {
   })
 
   describe('Group two — the presence channel is untouched', () => {
-    // 42-13 added a sixth registration (`message_posted`, the stream's live
-    // hint) on the SAME topic string — still no pin-shaped event. The count
-    // moved from 5 to 6 deliberately; a pin event would move it to 7.
-    it('registers exactly six broadcast events, none of them pin-shaped', () => {
-      const registrations = presenceSource.match(/channel\.on\('broadcast',/g) ?? []
-      expect(registrations).toHaveLength(6)
+    // 42-13 ADDED a sixth registration (`message_posted`) and re-pinned this
+    // count from 5 to 6. Both were reverted on 2026-12-07: the event had no
+    // sender and no consumer, so the re-pin made this guard certify a
+    // registration that did nothing. The lesson is in the assertion shape
+    // below, not the number -- a COUNT can only prove the surface did not
+    // grow silently; it can never prove an event is live. The allowed-event
+    // list says which events may speak, which is the thing this guard is
+    // actually responsible for.
+    const ALLOWED_BROADCAST_EVENTS = [
+      'lock_changed',
+      'lyric_saved',
+      'comment_changed',
+      'suggestion_changed',
+      'track_comment_changed',
+    ]
 
+    it('registers only the allowed broadcast events, none of them pin-shaped', () => {
       const eventNames = [
         ...presenceSource.matchAll(/channel\.on\('broadcast',\s*\{\s*event:\s*'([^']+)'/g),
       ].map(match => match[1])
-      expect(eventNames).toHaveLength(6)
+
+      // Non-empty, so a regex that silently stops matching cannot pass.
+      expect(eventNames.length).toBeGreaterThan(0)
+      expect([...eventNames].sort()).toEqual([...ALLOWED_BROADCAST_EVENTS].sort())
       eventNames.forEach(eventName => {
         expect(eventName.toLowerCase()).not.toContain('pin')
       })

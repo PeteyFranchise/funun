@@ -20,12 +20,11 @@ type LiveEvent =
   | 'comment_changed'
   | 'suggestion_changed'
   | 'track_comment_changed'
-  | 'message_posted'
 
 export type WriterRoomLiveHandle = {
   broadcast: (
     event: LiveEvent,
-    payload: { blockId: string } | { versionId: string } | { messageId: string }
+    payload: { blockId: string } | { versionId: string }
   ) => Promise<boolean>
 }
 
@@ -42,14 +41,7 @@ export const WriterRoomPresence = forwardRef<WriterRoomLiveHandle, {
   viewer: RoomPresencePerson
   people: RoomPresencePerson[]
   activity: RoomActivity
-  // Method-shorthand signature, not an arrow-function property: TS checks a
-  // method's parameter types bivariantly, so WorkPage.tsx's existing
-  // `handleLiveHint` — typed over the original five events — stays
-  // assignable here without WorkPage.tsx being touched in this plan (see
-  // the <verification> note that it stays unmodified). An arrow-function
-  // property type would be checked contravariantly under
-  // `strictFunctionTypes` and reject that assignment.
-  onLiveHint?(event: LiveEvent, payload: unknown): void
+  onLiveHint?: (event: LiveEvent, payload: unknown) => void
   onResync?: () => void
   /** Test-only seam. There is no jsdom in this repo (HumFirstMoment.test.tsx
    * documents the same constraint), so a click cannot be simulated to reach
@@ -155,13 +147,6 @@ export const WriterRoomPresence = forwardRef<WriterRoomLiveHandle, {
     })
     channel.on('broadcast', { event: 'suggestion_changed' }, ({ payload }) => {
       liveHintRef.current?.('suggestion_changed', payload)
-    })
-    // Sixth event (42-13): a live hint that a message was posted to the
-    // stream, forwarded the same way as the other five — a hint, not the
-    // payload of record. The authoritative read of the message stays
-    // server-side; this only tells a mounted room to go refetch.
-    channel.on('broadcast', { event: 'message_posted' }, ({ payload }) => {
-      liveHintRef.current?.('message_posted', payload)
     })
 
     void supabase.auth.getSession().then(async ({ data }) => {

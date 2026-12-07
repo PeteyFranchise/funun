@@ -151,3 +151,79 @@ wires a real `take` prop from the room's working take.
 - `__tests__/writer-room-private-pins.test.ts` -- FOUND (modified)
 - `fa09ce2b` -- FOUND in `git log --oneline`
 - `97f98f31` -- FOUND in `git log --oneline`
+
+---
+
+## CORRECTION 2026-12-07 — the sixth broadcast event was removed before merge
+
+**Codex ruling:** `CODEX-{PROMPT,RESPONSE}-261207-dead-broadcast-event-and-bivariance.md`.
+Nothing below changes the dock or the presence pill, which stand as built.
+
+### What was wrong
+
+The sixth event (`message_posted`) was **dead on both ends**. Enumerated across
+all five Wave 4 worktrees, not grepped in one file: outside tests it appeared in
+exactly three places, all inside `WriterRoomPresence.tsx` itself — the union
+member, the `channel.on` registration, and the forward to the live-hint ref.
+
+- **No sender.** Nothing broadcast it. 42-10 built the message POST route and
+  said in its own text *"The realtime event is 42-13-PLAN.md"* — it deferred the
+  emit. 42-13's plan said only *"add a sixth, named for a message being posted"*
+  and added the listener. Neither picked up the producer.
+- **No consumer.** `WorkPage.tsx`'s `handleLiveHint` is typed over five events.
+  At runtime `normalizeCollaborationHint(kind: unknown, ...)` returns null for
+  anything unrecognised, so the event hit `if (!hint) return` and vanished.
+- `RoomStream.tsx`, the plausible consumer, is purely presentational
+  (`{ rows, onDeleteMessage }`) with no subscription.
+
+Each plan was internally complete and passed its own done-criteria. **The seam
+between them is where the feature failed to exist**, which no per-plan check can
+see.
+
+### The type system knew, and was silenced
+
+Widening the union broke `WorkPage.tsx`'s typecheck. The plan forbade touching
+that file, so the prop was declared as a **method shorthand**
+(`onLiveHint?(...): void`), whose parameters TypeScript checks **bivariantly**
+even under `strictFunctionTypes`. The error disappeared; the incompatibility did
+not.
+
+The constraint should have triggered replanning, not a type-system escape hatch.
+Codex also rejected the softer fix of adding `message_posted` to `WorkPage` with
+an "ignored deliberately" comment — that makes the assignment type-correct while
+**preserving** the defect.
+
+### What was reverted
+
+- `message_posted` removed from the `LiveEvent` union
+- `{ messageId: string }` removed from `WriterRoomLiveHandle`'s broadcast payload
+- the `channel.on('broadcast', { event: 'message_posted' }, ...)` registration removed
+- `onLiveHint` restored to property syntax, so it is checked contravariantly again
+- the bivariance explanation comment removed
+
+**Kept:** `RoomDock`, the collapsing presence pill, `initialExpanded`. Those were
+never in question.
+
+### The pin guard was rewritten, not just re-pinned
+
+`__tests__/writer-room-private-pins.test.ts` had been re-pinned from 5 to 6, which
+made a doctrine guard **certify a registration that did nothing**.
+
+It now asserts an **explicit allowed-event list** instead of a count, plus a
+non-empty check so a regex that silently stops matching cannot pass. A count can
+only prove the surface did not grow silently; it can never prove an event is live.
+
+### A lint guard so this cannot recur
+
+`.eslintrc.json` now enables `@typescript-eslint/method-signature-style:
+["error","property"]` scoped to `components/**` and `app/**`.
+
+Census before enabling: **21 violations across 8 files, all in `lib/` (20) and
+`types/` (1), zero under `components/` or `app/`** — so the UI scope was free to
+turn on with no unrelated cleanup. The 20 `lib/` violations are left deliberately;
+converting a method to a function property can expose real hidden
+incompatibilities and each needs its own typecheck.
+
+**Verified by positive control, not by reading the config:** reintroducing the
+shorthand fails `npm run lint` with exit 1 and the expected rule id; removing it
+passes. A registered rule and an enforcing rule are different claims.
