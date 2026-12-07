@@ -67,14 +67,60 @@ retains `UPDATE`/`DELETE` on the access log. That is true of every table in ever
 Postgres database and is not a defect in 261 — but H3 asks for an audit trail, and
 the retention note should say what the guarantee actually is.
 
-## STILL OUTSTANDING — the gate is not fully passed
+## 256 K1/K2 — the must-succeed arm
 
-**256's K1/K2 were not run.** They need an authenticated work member acting on a
-take in their own room:
+Run last, inside a rolled-back transaction, as an authenticated work member.
 
-- **K1 MUST SUCCEED** — `UPDATE work_versions SET is_keeper = true`
-- **K2 MUST FAIL 42501** — on the same row in the same session, `UPDATE audio_path`
+| probe | outcome |
+|---|---|
+| setup | ok |
+| 174 helpers under the subject's own JWT | PASS -- policy predicate is satisfiable |
+| **K1** is_keeper write as member | **PASS** |
+| **K2** audio_path write as member | **PASS -- refused 42501** |
 
-K1 is the must-succeed arm, and it is the one that would catch an over-broad guard
-after 256 restated it. A refusals-only pass is exactly what this plan's own text
-warns against. **Do not record Task 3 as complete until both run.**
+(The `detail` column was off-screen in the captured result and is not
+reproduced here. K1's `PASS` branch is reachable only when `ROW_COUNT = 1`
+**and** the read-back value differs, so the outcome carries that evidence.)
+
+**K1 is the arm that mattered.** `is_keeper` is member-writable by design, and
+256 restated 239's guard text without touching its behaviour — an over-broad
+restatement would have made K1 fail, and a refusals-only gate would never have
+noticed. K2 then refused on the **same row in the same session**, so the guard
+is unaffected by `is_keeper` having just succeeded.
+
+### My probe was wrong twice before it was right
+
+Both failures were mine, both produced a confident wrong answer, and the second
+one would have been reported as a production defect:
+
+1. **`NO SUBJECT AVAILABLE`.** The first probe picked its subject by asking
+   `is_work_owner()` / `work_member_tier()` about every user. Migration
+   174:47 gates both helpers on `p_uid = auth.uid() OR auth.role() =
+   'service_role' OR pg_trigger_depth() > 0`. From the SQL editor `auth.uid()`
+   is NULL, so `p_uid = NULL` is NULL, the `AND` collapses, and **both helpers
+   answer "no" for every user on every work** — correctly. They are built to
+   refuse cross-user questions and I asked 140 of them.
+
+2. **A census that read as a finding.** The follow-up reported
+   `takes_with_an_owner = 0` against 10 live takes, which looks exactly like
+   "every take is unreachable through 239's policy" — a serious defect. It was
+   the same NULL collapse. **Nothing was wrong with the data.**
+
+The fix: select the subject from the **base tables** (`works.user_id`,
+`work_members`) as owner — choosing a test subject is not the thing under test —
+then set the subject's JWT so the helpers answer honestly during K1.
+
+Same shape as the migration 233 defect recorded in
+`reference_sql_null_comparison_disarms_guard`, running the other way: there a
+NULL made a guard never fire; here it made a helper never confirm. The SQL ran
+cleanly both times and the answer was meaningless both times.
+
+Probe 1 exists because of this. It asserts the helpers DO admit the subject
+under their own JWT **before** K1 runs, so a K1 failure can be attributed to the
+policy rather than to subject selection without another round trip.
+
+## Gate status
+
+**PASSED.** Every probe in Task 3 has run, both arms of every pair, with the
+must-succeed arms checked as carefully as the refusals. Migrations 256-261 are
+applied and behaviourally verified against production.
