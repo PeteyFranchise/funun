@@ -54,6 +54,21 @@ import type {
 //                                   (the link and its active chip). NOT
 //                                   d9ac and NOT d9ac2 (D-27: both are
 //                                   semantic, neither is free). This file
+//
+//   SOLID vs DASHED (owner, 2026-12-06) — amber carries two different kinds
+//                                   of thing, and they must not look alike.
+//                                   SOLID amber = a condition the song found
+//                                   and is telling you about (a comment
+//                                   flagged as needing repositioning). DASHED
+//                                   amber = a MODE you turned on and can turn
+//                                   off (span-marking). Same hue, because a
+//                                   third accent was rejected; different
+//                                   drawing, because "you are doing something"
+//                                   and "something needs your attention" are
+//                                   not the same message. Chosen on the bench
+//                                   at private/bench/span-test over giving
+//                                   spans the people accent. Any later re-skin
+//                                   adding a mode to this room follows it.
 //                                   already uses amber-400 for its "needs
 //                                   reposition" hygiene flag on a marker —
 //                                   span-marking and record-over join that
@@ -888,7 +903,7 @@ export function TimedTrackPlayer({
       )}
 
       <div
-        className={`relative mt-3 h-[58px]${spanMode ? ' ring-2 ring-amber-400/50' : ''}`}
+        className={`relative mt-3 h-[58px]${spanMode ? ' rounded-[9px] outline outline-2 outline-dashed outline-offset-2 outline-amber-400/55' : ''}`}
         aria-label={`Timeline for ${display}`}
       >
         {/* At the `sm` breakpoint and above the hairline gap is exactly the
@@ -966,7 +981,7 @@ export function TimedTrackPlayer({
         {dragBand && dragBandGeometry && (
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-0 h-9 border-x border-amber-400/60 ${pendingSpan && !spanMode ? 'bg-amber-400/25' : 'bg-amber-400/20'}`}
+            className={`pointer-events-none absolute top-0 h-9 border-x border-dashed border-amber-400/75 ${pendingSpan && !spanMode ? 'bg-amber-400/14' : 'bg-amber-400/10'}`}
             style={{ left: `${dragBandGeometry.leftPercent}%`, width: `${dragBandGeometry.widthPercent}%` }}
           />
         )}
@@ -1097,7 +1112,7 @@ export function TimedTrackPlayer({
             onClick={() => (spanMode ? exitSpanMode() : enterSpanMode())}
             aria-pressed={spanMode}
             className={spanMode
-              ? 'inline-flex min-h-[44px] items-center justify-center rounded-full bg-amber-400 px-2 py-1 text-[9px] font-bold text-d9bg sm:min-h-0'
+              ? 'inline-flex min-h-[44px] items-center justify-center rounded-full border border-dashed border-amber-400/70 px-2 py-1 text-[9px] font-bold text-amber-400 sm:min-h-0'
               : 'inline-flex min-h-[44px] items-center text-[10px] font-semibold text-amber-400 hover:opacity-70 sm:min-h-0'}
           >
             {spanMode ? (

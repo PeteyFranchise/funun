@@ -24,7 +24,28 @@ can run in parallel with it and do not depend on the migrations.
 
 **Run waves in isolated worktrees, one per plan.** See item 5 below for why.
 
-### NEW — a palette decision an executor made, needs the owner's eye
+### RESOLVED 2026-12-06 — solid is a condition, dashed is a mode
+
+**Owner picked treatment C on the bench** (`private/bench/span-test`, served on
+4327), over giving spans the people accent.
+
+**The rule, now binding on every re-skin in this phase:**
+
+> **SOLID amber = a condition the song found** and is telling you about (a comment
+> flagged as needing repositioning).
+> **DASHED amber = a mode you turned on** and can turn off (span-marking).
+
+Same hue, because a third accent was rejected. Different drawing, because *"you are
+doing something"* and *"something needs your attention"* are not the same message
+and should not look alike.
+
+Applied to `TimedTrackPlayer.tsx`'s three span surfaces — the strip outline, the
+drag band, and the active Mark-span control — and recorded in that file's own role
+table so 42-22 through 42-26 inherit it rather than re-deciding.
+
+---
+
+### The question as originally raised, kept for the reasoning
 
 `42-21` moved **span-marking and record-over** off `brandfuchsia` onto
 **`amber-400`**, reasoning that earnings teal is disqualified for chips and amber
