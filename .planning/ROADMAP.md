@@ -2991,7 +2991,7 @@ reaches for constantly reachable from anywhere in it.
 
 **Status:** Designed and prototyped 2026-09-24. Not discussed, not planned.
 
-**Plans:** 1/28 plans executed
+**Plans:** 26/28 plans executed
 
 ---
 
@@ -3042,12 +3042,16 @@ nothing. That is the fourth structurally-green check in this repository after mi
   `d9ac: 'rgb(var(--d9-ac) / <alpha-value>)'` — backed by **channel-triplet** custom properties
   (`--d9-ac: 255 154 60`), not hex-valued ones. Hex in a custom property cannot carry Tailwind's
   slash-opacity syntax.
+
 - Cover **every** d9 utility and **every** slash-opacity variant. The research counted **356**
   slash-opacity usages; each is a hardcoded tint that will not follow a theme.
+
 - Decide and apply the `.d9-room` wrapper deliberately, or delete it. Shipping a scoping class nothing
   applies is what produced this finding.
+
 - **Verify generated CSS and rendered browser output, never source-text presence.** A text lock over a
   dead block is the defect, not the check.
+
 - Add an assertion proving representative utilities resolve **differently** under dark and light
   wrappers — a must-succeed arm, not a refusal.
 
@@ -3091,8 +3095,10 @@ shared app-wide, and were deliberately categorised as this phase's job rather th
   background over its real surface and the 30% border over adjacent colours, then compute WCAG
   relative luminance from the resulting RGB. Human review covers aesthetics and adjacency; it is not
   sufficient evidence for an accessibility claim.
+
 - **Use WCAG relative luminance (sRGB linearized), not straight-sRGB BT.709 luma.** Phase 42's chip
   tests used the latter; their separations are real design signals but are **not** WCAG results.
+
 - **The people/pass pair needs a non-colour cue.** `#3cc8ff` sits ~0.3 luminance points from pass
   `#34d399` — pre-existing in shipped dark mode, not introduced by any Phase 42 work. It is a blocker
   only where colour is the sole distinguishing signal, so confirm pass chips carry text or another
@@ -4019,32 +4025,32 @@ its own `### Gate 0` entry above, not a Phase 50 gap).
 Plans:
 
 - [x] 42-01-PLAN.md
-- [ ] 42-02-PLAN.md
-- [ ] 42-03-PLAN.md
+- [x] 42-02-PLAN.md
+- [x] 42-03-PLAN.md
 - [ ] 42-04-PLAN.md
-- [ ] 42-05-PLAN.md
+- [x] 42-05-PLAN.md
 - [ ] 42-06-PLAN.md
-- [ ] 42-07-PLAN.md
-- [ ] 42-08-PLAN.md
-- [ ] 42-09-PLAN.md
-- [ ] 42-10-PLAN.md
-- [ ] 42-11-PLAN.md
-- [ ] 42-12-PLAN.md
-- [ ] 42-13-PLAN.md
-- [ ] 42-14-PLAN.md
-- [ ] 42-15-PLAN.md
-- [ ] 42-16-PLAN.md
-- [ ] 42-17-PLAN.md
-- [ ] 42-18-PLAN.md
-- [ ] 42-19-PLAN.md
+- [x] 42-07-PLAN.md
+- [x] 42-08-PLAN.md
+- [x] 42-09-PLAN.md
+- [x] 42-10-PLAN.md
+- [x] 42-11-PLAN.md
+- [x] 42-12-PLAN.md
+- [x] 42-13-PLAN.md
+- [x] 42-14-PLAN.md
+- [x] 42-15-PLAN.md
+- [x] 42-16-PLAN.md
+- [x] 42-17-PLAN.md
+- [x] 42-18-PLAN.md
+- [x] 42-19-PLAN.md
 - [ ] 42-20-PLAN.md
-- [ ] 42-21-PLAN.md
-- [ ] 42-22-PLAN.md
-- [ ] 42-23-PLAN.md
-- [ ] 42-24-PLAN.md
-- [ ] 42-25-PLAN.md
-- [ ] 42-26-PLAN.md
-- [ ] 42-27-PLAN.md
+- [x] 42-21-PLAN.md
+- [x] 42-22-PLAN.md
+- [x] 42-23-PLAN.md
+- [x] 42-24-PLAN.md
+- [x] 42-25-PLAN.md
+- [x] 42-26-PLAN.md
+- [x] 42-27-PLAN.md
 - [ ] 42-28-PLAN.md
 
 - [ ] TBD — run `/gsd-discuss-phase 50`. Ten slices pre-identified in
