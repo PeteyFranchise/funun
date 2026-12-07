@@ -92,6 +92,21 @@ describe('AiEntryFlow — mode routing', () => {
     expect(doors).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(conversational).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })
+
+  it('contains none of the pre-d9 tokens this re-skin retires, and no gradient, in either mode', () => {
+    const doors = renderToStaticMarkup(<AiEntryFlow workId="w1" songTitle="Midnight" priorAiEntryCount={3} />)
+    const conversational = renderToStaticMarkup(<AiEntryFlow workId="w1" songTitle="Midnight" priorAiEntryCount={0} />)
+    const retired = /brandindigo|brandfuchsia|lavdim|bg-card\b|text-lav\b|border-hair\b|bg-grad\b|bg-gradient|var\(--grad/
+    expect(doors).not.toMatch(retired)
+    expect(conversational).not.toMatch(retired)
+  })
+
+  it('the primary action in each mode is ink-inverted, not a gradient', () => {
+    const doors = renderToStaticMarkup(<AiEntryFlow workId="w1" songTitle="Midnight" priorAiEntryCount={3} />)
+    const conversational = renderToStaticMarkup(<AiEntryFlow workId="w1" songTitle="Midnight" priorAiEntryCount={0} />)
+    expect(doors).toMatch(/bg-d9ink/)
+    expect(conversational).toMatch(/bg-d9ink/)
+  })
 })
 
 describe('AiEntryFlow — the receipt block', () => {
@@ -141,5 +156,18 @@ describe('AiEntryFlow — the receipt block', () => {
       />
     )
     expect(markup).not.toContain('re-author')
+  })
+
+  it('renders the citation byte-identical to the receipt it was given, inside the AI-provenance blue — never recomposed', () => {
+    const markup = renderToStaticMarkup(
+      <AiEntryFlow
+        workId="w1"
+        songTitle="Midnight"
+        priorAiEntryCount={3}
+        initialResult={{ data: FAKE_AI_ENTRY, receipt: FAKE_RECEIPT, guidance: null }}
+      />
+    )
+    expect(markup).toContain(`>${FAKE_RECEIPT.citation}</p>`)
+    expect(markup).toMatch(/text-blue-400/)
   })
 })
