@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { WorkHeader } from './WorkHeader'
 
@@ -107,20 +109,37 @@ describe('WorkHeader', () => {
     expect(markup).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })
 
-  it('renders the "Unreleased work" label as an inline indigo pill, not a stacked eyebrow', () => {
+  it('renders the "Unreleased work" label as an inline pill, not a stacked eyebrow', () => {
     const markup = renderToStaticMarkup(
       <WorkHeader {...baseProps} vocalState="primary" primaryPerformerLabel="peterzora" />
     )
     expect(markup).toContain('Unreleased work')
-    expect(markup).toMatch(/text-brandindigo/)
+    expect(markup).not.toMatch(/brandindigo/)
   })
 
-  it('renders the splits chip on project money tokens, with no raw amber class', () => {
+  it('renders the splits chip in a neutral tone, not a retired money token or a raw amber class', () => {
     const markup = renderToStaticMarkup(
       <WorkHeader {...baseProps} vocalState="primary" primaryPerformerLabel="peterzora" />
     )
-    expect(markup).toContain('text-money2')
+    expect(markup).toContain('Splits: draft')
+    expect(markup).not.toMatch(/\bmoney\b/)
     expect(markup).not.toMatch(/amber-/)
+  })
+
+  it('renders the owner and contributor identity chips in the people accent (d9ac2)', () => {
+    const markup = renderToStaticMarkup(
+      <WorkHeader {...baseProps} vocalState="primary" primaryPerformerLabel="peterzora" />
+    )
+    expect(markup).toMatch(/text-d9ac2/)
+  })
+
+  it('contains none of the pre-d9 tokens this re-skin retires', () => {
+    // Source-level grep (matches the plan's own done criterion), not the
+    // rendered markup — WorkHeader mounts the shared LearnWhy component,
+    // which is out of this plan's scope and still carries its own
+    // pre-d9 classes legitimately.
+    const source = readFileSync(join(__dirname, 'WorkHeader.tsx'), 'utf8')
+    expect(source).not.toMatch(/brandindigo|brandfuchsia|lavdim|bg-card|text-lav\b|border-hair\b|bg-grad|var\(--grad/)
   })
 
   it('contains no retired-lavender literal', () => {

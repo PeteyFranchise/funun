@@ -16,6 +16,20 @@ import type { WorkVocalState } from '@/types/catalogue'
 // callback-only shape ComposerCard.tsx uses — this component is a
 // persistent settings surface with its own network calls, not a pure
 // verb dispatcher.
+//
+// d9 ROLE MAPPING (42-24, reusing 42-21's table in TimedTrackPlayer.tsx's
+// header): this is the room's title bar, so it is the one place in the
+// room that spends d9's display face — the title takes `font-d9serif`
+// (42-04), everything else here takes the inherited body face (d9sans,
+// applied on the container) and the d9ink/d9mu text tokens. The owner
+// handle and contributor names are a PEOPLE fact (d9ac2), matching
+// WorkRoster's identical treatment of member names (42-22). The splits
+// chip is left NEUTRAL (border-d9hair/bg-d9sf/text-d9mu, no accent) —
+// `splitsStatus` arrives here as an opaque state word with no local
+// good/bad branching (unlike SongPassportPanel's real status triad,
+// 42-22), so this component cannot responsibly pick emerald/rose/amber
+// per value without inventing logic this plan never asked for. The
+// retired `money`/`money2` tokens this chip used are not reintroduced.
 
 const TITLE_SAVE_DEBOUNCE_MS = 600
 
@@ -26,9 +40,9 @@ const VOCAL_STATE_OPTIONS: { value: WorkVocalState; glyph: string; label: string
 ]
 
 const CHIP_CLASS =
-  'inline-flex items-center gap-1 rounded-full border border-hair bg-lav/[.08] px-[9px] py-1 text-[10px] font-bold text-lav'
+  'inline-flex items-center gap-1 rounded-full border border-d9hair bg-d9ac2/[.08] px-[9px] py-1 text-[10px] font-bold text-d9ac2'
 const CHIP_SPLITS_CLASS =
-  'inline-flex items-center gap-1 rounded-full border border-money/30 bg-money/10 px-[9px] py-1 text-[10px] font-bold text-money2'
+  'inline-flex items-center gap-1 rounded-full border border-d9hair bg-d9sf px-[9px] py-1 text-[10px] font-bold text-d9mu'
 
 export type WorkHeaderProps = {
   workId: string
@@ -167,7 +181,7 @@ export function WorkHeader({
   }
 
   return (
-    <div className="flex items-start justify-between gap-4 rounded-[12px] border border-hair bg-card px-5 py-[18px]">
+    <div className="flex items-start justify-between gap-4 rounded-[12px] border border-d9hair bg-d9sf px-5 py-[18px] font-d9sans">
       <div className="min-w-0 flex-1">
         <div className="mt-0.5 flex flex-wrap items-center gap-[11px]">
           <input
@@ -176,9 +190,9 @@ export function WorkHeader({
             value={localTitle}
             disabled={!canEdit}
             onChange={handleTitleInput}
-            className="min-w-0 flex-1 border-b border-transparent bg-transparent text-[21px] font-bold leading-tight tracking-[-0.015em] text-white outline-none transition focus:border-hairstrong disabled:cursor-default"
+            className="min-w-0 flex-1 border-b border-transparent bg-transparent font-d9serif text-[21px] font-bold leading-tight tracking-[-0.015em] text-d9ink outline-none transition focus:border-d9ink disabled:cursor-default"
           />
-          <span className="inline-flex shrink-0 whitespace-nowrap rounded-full border border-brandindigo/30 bg-brandindigo/[.08] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-brandindigo">
+          <span className="inline-flex shrink-0 whitespace-nowrap rounded-full border border-d9hair bg-d9sf px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-d9ink">
             Unreleased work
           </span>
         </div>
@@ -212,8 +226,8 @@ export function WorkHeader({
                   className={[
                     'rounded-[9px] border px-[11px] py-[5px] text-[11.5px] font-semibold transition disabled:cursor-default',
                     active
-                      ? 'border-brandindigo/50 bg-brandindigo/10 text-white'
-                      : 'border-hairstrong bg-lav/[.04] text-lav hover:text-white',
+                      ? 'border-d9ink bg-d9ink/10 text-d9ink'
+                      : 'border-d9hair bg-d9ink/[.04] text-d9mu hover:text-d9ink',
                   ].join(' ')}
                 >
                   <span aria-hidden="true">{opt.glyph}</span> {opt.label}
@@ -225,14 +239,14 @@ export function WorkHeader({
           {/* Each state does real work and gets its own line — this is
               deliberately not decoration, it's the fact the state sets. */}
           {localVocalState === 'primary' && (
-            <p className="mt-[7px] text-[11.5px] text-lavdim">
-              🎤 <span className="font-semibold text-lav">primary performer: {primaryPerformerLabel ? `@${primaryPerformerLabel}` : 'you'}</span>
+            <p className="mt-[7px] text-[11.5px] text-d9mu">
+              🎤 <span className="font-semibold text-d9ink">primary performer: {primaryPerformerLabel ? `@${primaryPerformerLabel}` : 'you'}</span>
               <br />
               every section, unless you tag someone else.
             </p>
           )}
           {localVocalState === 'varies' && (
-            <p className="mt-[7px] text-[11.5px] text-lavdim">
+            <p className="mt-[7px] text-[11.5px] text-d9mu">
               Varies — per-block 🎤 tags in the pad decide who sings each section.
             </p>
           )}
@@ -245,7 +259,7 @@ export function WorkHeader({
             // exports omit vocal performer roles entirely; and this is
             // the exact same fact as an 'instrumental' label anywhere
             // else in the product — not a separate, weaker claim.
-            <p className="mt-[7px] text-[11.5px] text-lavdim">
+            <p className="mt-[7px] text-[11.5px] text-d9mu">
               Instrumental — no vocals. Every who-sings prompt disappears, and this song passes
               the Crate vocal check by definition.
             </p>
@@ -258,14 +272,14 @@ export function WorkHeader({
                   inline — see components/ui/LearnWhy.tsx's own doctrine
                   comment: what stays visible is the rule (the line
                   above), what collapses is the why. */}
-              <p className="text-[11.5px] text-lavdim">
+              <p className="text-[11.5px] text-d9mu">
                 The default just fills in who&apos;s likely singing, so you don&apos;t have to tag
                 every section — it&apos;s a plan, not a credit. Nobody&apos;s credited for a part
                 until a real recording actually has them performing it.
               </p>
               {/* Guardrail 2: an AI vocal can never hide under the
                   default. */}
-              <p className="text-[11.5px] text-lavdim">
+              <p className="text-[11.5px] text-d9mu">
                 AI vocals can&apos;t hide behind the default either — adding audio always asks
                 whether it&apos;s AI, and what you declare wins over the default.
               </p>
