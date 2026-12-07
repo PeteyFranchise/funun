@@ -13,6 +13,24 @@ import {
   type ProducerHandoffStage,
 } from '@/lib/catalogue/producer-handoff'
 
+// ─── d9 role mapping (42-22) ─────────────────────────────────────────
+// Reuses TimedTrackPlayer.tsx's header table (42-21). A handoff timeline
+// is a sequence of events about people, and this file follows the SAME
+// semantic split `resolveD9Accent` (lib/catalogue/room-stream.ts:186-196)
+// applies to the room stream, not a restatement of it: `roster`/`sheet`
+// kinds and a viewer's own message are the people accent (d9ac2);
+// `producer_handoff`/`producer_handoff_received` are NOT in that
+// people-kind set, so they resolve to the muted token there, and this
+// detail view follows suit — the handoff event itself (its stage,
+// labels, feedback quoting, downloads, buttons) is muted/generic d9mu or
+// plain d9ink, never an accent. The one exception is the sender/recipient
+// identity line itself ("{sender} → {recipient}") — naming a specific
+// person is the same category roster/sheet identity already gets the
+// people accent for, independent of which diary kind carries it. Status
+// chips (emerald/red) are untouched, matching the triad rule in
+// SongPassportPanel.tsx's header. No gradient exists in this file to
+// remove; the mobile single-CTA chip becomes ink inversion to match the
+// other two files' primary-action treatment.
 export type ProducerHandoffTimelineReturn = {
   returnId: string
   versionId: string
@@ -209,58 +227,58 @@ function HandoffCard({
           : null
 
   return (
-    <article id={`handoff-${item.id}`} className={`rounded-[12px] border bg-card p-4 ${emphasized ? 'border-brandindigo/60' : 'border-hair'}`}>
+    <article id={`handoff-${item.id}`} className={`rounded-[12px] border bg-d9sf p-4 ${emphasized ? 'border-d9ink/60' : 'border-d9hair'}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[9px] font-semibold uppercase tracking-[.14em] text-brandindigo">Producer handoff{item.roundLabel ? ` · ${item.roundLabel}` : ''}</p>
-          <h3 className="mt-1 text-[14px] font-semibold text-white">{item.senderName} → {item.recipientName}</h3>
-          <p className="mt-1 text-[10px] text-lavdim">{dateLabel(item.sentAt)} · {attention}</p>
+          <p className="text-[9px] font-semibold uppercase tracking-[.14em] text-d9mu">Producer handoff{item.roundLabel ? ` · ${item.roundLabel}` : ''}</p>
+          <h3 className="mt-1 text-[14px] font-semibold text-d9ac2">{item.senderName} → {item.recipientName}</h3>
+          <p className="mt-1 text-[10px] text-d9mu">{dateLabel(item.sentAt)} · {attention}</p>
         </div>
-        <button type="button" onClick={() => void copyRecap()} className="text-[10px] text-lavdim hover:text-white">{copied ? 'Copied recap ✓' : 'Copy recap'}</button>
+        <button type="button" onClick={() => void copyRecap()} className="text-[10px] text-d9mu hover:text-d9ink">{copied ? 'Copied recap ✓' : 'Copy recap'}</button>
       </div>
 
       <div className="mt-4 grid grid-cols-4 gap-1" aria-label={`Handoff status: ${stage}`}>
         {STAGES.map((step, index) => {
           const complete = index <= STAGE_RANK[stage]
-          return <div key={step.key} className="min-w-0"><span className={`block h-1 rounded-full ${complete ? 'bg-brandindigo' : 'bg-hairstrong'}`} /><span className={`mt-1 block truncate text-[8px] ${complete ? 'text-lav' : 'text-lavdim'}`}>{step.label}</span></div>
+          return <div key={step.key} className="min-w-0"><span className={`block h-1 rounded-full ${complete ? 'bg-d9ink' : 'bg-d9hair'}`} /><span className={`mt-1 block truncate text-[8px] ${complete ? 'text-d9ink' : 'text-d9mu'}`}>{step.label}</span></div>
         })}
       </div>
       {workingAt && stage === 'working' && <p className="mt-2 text-[9px] text-emerald-300">● {item.recipientName} marked this round Working on it · {dateLabel(workingAt)}</p>}
 
-      {(item.bpm || item.musicalKey || item.referenceUrl) && <div className="mt-3 flex flex-wrap items-center gap-2 text-[9px] text-lavdim">{item.bpm && <span>{item.bpm} BPM</span>}{item.musicalKey && <span>· {item.musicalKey}</span>}{item.referenceUrl && <a href={item.referenceUrl} target="_blank" rel="noreferrer" className="font-semibold text-brandindigo hover:text-white">↗ Reference track</a>}</div>}
-      {item.direction && <p className="mt-3 whitespace-pre-wrap rounded-[8px] border border-hair bg-card2 px-3 py-2 text-[10px] leading-4 text-lav">“{item.direction}”</p>}
+      {(item.bpm || item.musicalKey || item.referenceUrl) && <div className="mt-3 flex flex-wrap items-center gap-2 text-[9px] text-d9mu">{item.bpm && <span>{item.bpm} BPM</span>}{item.musicalKey && <span>· {item.musicalKey}</span>}{item.referenceUrl && <a href={item.referenceUrl} target="_blank" rel="noreferrer" className="font-semibold text-d9ink hover:opacity-70">↗ Reference track</a>}</div>}
+      {item.direction && <p className="mt-3 whitespace-pre-wrap rounded-[8px] border border-d9hair bg-d9sf px-3 py-2 text-[10px] leading-4 text-d9ink">“{item.direction}”</p>}
 
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <div className="rounded-[9px] border border-hair bg-card2 p-3">
-          <p className="text-[10px] font-semibold text-white">{item.rough.versionDisplay} · {item.rough.label}</p>
-          <p className="mt-1 text-[9px] text-lavdim">{item.rough.audioExt.toUpperCase()} · {formatTechnicalDuration(item.rough.durationSeconds)} · {formatTechnicalSize(item.rough.audioSize)}</p>
+        <div className="rounded-[9px] border border-d9hair bg-d9sf p-3">
+          <p className="text-[10px] font-semibold text-d9ink">{item.rough.versionDisplay} · {item.rough.label}</p>
+          <p className="mt-1 text-[9px] text-d9mu">{item.rough.audioExt.toUpperCase()} · {formatTechnicalDuration(item.rough.durationSeconds)} · {formatTechnicalSize(item.rough.audioSize)}</p>
           {item.rough.playbackUrl && <audio controls preload="metadata" src={item.rough.playbackUrl} onPlay={() => recordActivity('listened', item.rough.versionId)} aria-label={`Play ${item.rough.versionDisplay} rough mix`} className="mt-2 h-8 w-full" />}
-          <div className="mt-2 flex gap-3">{item.rough.downloadUrl && <a href={item.rough.downloadUrl} download className="text-[9px] font-semibold text-brandindigo hover:text-white">↓ Rough mix</a>}{item.vocalDownloadUrl && <a href={item.vocalDownloadUrl} download className="text-[9px] font-semibold text-brandindigo hover:text-white">↓ Dry vocal · WAV · 0:00 · {formatTechnicalSize(item.vocalSize)}</a>}</div>
+          <div className="mt-2 flex gap-3">{item.rough.downloadUrl && <a href={item.rough.downloadUrl} download className="text-[9px] font-semibold text-d9ink hover:opacity-70">↓ Rough mix</a>}{item.vocalDownloadUrl && <a href={item.vocalDownloadUrl} download className="text-[9px] font-semibold text-d9ink hover:opacity-70">↓ Dry vocal · WAV · 0:00 · {formatTechnicalSize(item.vocalSize)}</a>}</div>
         </div>
-        <div className="rounded-[9px] border border-hair bg-card2 p-3">
-          <p className="text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim">Version lineage</p>
-          <p className="mt-2 text-[10px] leading-5 text-lav">{item.rough.versionDisplay} rough{item.returns.map(returned => ` → ${returned.versionDisplay}${returned.roundLabel ? ` ${returned.roundLabel}` : ''}`).join('')}</p>
-          <p className="mt-1 text-[9px] text-lavdim">Every round remains a separate take.</p>
+        <div className="rounded-[9px] border border-d9hair bg-d9sf p-3">
+          <p className="text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu">Version lineage</p>
+          <p className="mt-2 text-[10px] leading-5 text-d9ink">{item.rough.versionDisplay} rough{item.returns.map(returned => ` → ${returned.versionDisplay}${returned.roundLabel ? ` ${returned.roundLabel}` : ''}`).join('')}</p>
+          <p className="mt-1 text-[9px] text-d9mu">Every round remains a separate take.</p>
         </div>
       </div>
 
-      {item.feedback.length > 0 && <div className="mt-3"><p className="text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim">Timed production feedback</p><div className="mt-2 space-y-1.5">{item.feedback.map(feedback => {
+      {item.feedback.length > 0 && <div className="mt-3"><p className="text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu">Timed production feedback</p><div className="mt-2 space-y-1.5">{item.feedback.map(feedback => {
         const latestResponse = newestReturn ? responseFor(feedback.feedbackId, newestReturn.feedbackResponses) : null
-        return <a key={feedback.feedbackId} href={`/vault/works/${item.workId}?version=${feedback.versionId}&comment=${feedback.feedbackId}&t=${feedback.timestampMs}`} className="flex flex-wrap items-start justify-between gap-2 rounded-[8px] border border-hair px-2.5 py-2 text-[9px] text-lav hover:border-brandindigo"><span><b className="text-brandindigo">{feedback.versionDisplay} · {timestampLabel(feedback.timestampMs)}</b> · {feedback.body}</span>{latestResponse && <span className="font-semibold text-emerald-300">{FEEDBACK_STATUS_LABELS[latestResponse.status]}</span>}</a>
-      })}</div><p className="mt-1.5 text-[8px] text-lavdim">Optional prompts—never a delivery gate.</p></div>}
+        return <a key={feedback.feedbackId} href={`/vault/works/${item.workId}?version=${feedback.versionId}&comment=${feedback.feedbackId}&t=${feedback.timestampMs}`} className="flex flex-wrap items-start justify-between gap-2 rounded-[8px] border border-d9hair px-2.5 py-2 text-[9px] text-d9ink hover:border-d9ink"><span><b className="text-d9ink">{feedback.versionDisplay} · {timestampLabel(feedback.timestampMs)}</b> · {feedback.body}</span>{latestResponse && <span className="font-semibold text-emerald-300">{FEEDBACK_STATUS_LABELS[latestResponse.status]}</span>}</a>
+      })}</div><p className="mt-1.5 text-[8px] text-d9mu">Optional prompts—never a delivery gate.</p></div>}
 
-      {item.returns.length > 0 && <div className="mt-3 space-y-2 border-t border-hair pt-3"><p className="text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim">Returned mixes</p>{item.returns.map(returned => <div key={returned.returnId} className="rounded-[9px] border border-hair bg-card2 p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[10px] font-semibold text-white">{returned.versionDisplay} · {returned.roundLabel ?? returned.label}</p><p className="mt-1 text-[9px] text-lavdim">{returned.audioExt.toUpperCase()} · {formatTechnicalDuration(returned.durationSeconds)} · {formatTechnicalSize(returned.audioSize)} · {dateLabel(returned.returnedAt)}</p></div><div className="flex gap-3">{returned.downloadUrl && <a href={returned.downloadUrl} download className="text-[9px] font-semibold text-brandindigo hover:text-white">Download</a>}<button type="button" onClick={() => compare(returned.versionId)} className="text-[9px] font-semibold text-brandindigo hover:text-white">Compare</button></div></div>{returned.note && <p className="mt-2 text-[9px] text-lav">“{returned.note}”</p>}{returned.playbackUrl && <audio controls preload="metadata" src={returned.playbackUrl} onPlay={() => recordActivity('listened', returned.versionId)} aria-label={`Play returned ${returned.versionDisplay}`} className="mt-2 h-8 w-full" />}{returned.review && <p className="mt-2 text-[9px] text-emerald-300">Reviewed · {returned.review.outcome === 'made_working' ? 'made working take' : 'kept current working take'} · not master approval</p>}</div>)}</div>}
+      {item.returns.length > 0 && <div className="mt-3 space-y-2 border-t border-d9hair pt-3"><p className="text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu">Returned mixes</p>{item.returns.map(returned => <div key={returned.returnId} className="rounded-[9px] border border-d9hair bg-d9sf p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[10px] font-semibold text-d9ink">{returned.versionDisplay} · {returned.roundLabel ?? returned.label}</p><p className="mt-1 text-[9px] text-d9mu">{returned.audioExt.toUpperCase()} · {formatTechnicalDuration(returned.durationSeconds)} · {formatTechnicalSize(returned.audioSize)} · {dateLabel(returned.returnedAt)}</p></div><div className="flex gap-3">{returned.downloadUrl && <a href={returned.downloadUrl} download className="text-[9px] font-semibold text-d9ink hover:opacity-70">Download</a>}<button type="button" onClick={() => compare(returned.versionId)} className="text-[9px] font-semibold text-d9ink hover:opacity-70">Compare</button></div></div>{returned.note && <p className="mt-2 text-[9px] text-d9ink">“{returned.note}”</p>}{returned.playbackUrl && <audio controls preload="metadata" src={returned.playbackUrl} onPlay={() => recordActivity('listened', returned.versionId)} aria-label={`Play returned ${returned.versionDisplay}`} className="mt-2 h-8 w-full" />}{returned.review && <p className="mt-2 text-[9px] text-emerald-300">Reviewed · {returned.review.outcome === 'made_working' ? 'made working take' : 'kept current working take'} · not master approval</p>}</div>)}</div>}
 
-      {item.activities.length > 0 && <div className="mt-3 border-t border-hair pt-2"><p className="text-[9px] text-lavdim">{item.activities.slice(0, 3).map(activity => `${activity.actorName} ${activity.kind}${activity.versionDisplay ? ` to ${activity.versionDisplay}` : ''} · ${dateLabel(activity.lastAt)}`).join('  ·  ')}</p></div>}
+      {item.activities.length > 0 && <div className="mt-3 border-t border-d9hair pt-2"><p className="text-[9px] text-d9mu">{item.activities.slice(0, 3).map(activity => `${activity.actorName} ${activity.kind}${activity.versionDisplay ? ` to ${activity.versionDisplay}` : ''} · ${dateLabel(activity.lastAt)}`).join('  ·  ')}</p></div>}
 
-      <div className="mt-3 hidden flex-wrap items-center gap-3 border-t border-hair pt-3 md:flex">
-        {item.viewerIsRecipient && !acknowledgedAt && <button type="button" disabled={Boolean(saving)} onClick={() => void postAction('acknowledge')} className="text-[10px] font-semibold text-brandindigo hover:text-white disabled:opacity-40">{saving === 'acknowledge' ? 'Saving…' : 'I got it'}</button>}
-        {item.viewerIsRecipient && !workingAt && item.returns.length === 0 && <button type="button" disabled={Boolean(saving)} onClick={() => void postAction('working')} className="text-[10px] font-semibold text-brandindigo hover:text-white disabled:opacity-40">{saving === 'working' ? 'Sharing…' : 'Working on it'}</button>}
-        {item.viewerIsSender && item.returns.length === 0 && <button type="button" disabled={Boolean(saving) || nudgeCoolingDown} onClick={() => void postAction('nudge')} className="text-[10px] text-lavdim hover:text-white disabled:opacity-40">{saving === 'nudge' ? 'Sending…' : nudgeCoolingDown ? 'Reminder sent recently' : 'Nudge producer'}</button>}
+      <div className="mt-3 hidden flex-wrap items-center gap-3 border-t border-d9hair pt-3 md:flex">
+        {item.viewerIsRecipient && !acknowledgedAt && <button type="button" disabled={Boolean(saving)} onClick={() => void postAction('acknowledge')} className="text-[10px] font-semibold text-d9ink hover:opacity-70 disabled:opacity-40">{saving === 'acknowledge' ? 'Saving…' : 'I got it'}</button>}
+        {item.viewerIsRecipient && !workingAt && item.returns.length === 0 && <button type="button" disabled={Boolean(saving)} onClick={() => void postAction('working')} className="text-[10px] font-semibold text-d9ink hover:opacity-70 disabled:opacity-40">{saving === 'working' ? 'Sharing…' : 'Working on it'}</button>}
+        {item.viewerIsSender && item.returns.length === 0 && <button type="button" disabled={Boolean(saving) || nudgeCoolingDown} onClick={() => void postAction('nudge')} className="text-[10px] text-d9mu hover:text-d9ink disabled:opacity-40">{saving === 'nudge' ? 'Sending…' : nudgeCoolingDown ? 'Reminder sent recently' : 'Nudge producer'}</button>}
       </div>
-      {mobileAction && <button type="button" disabled={Boolean(saving)} onClick={() => void mobileAction.action()} className="mt-3 w-full rounded-[9px] border border-brandindigo/45 bg-brandindigo/10 px-3 py-2.5 text-[10px] font-semibold text-brandindigo disabled:opacity-40 md:hidden">{mobileAction.label}</button>}
+      {mobileAction && <button type="button" disabled={Boolean(saving)} onClick={() => void mobileAction.action()} className="mt-3 w-full rounded-[9px] bg-d9ink px-3 py-2.5 text-[10px] font-semibold text-d9bg disabled:opacity-40 md:hidden">{mobileAction.label}</button>}
       {error && <p role="alert" className="mt-2 text-[10px] text-red-300">{error}</p>}
-      <p className="mt-2 text-[8px] text-lavdim">Status here tracks the creative handoff only—not master approval, rights, splits, or release readiness.</p>
+      <p className="mt-2 text-[8px] text-d9mu">Status here tracks the creative handoff only—not master approval, rights, splits, or release readiness.</p>
     </article>
   )
 }
@@ -283,9 +301,9 @@ export function ProducerHandoffTimeline({
 
   return (
     <section aria-labelledby="producer-handoffs-title" className="mt-5">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2"><div><p className="text-[9px] font-semibold uppercase tracking-[.14em] text-brandindigo">Production workspace</p><h2 id="producer-handoffs-title" className="mt-1 text-[15px] font-semibold text-white">Producer handoffs</h2></div><p className="text-[10px] text-lavdim">{unreviewed > 0 ? `${unreviewed} ${unreviewed === 1 ? 'mix needs' : 'mixes need'} a listen` : `${items.length} ${items.length === 1 ? 'round' : 'rounds'} on record`}</p></div>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2"><div><p className="text-[9px] font-semibold uppercase tracking-[.14em] text-d9mu">Production workspace</p><h2 id="producer-handoffs-title" className="mt-1 text-[15px] font-semibold text-d9ink">Producer handoffs</h2></div><p className="text-[10px] text-d9mu">{unreviewed > 0 ? `${unreviewed} ${unreviewed === 1 ? 'mix needs' : 'mixes need'} a listen` : `${items.length} ${items.length === 1 ? 'round' : 'rounds'} on record`}</p></div>
       <HandoffCard item={current} emphasized onCompare={onCompare} />
-      {earlier.length > 0 && <details className="mt-3 rounded-[10px] border border-hair bg-card/60 px-3 py-2"><summary className="cursor-pointer text-[10px] font-semibold text-lavdim">Earlier handoffs ({earlier.length})</summary><div className="mt-3 space-y-3 border-t border-hair pt-3">{earlier.map(item => <HandoffCard key={item.id} item={item} emphasized={item.id === highlightedHandoffId} onCompare={onCompare} />)}</div></details>}
+      {earlier.length > 0 && <details className="mt-3 rounded-[10px] border border-d9hair bg-d9sf/60 px-3 py-2"><summary className="cursor-pointer text-[10px] font-semibold text-d9mu">Earlier handoffs ({earlier.length})</summary><div className="mt-3 space-y-3 border-t border-d9hair pt-3">{earlier.map(item => <HandoffCard key={item.id} item={item} emphasized={item.id === highlightedHandoffId} onCompare={onCompare} />)}</div></details>}
     </section>
   )
 }
