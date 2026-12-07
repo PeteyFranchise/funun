@@ -653,16 +653,26 @@ describe('WorkPage', () => {
     expect(markup).not.toMatch(/<div class="fixed inset-0/)
   })
 
-  it('spends exactly one gradient on the default render', () => {
-    // administerRoster puts a canManage viewer on the page, whose
-    // WorkRoster "Send invite" button is this render's one legitimate
-    // gradient spend (ComposerCard's non-empty treatment spends none;
-    // GuidingLine never spends the full bg-grad — see that component's
-    // own test). Word-boundary match so "bg-gradient-to-r" (GuidingLine's
-    // faint wash) is never mistaken for "bg-grad" itself.
+  it('spends NO gradient on the default render', () => {
+    // CHANGED 2026-12-06, from "exactly one" to none. This assertion used to
+    // encode Gate 0.1's budget — one gradient per screen, spent on the primary
+    // action — and that one spend was WorkRoster's "Send invite" button.
+    //
+    // 42-22 re-skinned WorkRoster and that button became ink inversion
+    // (bg-d9ink / text-d9bg), which is what d9's own primary button is:
+    // .n9-btn is background:var(--ink) with the accent only on hover, never a
+    // gradient fill. So the budget has nothing left to spend here, and the
+    // palette decision (Decision 3, 2026-12-05) says the gradient goes and
+    // Gate 0.1 closes by deletion rather than staying open.
+    //
+    // NOT a claim that the room is gradient-free. WorkPage.tsx:461 still has
+    // one, in the "Was AI involved in that add?" prompt, which renders only in
+    // a flow state and is 42-26's to re-skin. This test covers the DEFAULT
+    // render and nothing more. Word-boundary match so "bg-gradient-to-r" is
+    // never mistaken for "bg-grad".
     const markup = renderToStaticMarkup(<WorkPage {...makeProps()} />)
     const matches = markup.match(/\bbg-grad\b(?!ient)/g) ?? []
-    expect(matches).toHaveLength(1)
+    expect(matches).toHaveLength(0)
   })
 
   it('renders no destination-door chips — those are 37.2', () => {
