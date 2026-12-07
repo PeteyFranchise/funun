@@ -2987,11 +2987,20 @@ reaches for constantly reachable from anywhere in it.
 
 **Depends on:** Gate 0 (ground colour), Gate 0.1 (gradient budget).
 
-**Migrations:** One — `is_favorite` on work_versions. Claim the number at planning time.
+**Migrations:** SIX, all applied to production — 256 `is_keeper` on work_versions (NOT
+`is_favorite`; D-32 settled that name, because a boolean on a row shared by every room member
+is a shared fact, not any one person's preference), 257 tab order, 258 room messages, 259 room
+tasks, 260 share links, 261 the access log. Plus TWO forward repairs, also applied: 262 removed
+coarse location under D-36, and 263 added the parent prune. Production ceiling is 263.
 
-**Status:** Designed and prototyped 2026-09-24. Not discussed, not planned.
+**Status:** COMPLETE, closed 2026-12-07. Closeout ruled GO by external review
+(`CODEX-RESPONSE-261207-phase-42-closeout-status.md`). The superseded line here read
+*"Designed and prototyped 2026-09-24. Not discussed, not planned"* and the migrations line above
+claimed one migration named `is_favorite` — both were stale by two days and three decisions.
 
-**Plans:** 26/28 plans executed
+**Plans:** 24 of 28 executed. **Two were deferred BY THEIR OWN GATES, which is the gates
+working, not failing** — each found a defect that shipping would have buried. The remaining two
+are an owner design choice and a completed plan whose summary was written late.
 
 ---
 
@@ -4027,9 +4036,9 @@ Plans:
 - [x] 42-01-PLAN.md
 - [x] 42-02-PLAN.md
 - [x] 42-03-PLAN.md
-- [ ] 42-04-PLAN.md
+- [~] 42-04-PLAN.md — Tasks 1 and 3 SHIPPED. Task 2 (self-hosted typeface) is an OWNER DESIGN CHOICE, deferred 2026-12-07, owned by Phase 42.1. Not a failure.
 - [x] 42-05-PLAN.md
-- [ ] 42-06-PLAN.md
+- [x] 42-06-PLAN.md — COMPLETE. Migrations 258 and 259, both applied and probed. Its summary was written retroactively on 2026-12-07 after a closeout audit found it missing.
 - [x] 42-07-PLAN.md
 - [x] 42-08-PLAN.md
 - [x] 42-09-PLAN.md
@@ -4043,7 +4052,7 @@ Plans:
 - [x] 42-17-PLAN.md
 - [x] 42-18-PLAN.md
 - [x] 42-19-PLAN.md
-- [ ] 42-20-PLAN.md
+- [–] 42-20-PLAN.md — DEFERRED by the D-31 rights gate. The gate found the room telling songwriters their co-writers were missing from a sheet they had signed. Fixed; the tab was not built. Not a failure.
 - [x] 42-21-PLAN.md
 - [x] 42-22-PLAN.md
 - [x] 42-23-PLAN.md
@@ -4051,7 +4060,7 @@ Plans:
 - [x] 42-25-PLAN.md
 - [x] 42-26-PLAN.md
 - [x] 42-27-PLAN.md
-- [ ] 42-28-PLAN.md
+- [–] 42-28-PLAN.md — DEFERRED by the D-25 light-mode gate. The gate found the d9 variable system is dead code: 1,432 utility usages, 0 var(--d9-*) consumers, 0 components applying the wrapper. Light mode could not have applied at all. Phase 42.1 owns the fix. Not a failure.
 
 - [ ] TBD — run `/gsd-discuss-phase 50`. Ten slices pre-identified in
   `.planning/phases/50-crate-submissions-door-valve-rights-enforcement/50-SLICES.md`, reordered
