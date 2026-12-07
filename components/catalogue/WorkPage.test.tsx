@@ -356,22 +356,44 @@ describe('WorkPage — Studio Notes scoped by kind', () => {
 })
 
 describe('WorkPage', () => {
-  it('renders the header, the composer card, the diary and the versions list for a populated work', () => {
+  it('renders the header, the composer, the diary and the versions list for a populated work', () => {
     const markup = renderToStaticMarkup(<WorkPage {...makeProps()} />)
     expect(markup).toContain('aria-label="Song title"') // WorkHeader's live title input
-    expect(markup).toContain('Add to this song') // ComposerCard
+    expect(markup).toContain('Hum it, type it, drop a take.') // RoomComposer's placeholder
     expect(markup).toContain('Scratch hum') // the versions column
     expect(markup).toContain('v1 — hum recorded') // DiaryFeed
   })
 
-  it('orders the page composer-first, guiding line second, diary after (005-C)', () => {
-    const markup = renderToStaticMarkup(<WorkPage {...makeProps({ guidingLineStep: HUM_TO_CLAIM_STEP })} />)
-    const composerIndex = markup.indexOf('Add to this song')
-    const guidingLineIndex = markup.indexOf(HUM_TO_CLAIM_STEP.headline)
+  // RENAMED from "orders the page composer-first, guiding line second,
+  // diary after (005-C)". 005-C's rule put creation (the composer) before
+  // evidence (the diary) in source order. d9 does the opposite —
+  // `private/bench/r42/all.html:574-577` renders the composer BELOW the
+  // stream, because in a conversation the composer comes last, not first.
+  // D-06 restates the underlying rule in the form that survives the
+  // inversion: the composer is always present and always reachable,
+  // rather than first in source order. A reader who sees the diary before
+  // the composer below should read this as that deliberate reversal, not
+  // as a regression nobody noticed.
+  //
+  // The guiding-line clause this test used to carry is dropped, not
+  // replaced — its own test exists two cases below ("renders exactly one
+  // guiding line..."), and GuidingLine's position relative to the
+  // composer and the stream is `42-CONTEXT.md`'s folded-todo note: a
+  // decision Phase 42 does not take. Dropped because the question is
+  // open, not because the rule stopped mattering.
+  it('keeps the composer present exactly once, reachable regardless of the active tab, and reversed in source order after the stream (D-06)', () => {
+    const markup = renderToStaticMarkup(<WorkPage {...makeProps()} />)
+    // RoomComposer carries the placeholder on both the `placeholder` and
+    // `aria-label` attributes of its one <input> — match the input tag
+    // itself (asserted exactly once) rather than the text, which the
+    // single input legitimately repeats twice.
+    const composerMatches = markup.match(/<input[^>]*placeholder="Hum it, type it, drop a take\."/g) ?? []
+    expect(composerMatches).toHaveLength(1)
+    const composerIndex = markup.indexOf('Hum it, type it, drop a take.')
     const diaryIndex = markup.indexOf('v1 — hum recorded')
     expect(composerIndex).toBeGreaterThan(-1)
-    expect(guidingLineIndex).toBeGreaterThan(composerIndex)
-    expect(diaryIndex).toBeGreaterThan(guidingLineIndex)
+    expect(diaryIndex).toBeGreaterThan(-1)
+    expect(composerIndex).toBeGreaterThan(diaryIndex)
   })
 
   it('renders exactly one guiding line when a step was supplied, and none when null was supplied', () => {
@@ -396,27 +418,40 @@ describe('WorkPage', () => {
       />
     )
     expect(markup).toContain('Start your song')
-    // Node has no MediaRecorder, so the first tile truthfully degrades to
-    // upload in this static render; ComposerCard's own supported-browser
-    // test asserts that the same tile says “Hum it” in production.
+    // Node has no MediaRecorder, so RoomHero's first tile truthfully
+    // degrades to upload in this static render; RoomHero.test.tsx's own
+    // supported-capture case asserts the same tile says "Hum it" when a
+    // browser can record.
     expect(markup).toContain('Upload it')
+    // "Write lyrics" and "Add audio" below come from RoomComposer, which
+    // renders unconditionally (D-06) — RoomHero's own tile copy for the
+    // same two destinations reads "Write a line" / folds audio into the
+    // hum tile (RoomHero.tsx's own header explains why there are three
+    // tiles, not four).
     expect(markup).toContain('Write lyrics')
     expect(markup).toContain('Add audio')
     expect(markup).toContain('Note')
     expect(markup).not.toContain(HUM_TO_CLAIM_STEP.headline)
   })
 
-  it('still spends exactly one gradient on the empty state, even for a canManage (administer) viewer', () => {
-    // Regression guard: WorkRoster (mounted for a canManage viewer) spends
-    // its own bg-grad on "Send invite" the moment it renders. Left mounted
-    // on the empty state, that would double the single-gradient budget
-    // alongside ComposerCardEmptyState's own hero button — this is why
-    // WorkPage suppresses WorkRoster entirely while isEmpty is true.
+  // RENAMED from "still spends exactly one gradient on the empty state,
+  // even for a canManage (administer) viewer". That one gradient was
+  // ComposerCardEmptyState's own primary-action button, spent under the
+  // Gate 0.1 budget (one gradient per screen). Palette decision 3
+  // (2026-12-05, `.planning/deliberations/2026-12-05-d9-becomes-the-app-
+  // palette.md`) retired the budget entirely for this room — d9 has zero
+  // gradients and its own primary button is an ink inversion, not a fill
+  // — and RoomHero (ComposerCardEmptyState's replacement) carries none.
+  // Same sibling assertion as "spends NO gradient on the default render"
+  // below, now true for the empty state too. WorkRoster staying
+  // suppressed while isEmpty is true is still the reason there is nothing
+  // else on this screen that could spend one.
+  it('spends no gradient on the empty state, even for a canManage (administer) viewer', () => {
     const markup = renderToStaticMarkup(
       <WorkPage {...makeProps({ isEmpty: true, versions: [], lyricsBlocks: [], diaryEntries: [] })} />
     )
     const matches = markup.match(/\bbg-grad\b(?!ient)/g) ?? []
-    expect(matches).toHaveLength(1)
+    expect(matches).toHaveLength(0)
     expect(markup).not.toContain('Add a collaborator')
   })
 

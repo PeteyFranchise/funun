@@ -181,3 +181,41 @@ cross-plan deferral needs a reciprocal entry on both sides; `deferred_by` withou
 Worth building later: a contract test requiring every registered event name to have
 at least one send site, a payload validator, and at least one effectful consumer
 branch. Supplementary evidence, not a replacement for behavioural testing.
+
+## 8. The gradient assertion is narrower than its name
+
+**Found 2026-12-07 verifying 42-16, which did not cause it.**
+
+`WorkPage.test.tsx`'s guard matches `/\bbg-grad\b(?!ient)/g`. The negative
+lookahead **deliberately excludes** Tailwind's `bg-gradient-*` utilities, so the
+check covers exactly one custom token and nothing else. Someone knew; the test
+name does not say so.
+
+After 42-16 the tests read *"spends no gradient on the default render"* and
+*"...on the empty state"*. Both pass. Both names are wider than what is checked:
+
+| spelling | occurrences in `components/catalogue/*.tsx` | counted? |
+|---|---|---|
+| `bg-grad` (custom token) | 29 | yes |
+| `bg-gradient-*` (Tailwind) | 5, in `GuidingLine.tsx` and `WorkCard.tsx` | **no** |
+
+`GuidingLine.tsx:42` renders `bg-gradient-to-r from-brandindigo/10
+to-brandfuchsia/5` and IS reachable from `WorkPage` (`:1708`) whenever a guiding
+step resolves. The assertion cannot see it. The fixtures pass a null step, so the
+gradient never renders in the test either — meaning **two independent reasons**
+the check is silent about it, and neither is stated in the test name.
+
+**This is the label-integrity shape**: a name that asserts more than the data
+carries. Gate 0.1 was recorded as "closing by deletion"; what actually closed is
+the `bg-grad` budget.
+
+Also stale as of 42-16: `GuidingLine.tsx:25-27` explains its wash by reference to
+"ComposerCard's empty-state primary action" — `ComposerCard` was deleted by 42-16.
+The comment's premise is gone while the comment still reads as authoritative.
+
+**Not blocking, and deliberately not fixed here.** The options, for whoever picks
+it up: rename the tests to say `bg-grad` so the name matches the check; widen the
+regex and decide whether `GuidingLine`'s wash survives Palette Decision 3; or rule
+that a wash is not a gradient and write that down. Do not silently widen the regex
+without deciding the wash question, because the fixtures would keep it green either
+way and the next reader would inherit a check that still proves nothing about it.

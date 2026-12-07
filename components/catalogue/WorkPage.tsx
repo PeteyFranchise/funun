@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ComposerCard, ComposerCardEmptyState } from './ComposerCard'
+import { RoomComposer } from './RoomComposer'
+import { RoomHero, type RoomHeroActivation, type RoomHeroDestinationTab } from './RoomHero'
 import { GuidingLine } from './GuidingLine'
 import { DiaryFeed, type DiaryFeedEntry } from './DiaryFeed'
 import { WorkHeader } from './WorkHeader'
@@ -770,6 +771,7 @@ export function WorkPage({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [audioUploadPhase, setAudioUploadPhase] = useState<'preparing' | 'uploading' | 'finalizing' | null>(null)
   const [audioUploadError, setAudioUploadError] = useState<string | null>(null)
+  const [messagePostError, setMessagePostError] = useState<string | null>(null)
 
   // A brief, self-dismissing confirmation. A saved note lands in the diary,
   // which now sits below the pad and can be collapsed — without this it can
@@ -872,7 +874,13 @@ export function WorkPage({
     }
   }
 
-  // ─── The four verbs ─────────────────────────────────────────────────
+  // ─── The ways into the song (RoomComposer/RoomHero, D-06/D-08) ────────
+  // Still four of the original verbs, now reachable from RoomComposer
+  // (every tab) and RoomHero (first visit only) instead of the retired
+  // four-verb card and its empty-state pitch. `triggerAddAudio` keeps its
+  // name and its two live call sites below it (RoomHero's
+  // capture-unsupported degrade, RoomComposer's own file affordance) —
+  // dropping the card never orphans Add audio (D-07).
 
   function handleHum() {
     setFlow({ kind: 'hum' })
@@ -881,6 +889,48 @@ export function WorkPage({
   function triggerAddAudio() {
     setAudioUploadError(null)
     fileInputRef.current?.click()
+  }
+
+  // The fifth way in, unique to RoomComposer: typing straight into the
+  // room. No realtime broadcast here by design — the message_posted event
+  // (producer, transport, consumer, together) is 42-17's, per the
+  // cross-plan handoff rule this phase earned the hard way (42-OPEN-ITEMS
+  // item 7). This function only POSTs and refreshes the posting browser's
+  // own view; a second browser catching up is out of this plan's scope.
+  async function postRoomMessage(text: string) {
+    setMessagePostError(null)
+    try {
+      const response = await fetch(`/api/works/${workId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      })
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string }
+        setMessagePostError(body.error ?? 'Could not post that message.')
+        return
+      }
+      router.refresh()
+    } catch {
+      setMessagePostError('Could not post that message.')
+    }
+  }
+
+  // RoomHero's two-part callback (D-08): start the tile's action and
+  // light its destination tab, together, so the floor never moves under a
+  // first-time visitor. 'lyrics' has no real WriterRoomTabs entry yet —
+  // the lyric canvas still lives below the tabs (42-17-PLAN.md records
+  // this as open) — so lighting it is a no-op for now; the action itself
+  // (scrollToLyrics) is what actually takes the visitor there.
+  function handleRoomHeroTileActivate({ action, tabKey }: RoomHeroActivation) {
+    action()
+    const tabKeyToLight: Record<RoomHeroDestinationTab, string | null> = {
+      takes: 'takes',
+      notes: 'notes',
+      lyrics: null,
+    }
+    const nextTab = tabKeyToLight[tabKey]
+    if (nextTab) setWriterRoomActiveTab(nextTab)
   }
 
   async function startLyricLift(versionId: string): Promise<boolean> {
@@ -1637,32 +1687,29 @@ export function WorkPage({
         />
       )}
 
-      {/* Creation leads (005-C): the composer (or its empty-state pitch),
-          then AT MOST one guiding line, then the diary. */}
+      {/* D-06/D-08 replace 005-C's "composer-first" card: RoomHero is the
+          first-visit pitch (empty state only), RoomComposer is the
+          always-present add affordance rendered once below the panel
+          container (see that render, further down this file). AT MOST one
+          guiding line stays here, in a populated room, same as before —
+          its source and contract are unchanged (carried assumption,
+          GuidingLine.tsx's own header). */}
       <div className="mt-4">
         {isEmpty ? (
-          <ComposerCardEmptyState
+          <RoomHero
             onHumYourIdea={handleHum}
             onStartWithLyrics={scrollToLyrics}
             onNote={openStudioNotes}
             supportsCapture={supportsCapture}
             onAddAudio={triggerAddAudio}
+            onTileActivate={handleRoomHeroTileActivate}
           />
         ) : (
-          <>
-            <ComposerCard
-              onHum={handleHum}
-              onWriteLyrics={scrollToLyrics}
-              onAddAudio={triggerAddAudio}
-              onNote={openStudioNotes}
-              supportsCapture={supportsCapture}
-            />
-            <GuidingLine
-              step={guidingLineStep}
-              onDoIt={handleGuidingLineDoIt}
-              onDismiss={handleGuidingLineDismiss}
-            />
-          </>
+          <GuidingLine
+            step={guidingLineStep}
+            onDoIt={handleGuidingLineDoIt}
+            onDismiss={handleGuidingLineDismiss}
+          />
         )}
         {audioUploadPhase && (
           <p role="status" className="mt-2 text-[11px] text-lavdim">
@@ -1723,6 +1770,31 @@ export function WorkPage({
           the canvas, instead of being interleaved between lyric blocks. */}
       <div ref={writerRoomTabsRef} className="mt-6">
         <WriterRoomTabs items={writerRoomTabItems} activeKey={writerRoomActiveTab} />
+      </div>
+
+      {/* D-06: ONE RoomComposer, rendered here — below the panel
+          container, outside writerRoomTabItems — so it is present
+          regardless of which tab is active. Mounting it per tab would
+          give each mount its own draft state (RoomComposer.tsx's own
+          header comment); mounting it once here is what keeps a draft
+          alive across a tab change. This is also why the 005-C
+          composer-first ordering test in WorkPage.test.tsx had to invert:
+          d9 puts the composer after the stream in source order, not
+          before it (see that test's own comment for the citation). */}
+      <div className="mt-4">
+        <RoomComposer
+          onSubmitMessage={text => void postRoomMessage(text)}
+          onHum={handleHum}
+          onAddAudio={triggerAddAudio}
+          onWriteLyrics={scrollToLyrics}
+          onNote={openStudioNotes}
+          supportsCapture={supportsCapture}
+        />
+        {messagePostError && (
+          <p role="alert" className="mt-2 text-center text-[11px] text-red-300">
+            {messagePostError}
+          </p>
+        )}
       </div>
 
       {/* The lyric canvas: blocks only, no interleaved modules. Lyric
