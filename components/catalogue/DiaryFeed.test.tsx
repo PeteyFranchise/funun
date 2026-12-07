@@ -247,6 +247,46 @@ describe('DiaryFeed', () => {
     expect(markup).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })
 
+  // ─── d9 role assertions (42-23) — named for the KIND and its ROLE, not ──
+  // the hue, so a future re-skin cannot silently flatten version (doing)
+  // and roster/sheet (people) into one colour without failing this test.
+
+  it("a version row (doing — it makes sound) takes d9's doing accent, not the people accent", () => {
+    const version = buildEntries().find(e => e.kind === 'version')!
+    const markup = renderToStaticMarkup(<DiaryFeed entries={[version]} layout="rail" />)
+    expect(markup).toContain('text-d9ac')
+    expect(markup).not.toContain('text-d9ac2')
+  })
+
+  it("a roster row (people — a collaborator joining) takes d9's people accent", () => {
+    const roster = buildEntries().find(e => e.kind === 'roster')!
+    const markup = renderToStaticMarkup(<DiaryFeed entries={[roster]} layout="rail" />)
+    expect(markup).toContain('text-d9ac2')
+  })
+
+  it("a sheet row (people, NOT money — who's on the split) takes d9's people accent, retiring the old money token", () => {
+    const sheet = buildEntries().find(e => e.kind === 'sheet')!
+    const markup = renderToStaticMarkup(<DiaryFeed entries={[sheet]} layout="rail" />)
+    expect(markup).toContain('text-d9ac2')
+    expect(markup).not.toContain('text-money')
+    expect(markup).not.toContain('bg-money')
+  })
+
+  it('an AI-entry row (provenance, not playback and not a person) stays distinct from both d9 accents', () => {
+    const aiEntry = buildEntries().find(e => e.kind === 'ai_entry')!
+    const markup = renderToStaticMarkup(<DiaryFeed entries={[aiEntry]} layout="rail" />)
+    expect(markup).not.toMatch(/text-d9ac(?!2)/)
+    expect(markup).not.toContain('text-d9ac2')
+    expect(markup).toContain('text-blue-400')
+  })
+
+  it('a neutral kind (e.g. rename) takes the muted token, neither accent', () => {
+    const rename = buildEntries().find(e => e.kind === 'rename')!
+    const markup = renderToStaticMarkup(<DiaryFeed entries={[rename]} layout="rail" />)
+    expect(markup).toContain('text-d9mu')
+    expect(markup).not.toContain('text-d9ac2')
+  })
+
   // ─── Collapse + search (opt-in via collapseAfter) ─────────────────────
 
   it('without collapseAfter renders the whole feed and no chrome', () => {

@@ -19,6 +19,13 @@
 // strand as public land rather than claimed, and The Crate's own
 // component-level disclosure tier (lib/catalogue/ai-entries.ts) already
 // handles that case honestly.
+//
+// d9 ROLE MAPPING (42-24, reusing 42-21's table in TimedTrackPlayer.tsx's
+// header): this moment is about AUTHORSHIP, so it is a PEOPLE fact under
+// D-27 and takes the people accent (d9ac2) — it sits right next to the
+// fact that moves splits, the same category WorkRoster's people
+// treatment protects (42-22). The primary action drops its gradient for
+// ink inversion, matching every other primary-action in this room.
 
 export type ReauthorPromptProps = {
   /** The diary entry this prompt concerns, e.g. "v4 · AI guitar solo (bars 57–64)". */
@@ -29,16 +36,16 @@ export type ReauthorPromptProps = {
 
 export function ReauthorPrompt({ entryHeadline, onReauthor, onKeepAsIs }: ReauthorPromptProps) {
   return (
-    <div className="rounded-[12px] border border-hair bg-card px-[15px] py-[13px]">
+    <div className="rounded-[12px] border border-d9hair bg-d9sf px-[15px] py-[13px]">
       <div className="flex items-start justify-between gap-[10px]">
-        <b className="text-[12px] text-white">{entryHeadline}</b>
-        <span className="inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full bg-blue-400/[.13] px-[9px] py-[3px] text-[11px] font-semibold text-blue-400">
+        <b className="text-[12px] text-d9ink">{entryHeadline}</b>
+        <span className="inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full bg-d9ac2/[.13] px-[9px] py-[3px] text-[11px] font-semibold text-d9ac2">
           <i aria-hidden="true" className="h-[5px] w-[5px] rounded-full bg-current not-italic" />
           owned by no one
         </span>
       </div>
 
-      <p className="mt-[5px] text-[11px] text-lavdim">
+      <p className="mt-[5px] text-[11px] text-d9mu">
         Keeping it as-is is fine — it just stays public land. Make it yours instead:
       </p>
 
@@ -46,20 +53,20 @@ export function ReauthorPrompt({ entryHeadline, onReauthor, onKeepAsIs }: Reauth
         <button
           type="button"
           onClick={onReauthor}
-          className="rounded-[9px] bg-grad px-[13px] py-[7px] text-[12px] font-semibold text-white shadow-cta"
+          className="rounded-[9px] bg-d9ink px-[13px] py-[7px] text-[12px] font-semibold text-d9bg shadow-cta"
         >
           Re-author it →
         </button>
         <button
           type="button"
           onClick={onKeepAsIs}
-          className="rounded-[9px] border border-hairstrong bg-lav/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-lav hover:text-white"
+          className="rounded-[9px] border border-d9hair bg-d9ink/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-d9mu hover:text-d9ink"
         >
           Keep as-is, disclosed
         </button>
       </div>
 
-      <p className="mt-[8px] text-[11px] text-lavdim">
+      <p className="mt-[8px] text-[11px] text-d9mu">
         Re-author = a human plays it their own way — new phrasing, their own ending.
         Note-for-note replay doesn&apos;t count.
       </p>

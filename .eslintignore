@@ -3,3 +3,9 @@ node_modules/
 out/
 coverage/
 *.tsbuildinfo
+
+# Gitignored design benches and saved vendor pages. CI never sees these
+# (they are not tracked), so linting them locally makes the local gate
+# fail on files CI would pass — which is how a local gate stops being
+# trusted. Keep local lint and CI lint in agreement.
+private/

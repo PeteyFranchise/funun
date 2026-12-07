@@ -23,6 +23,9 @@ import { safeTakeDownloadName } from '@/lib/catalogue/take-workflow'
 import { loadOpenLyricLiftView } from '@/lib/catalogue/lyric-lift-service'
 import { parseWriterRoomLayout } from '@/lib/catalogue/writer-room-layout'
 import { presentStudioNotes } from '@/lib/catalogue/studio-notes'
+import { projectRoomStream, type RoomDiaryRowLike, type RoomMessageRowLike, type RoomTaskRowLike, type RoomStreamRow } from '@/lib/catalogue/room-stream'
+import { parseSavedRoomTabOrder, reconcileRoomTabOrder, type RoomTabKey } from '@/lib/catalogue/room-tab-order'
+import type { RoomTaskLike } from '@/lib/catalogue/room-todos'
 import { loadCommentProfiles } from '@/lib/catalogue/comment-participants.server'
 import { writersMissingFromSheet, identityKey, type PartyIdentity, type WorkMember as SplitsWorkMember } from '@/lib/catalogue/splits'
 import { pickVisibleOriginIdeas, timeAgo } from '@/lib/catalogue/origin-row'
@@ -138,7 +141,7 @@ export default async function WorkComposerPage({
   }
 
   // ─── One parallel pass — every entity this page needs ────────────────
-  const [workRes, versionsRes, blocksRes, membersRes, aiEntriesRes, diaryRes, aiAccountCountRes, singerRosterRes, suggestionCountsRes, recordingSessionsRes, handoffsRes, returnsRes, returnReviewsRes, receiptsRes, handoffProgressRes, handoffNudgesRes, handoffActivityRes, roomLayoutRes, studioNotesRes, audioNotesRes, lyricNotesRes, noteReactionsRes] =
+  const [workRes, versionsRes, blocksRes, membersRes, aiEntriesRes, diaryRes, aiAccountCountRes, singerRosterRes, suggestionCountsRes, recordingSessionsRes, handoffsRes, returnsRes, returnReviewsRes, receiptsRes, handoffProgressRes, handoffNudgesRes, handoffActivityRes, roomLayoutRes, studioNotesRes, audioNotesRes, lyricNotesRes, noteReactionsRes, roomMessagesRes, roomTasksRes] =
     await Promise.all([
       supabase.from('works').select('*').eq('id', workId).maybeSingle(),
       supabase
@@ -260,6 +263,27 @@ export default async function WorkComposerPage({
         .eq('work_id', workId)
         .order('created_at', { ascending: true })
         .limit(2000),
+      // ─── The Room's stream — two more projections of this same pass ────
+      // Both through the request-scoped client, so migration 258's
+      // owner-or-member SELECT policy and migration 259's two-disjunct
+      // policy (room tasks + the viewer's own personal ones) apply. No
+      // belt-and-braces filter is added below for either read — the
+      // privacy boundary is the database policy, and
+      // lib/catalogue/room-stream.ts's projection is the second, tested
+      // statement of the same promise (T-42-88).
+      supabase
+        .from('work_room_messages')
+        .select('*')
+        .eq('work_id', workId)
+        .order('created_at', { ascending: false })
+        .limit(DIARY_PAGE_SIZE),
+      // Migration 259's policy already scopes this to the room's tasks
+      // plus only the viewer's own personal ones — no filter here.
+      supabase
+        .from('work_room_tasks')
+        .select('*')
+        .eq('work_id', workId)
+        .order('created_at', { ascending: false }),
     ])
 
   const workRow = workRes.data as Work | null
@@ -277,6 +301,15 @@ export default async function WorkComposerPage({
   const diaryRows = (diaryRes.data ?? []) as WorkDiaryEvent[]
   const roomLayout = parseWriterRoomLayout((roomLayoutRes.data as { layout?: unknown } | null)?.layout)
   const studioNoteRows = (studioNotesRes.data ?? []) as WorkStudioNote[]
+  const roomMessageRows = (roomMessagesRes.data ?? []) as RoomMessageRowLike[]
+  // `work_room_tasks`' own raw (snake_case) row shape — RoomTaskRowLike is
+  // the loose projection input; `RoomTaskLike` (camelCase) below is what
+  // RoomTodos/partitionRoomTodos need, built from the same rows.
+  const roomTaskRows = (roomTasksRes.data ?? []) as (RoomTaskRowLike & {
+    status: 'open' | 'completed'
+    due_at: string | null
+    rule_key: string | null
+  })[]
   const audioNoteRows = (audioNotesRes.data ?? []) as WorkVersionComment[]
   const lyricNoteRows = (lyricNotesRes.data ?? []) as LyricBlockComment[]
   const noteReactionRows = (noteReactionsRes.data ?? []) as WorkNoteReaction[]
@@ -397,10 +430,18 @@ export default async function WorkComposerPage({
   // recursion-sensitive split_sheets/split_sheet_parties pair — migration
   // 137's own header records why.
   const service = createServiceClient()
-  const [{ data: promotedOriginIdeas }, { data: originLinks }] = await Promise.all([
+  const [{ data: promotedOriginIdeas }, { data: originLinks }, { data: tabOrderRow }] = await Promise.all([
     service.from('ideas').select('id, title, captured_at').eq('promoted_work_id', workId).order('captured_at', { ascending: true }).limit(5),
     service.from('idea_work_version_links').select('idea_id').eq('work_id', workId).limit(20),
+    // The viewer's saved tab order (D-22). Same precondition as this
+    // block's own header: access is already resolved. The column carries
+    // no `authenticated` grant (migration 257), so it is read here,
+    // through the service client, rather than through the session one.
+    service.from('user_profiles').select('writer_room_tab_order').eq('id', user.id).maybeSingle(),
   ])
+  const reconciledTabOrder: RoomTabKey[] = reconcileRoomTabOrder(
+    parseSavedRoomTabOrder((tabOrderRow as { writer_room_tab_order?: unknown } | null)?.writer_room_tab_order)
+  )
   const linkedIdeaIds = Array.from(new Set((originLinks ?? []).map(link => link.idea_id)))
   const { data: linkedOriginIdeas } = linkedIdeaIds.length > 0
     ? await service.from('ideas').select('id, title, captured_at').in('id', linkedIdeaIds)
@@ -561,6 +602,48 @@ export default async function WorkComposerPage({
     return { ...view, id: row.id, canRemove }
   })
 
+  // ─── The Room's stream (D-01) — one more projection of the same
+  // diaryRows/messages/tasks this page already loaded above. Diary rows
+  // are re-expressed as the stream module's own loose row shape, carrying
+  // through the playbackUrl/playbackDurationSeconds this page already
+  // computed per entry above (`diaryEntries[i]`) rather than re-deriving
+  // them a second time. ────────────────────────────────────────────────
+  const diaryRowsForStream: RoomDiaryRowLike[] = diaryRows.map((row, i) => {
+    const entry = diaryEntries[i] as DiaryFeedEntry | undefined
+    return {
+      id: row.id,
+      work_id: row.work_id,
+      kind: row.kind,
+      actor_user_id: row.actor_user_id,
+      payload: row.payload,
+      created_at: row.created_at,
+      playbackUrl: entry?.playbackUrl ?? null,
+      playbackDurationSeconds: entry?.playbackDurationSeconds ?? null,
+    }
+  })
+  const streamRows: RoomStreamRow[] = projectRoomStream({
+    diaryRows: diaryRowsForStream,
+    messageRows: roomMessageRows,
+    taskRows: roomTaskRows,
+    context: diaryContext,
+    viewerUserId: user.id,
+  })
+
+  // ─── Room tasks, camelCase, for RoomTodos/partitionRoomTodos — same raw
+  // rows the stream above reads, mapped to the shape that module needs.
+  // D-20: `ownerUserId` is coerced to '' for a room task (no owner), never
+  // left undefined, matching `RoomTaskLike`'s required string field. ────
+  const roomTasksForTodos: RoomTaskLike[] = roomTaskRows.map(task => ({
+    id: task.id,
+    scope: task.scope as 'room' | 'personal',
+    ownerUserId: task.owner_user_id ?? '',
+    status: task.status,
+    title: task.title,
+    dueAt: task.due_at,
+    systemRuleKey: task.rule_key,
+    createdAt: task.created_at,
+  }))
+
   // ─── The versions column — newest first, matching sketch 001-C ───────
   const versionCards: VersionCardData[] = [...versionsWithNumerals].reverse().map(v => {
     const presentation = presentVersion(v)
@@ -588,6 +671,7 @@ export default async function WorkComposerPage({
       canManage: access.isOwner || v.user_id === user.id,
       recordingSessionStatus: recordingSession?.status ?? null,
       isWorking: work.working_version_id === v.id,
+      isKeeper: Boolean(v.is_keeper),
       peaks: v.peaks ?? null,
     }
   })
@@ -722,11 +806,28 @@ export default async function WorkComposerPage({
     hasContributed: memberHasContributed(m),
   }))
 
+  // loadWorkSplits() returns null for ANY status outside LIVING_DRAFT_STATUSES
+  // ('pending_approval', 'approved', 'esign_pending', 'executed') as well as
+  // for no sheet at all — it is deliberately a living-draft-only accessor
+  // (see lib/catalogue/splits-io.ts's own doc comment), not a "this work has
+  // no split sheet" signal. `sheetParties` above is already `[]` in every one
+  // of those null cases, because the code has no authoritative party list to
+  // read — NOT because the sheet is actually empty. Comparing contributors
+  // against that invented empty list would report every contributing writer
+  // as missing from a sheet that might be fully signed (the defect this
+  // guards against — see 42-SPLIT-READ-FIX-SUMMARY.md). So `writersMissingFromSheet`
+  // is only ever computed when `splitsSheet` is non-null; a null read passes
+  // `[]` straight through, which both resolveSplitsStep() (lib/catalogue/
+  // guiding-line.ts) and the fired-cadence write in WorkPage.tsx key off of —
+  // an empty list here means the splits step can never be selected, so no
+  // false nudge is shown and no cadence state is ever consumed for it.
+  const authoritativeMissingWriters = splitsSheet ? writersMissingFromSheet(partyMembers, sheetParties) : []
+
   const guidingLineSnapshot: GuidingLineSnapshot = {
     versionCount: versions.length,
     blockCount: blocks.length,
     members: partyMembers,
-    writersMissingFromSheet: writersMissingFromSheet(partyMembers, sheetParties),
+    writersMissingFromSheet: authoritativeMissingWriters,
     unresolvedAiEntries: aiEntries.filter(e => e.mode === 'generate').length,
     dismissedStepKeys,
     splitsNudgeFiredFor,
@@ -874,12 +975,18 @@ export default async function WorkComposerPage({
 
   // loadWorkSplits() only ever returns a LIVING-DRAFT sheet (status in
   // 'draft'/'countered') — the one accessor this plan is told to use. A
-  // sheet this work's owner has since sent for approval or executed
-  // through the separate, pre-existing split-sheet flow elsewhere in the
-  // app reads here as 'none' rather than its real status. That is a known
-  // limitation of reusing the single 37.1 accessor rather than adding a
-  // second read, not an oversight — see this plan's own SUMMARY.
-  const splitsStatus = splitsSheet?.status ?? 'none'
+  // sheet this work's owner has since sent for approval, approved,
+  // e-signed, or executed through the separate, pre-existing split-sheet
+  // flow elsewhere in the app reads here as a null `splitsSheet`, not its
+  // real lifecycle status. "No open draft" is the one word true for every
+  // one of those cases AND for a work with no sheet at all — it does not
+  // claim "none" (which a SIGNED sheet is not) or pretend to summarise the
+  // full lifecycle (the Sound Vault list card already does that correctly,
+  // off a separate read). That is a known, reviewed limitation of reusing
+  // the single 37.1 living-draft accessor rather than adding a second
+  // read, not an oversight — see this plan's own SUMMARY and the
+  // 42-SPLIT-READ-FIX-SUMMARY.md closeout note.
+  const splitsStatus = splitsSheet?.status ?? 'No open draft'
 
   return (
     <>
@@ -944,6 +1051,9 @@ export default async function WorkComposerPage({
           songPassport={songPassport}
           lyricLift={lyricLift}
           roomLayout={roomLayout}
+          streamRows={streamRows}
+          roomTasks={roomTasksForTodos}
+          tabOrder={reconciledTabOrder}
         />
       </div>
     </>

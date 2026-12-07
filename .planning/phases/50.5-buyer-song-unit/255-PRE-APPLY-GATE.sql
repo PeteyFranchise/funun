@@ -18,10 +18,11 @@ SELECT 20, '255 is NOT yet registered',
   true,
   'A registered 255 means some apply already ran; stop and reconcile before re-running.'
 UNION ALL
-SELECT 30, 'C2a has not taken 256',
+SELECT 30, 'no later migration has been applied ahead of this slice',
   NOT EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = '256'),
   false,
-  'Informational. C2a holds 256; this slice must not renumber on top of an applied 256.'
+  'Informational. RELEASED 2026-12-06: C2a no longer holds 256 — Phase 42 does, unapplied. '
+  'This check still guards the real hazard: do not renumber on top of an APPLIED 256.'
 
 -- ─── THE EXTENSION CHECK. This is the one that has actually bitten. ────
 -- 255 calls extensions.digest(...) in three places. CREATE EXTENSION IF NOT

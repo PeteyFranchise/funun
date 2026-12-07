@@ -84,6 +84,10 @@ export type WorkVersion = {
   archived_by?: string | null
   peaks?: number[] | null // percent-height bars (0-100), fixed cardinality 200, computed client-side at take creation; null means not extracted yet
   created_at: string
+  // Migration 256 (D-10/D-32): a shared "do not lose this" flag, independent
+  // of the working take. UI word is "Starred"; the column stays named
+  // is_keeper — never renamed to match the UI word (see TakeBrowser.tsx).
+  is_keeper?: boolean
   // NO numeral column — see file header note 1.
 }
 

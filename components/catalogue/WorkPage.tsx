@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ComposerCard, ComposerCardEmptyState } from './ComposerCard'
+import { RoomComposer } from './RoomComposer'
+import { RoomHero, type RoomHeroActivation, type RoomHeroDestinationTab } from './RoomHero'
 import { GuidingLine } from './GuidingLine'
 import { DiaryFeed, type DiaryFeedEntry } from './DiaryFeed'
 import { WorkHeader } from './WorkHeader'
@@ -19,7 +20,6 @@ import { AiEntryFlow, type AiEntryFlowResult } from './AiEntryFlow'
 import { WriterRoomPresence, type WriterRoomLiveHandle } from './WriterRoomPresence'
 import { SongPassportPanel } from './SongPassportPanel'
 import { SingerPicker } from './SingerPicker'
-import { TimedTrackPlayer } from './TimedTrackPlayer'
 import { ExistingTakePicker } from './ExistingTakePicker'
 import { VersionComparisonPanel, type ComparableVersion } from './VersionComparisonPanel'
 import { RecordOverBeatStudio } from './RecordOverBeatStudio'
@@ -27,6 +27,13 @@ import { ReturnedMixReviewCard, type ReturnedMixReviewItem } from './ReturnedMix
 import { ProducerHandoffTimeline, type ProducerHandoffTimelineItem } from './ProducerHandoffTimeline'
 import { LyricLiftPanel } from './LyricLiftPanel'
 import { StudioNotes } from './StudioNotes'
+import { RoomStream, type RoomStreamDisplayRow } from './RoomStream'
+import { TakeBrowser } from './TakeBrowser'
+import { RoomTodos, type RoomTodosToggleResult } from './RoomTodos'
+import { RoomDock, type RoomDockTake } from './RoomDock'
+import { WriterRoomSongPanel } from './WriterRoomSongPanel'
+import { partitionRoomTodos, type RoomTaskLike, type RoomTaskStatus } from '@/lib/catalogue/room-todos'
+import { ROOM_TAB_ORDER_VERSION } from '@/lib/catalogue/room-tab-order'
 import { pickSupportedMimeType } from '@/lib/catalogue/hum-capture'
 import { AUDIO_FILE_ACCEPT } from '@/lib/catalogue/audio-mime'
 import { uploadWorkVersion } from '@/lib/catalogue/version-upload-client'
@@ -49,6 +56,8 @@ import {
 import { AI_ENTRY_COMPONENT_LABELS, type AiEntryComponent } from '@/lib/catalogue/ai-entries'
 import { eligibleEarlierTakes } from '@/lib/catalogue/human-source-takes'
 import type { WorkTier } from '@/lib/catalogue/membership'
+// workingTakeFirst import retired with VersionsList (42-17) — see the
+// comment left in its place for why the helper itself stays untouched.
 import type {
   LyricBlock,
   LyricBlockCommentView,
@@ -62,10 +71,15 @@ import type {
 } from '@/types/catalogue'
 import type { SongPassportView } from '@/lib/song-passport/view'
 import type { SingerCandidate } from '@/lib/catalogue/singer-options'
-import { workingTakeFirst } from '@/lib/catalogue/take-workflow'
 import type { ReturnedMixReviewOutcome } from '@/lib/catalogue/returned-mix-review'
 import type { LyricLiftView } from '@/lib/catalogue/lyric-lift'
-import type { WriterRoomLayout } from '@/lib/catalogue/writer-room-layout'
+import {
+  lyricIdFromLayoutKey,
+  reconcileWriterRoomLayout,
+  setWriterRoomItemWidth,
+  type WriterRoomLayout,
+  type WriterRoomLayoutWidth,
+} from '@/lib/catalogue/writer-room-layout'
 
 // ─── WorkPage — the composer room, assembled (37-12) ───────────────────
 // The client shell every plan-08-through-11 component mounts into, and
@@ -79,17 +93,21 @@ import type { WriterRoomLayout } from '@/lib/catalogue/writer-room-layout'
 // fetch boundary, which is about READS.
 //
 // LAYOUT (261004-wr2 slice 2 — supersedes the 2026-09-04 hybrid-grid note
-// this replaced): Takes, Diary, and Notes are whole-song surfaces with no
-// lyric-block anchor (see `.planning/deliberations/
-// writers-room-canvas-vs-tabs.md`) and now render through WriterRoomTabs,
-// above the lyric canvas. The canvas itself holds lyric blocks ONLY — no
-// module is interleaved between them anymore. LyricsPad's own
-// roomModules/roomLayout/onRoomLayoutChange/expandedRoomModuleKey props are
-// deliberately NOT passed from here, which keeps its hybridEnabled branch
-// (`roomModules.length > 0`) permanently off and falls it back to its own
-// already-tested plain sortable list. That branch, and the private
-// per-viewer `work_room_layouts` persistence behind it, are untouched dead
-// code until slice 4 retires them — not this component's job to remove.
+// this replaced; PARTIALLY REVERSED by 42-18/D-30, see below): Takes,
+// Diary, and Notes are whole-song surfaces with no lyric-block anchor
+// (see `.planning/deliberations/writers-room-canvas-vs-tabs.md`) and now
+// render through WriterRoomTabs, above the lyric canvas. The canvas
+// itself holds lyric blocks ONLY — no module is interleaved between them,
+// and that part of slice 2/4's decision is NOT reversed.
+//
+// 42-18/D-30 revives one narrow piece of what slice 4 removed:
+// per-lyric-block WIDTH, via the same private per-viewer
+// `work_room_layouts` row LyricsPad's now-deleted modules branch used to
+// write, re-scoped by `lib/catalogue/writer-room-layout.ts` to lyric
+// widths only. `roomLayout` below is read and reconciled against the
+// live block list, and `onWidthChange` persists a width change through
+// the existing `app/api/works/[workId]/layout` PUT — unmodified by this
+// plan. Nothing about module placement comes back; only width does.
 //
 // ORDER (005-C's rule, structural): WorkHeader, presence + compact people
 // controls, then the composer, then AT MOST one GuidingLine, then the
@@ -123,6 +141,8 @@ export type VersionCardData = {
   isWorking?: boolean
   /** Percent-height bars (0-100), fixed cardinality 200, computed client-side at take creation; null means the player backfills it on first open. */
   peaks?: number[] | null
+  /** D-10/D-32: the shared "do not lose this" flag. UI word is "Starred" — see `TakeBrowser.tsx`. */
+  isKeeper?: boolean
 }
 
 export type WorkPageProps = {
@@ -176,13 +196,26 @@ export type WorkPageProps = {
   songPassport?: SongPassportView | null
   /** Latest queued, review-ready, or failed transcription draft for this room. */
   lyricLift?: LyricLiftView | null
-  /** Private per-viewer presentation state for LyricsPad's hybrid grid —
-   * permanently disabled as of 261004-wr2 slice 2 (see the LAYOUT comment
-   * above). Accepted here only so the server page's existing prop keeps
-   * type-checking; WorkPage no longer reads or forwards it. Slice 4 is
-   * where this prop, and the work_room_layouts persistence behind it,
-   * actually gets removed. */
+  /** Private per-viewer lyric-block width preference (42-18/D-30; see the
+   * LAYOUT comment above). Reconciled against the live block list and
+   * forwarded to LyricsPad as `widthByBlockId`; a width change persists
+   * through `onWidthChange`'s PUT to `work_room_layouts`. */
   roomLayout?: WriterRoomLayout | null
+  /** D-01: one more projection of the same diary/messages/tasks pass the
+   * page already runs. Pure presentation — this component performs no
+   * projection of its own. */
+  streamRows: RoomStreamDisplayRow[]
+  /** Room tasks plus the viewer's own personal ones (D-20), already
+   * resolved server-side by migration 259's RLS policy. */
+  roomTasks: RoomTaskLike[]
+  /** The viewer's reconciled tab order (D-22). Absent falls back to the
+   * canonical default — `WriterRoomTabs` and `reconcileRoomTabOrder` both
+   * already handle that case. Typed as `string[]`, matching `WriterRoomTabs`'
+   * own `order` prop (which stays `string[]` even though each item's `key`
+   * is the stricter `RoomTabKey`) and `reconcileRoomTabOrder`'s already-
+   * reconciled return value — this component applies an order, it never
+   * recomputes or re-validates one. */
+  tabOrder?: string[]
 }
 
 // ─── Guiding-line / hum-first cookies — the WRITE side ──────────────────
@@ -282,9 +315,14 @@ type LyricSuggestionsState = {
   error: string | null
 }
 
+// The overlay backdrop class below is re-implemented (not imported — this
+// function is private to this file) by `components/catalogue/
+// WriterRoomTabs.tsx`'s mobile door-open wrapper, which points back at this
+// comment. Both copies move together or the room has two overlay
+// treatments (42-26, T-42-131).
 function FlowOverlay({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/80 px-6 py-10">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-d9bg/80 px-6 py-10">
       {children}
     </div>
   )
@@ -307,13 +345,13 @@ export function Toast({
     <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
       <div
         role="status"
-        className="flex items-center gap-3 rounded-[11px] border border-hairstrong bg-card2 px-4 py-2.5 shadow-2xl"
+        className="flex items-center gap-3 rounded-[11px] border border-d9hair bg-d9sf px-4 py-2.5 shadow-2xl"
       >
-        <span className="text-[12px] text-white">{message}</span>
+        <span className="text-[12px] text-d9ink">{message}</span>
         <button
           type="button"
           onClick={onView}
-          className="text-[12px] font-semibold text-brandindigo hover:text-white"
+          className="text-[12px] font-semibold text-d9ink hover:text-d9mu"
         >
           View ↓
         </button>
@@ -321,7 +359,7 @@ export function Toast({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss"
-          className="text-[13px] leading-none text-lavdim hover:text-lav"
+          className="text-[13px] leading-none text-d9mu hover:text-d9ink"
         >
           ✕
         </button>
@@ -330,142 +368,38 @@ export function Toast({
   )
 }
 
-function VersionsList({
-  workId,
-  versions,
-  onActivity,
-  commentRefreshes,
-  onCommentChanged,
-  onCompare,
-  onRecordOver,
-  onPullLyrics,
-  onTakeManaged,
-  onTakeRenamed,
-  onWorkingTake,
-  draftOwnerId,
-  unresolvedAudioByVersion = {},
-}: {
-  workId: string
-  versions: VersionCardData[]
-  onActivity: (kind: RoomActivityKind, label?: string) => void
-  commentRefreshes: Record<string, number>
-  onCommentChanged: (versionId: string) => void
-  onCompare: () => void
-  onRecordOver: (version: VersionCardData & { playbackUrl: string }) => void
-  onPullLyrics: (versionId: string) => void
-  onTakeManaged: (versionId: string, archived: boolean) => Promise<void>
-  onTakeRenamed: (versionId: string, label: string) => Promise<{ ok: boolean; error?: string }>
-  onWorkingTake: (versionId: string) => Promise<{ ok: boolean; error?: string }>
-  draftOwnerId: string
-  /** Unresolved audio-comment count per version id. An archived take has no
-   * player, so this is the only place its own unresolved comments surface. */
-  unresolvedAudioByVersion?: Record<string, number>
-}) {
-  if (versions.length === 0) {
-    return <p className="text-[11px] text-lavdim">No takes yet.</p>
-  }
-  const chronologicalActiveVersions = versions.filter(version => !version.archivedAt)
-  const activeVersions = workingTakeFirst(chronologicalActiveVersions, versions.find(version => version.isWorking)?.id ?? null)
-  const latestVersionId = chronologicalActiveVersions[0]?.id ?? null
-  const archivedVersions = versions.filter(version => version.archivedAt)
-  return (
-    <div className="flex flex-col gap-2">
-      {activeVersions.filter(version => version.playbackUrl).length >= 2 && (
-        <button
-          type="button"
-          onClick={onCompare}
-          className="mb-1 rounded-[9px] border border-hairstrong bg-card2 px-3 py-2 text-[11px] font-semibold text-brandindigo hover:border-brandindigo hover:text-white"
-        >
-          ⇄ Compare two takes
-        </button>
-      )}
-      {activeVersions.map(v => v.playbackUrl ? (
-        <TimedTrackPlayer
-          key={v.id}
-          workId={workId}
-          versionId={v.id}
-          display={v.display}
-          description={v.description}
-          label={v.label ?? null}
-          playbackUrl={v.playbackUrl}
-          downloadUrl={v.downloadUrl ?? null}
-          durationSeconds={v.durationSeconds}
-          peaks={v.peaks ?? null}
-          isLatest={v.id === latestVersionId}
-          isWorking={Boolean(v.isWorking)}
-          isAiTagged={v.isAiTagged}
-          refreshToken={commentRefreshes[v.id] ?? 0}
-          onActivity={playing => onActivity(playing ? 'listening' : 'recently_active', playing ? v.display : undefined)}
-          onCommentChanged={() => onCommentChanged(v.id)}
-          onRecordOver={() => onRecordOver({ ...v, playbackUrl: v.playbackUrl! })}
-          onPullLyrics={v.source === 'upload' ? () => onPullLyrics(v.id) : undefined}
-          onArchive={v.canManage ? () => onTakeManaged(v.id, true) : undefined}
-          onRename={label => onTakeRenamed(v.id, label)}
-          onMakeWorking={() => onWorkingTake(v.id)}
-          recordOverLabel={v.recordingSessionStatus === 'draft'
-            ? '↻ Resume vocal draft'
-            : v.recordingSessionStatus === 'saved'
-              ? '✎ Edit vocal session'
-              : '● Record over this beat'}
-          draftOwnerId={draftOwnerId}
-        />
-      ) : (
-        <div key={v.id} className="rounded-[10px] border border-hair bg-card px-3 py-2.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <b className="text-[12px] text-white">{v.display} {v.description}</b>
-            {v.isAiTagged && <span className="text-[11px] text-blue-400">AI</span>}
-          </div>
-          <p className="mt-1 text-[10px] text-lavdim">Playback is unavailable for this take.</p>
-        </div>
-      ))}
-      {archivedVersions.length > 0 && (
-        <details className="mt-2 rounded-[10px] border border-hair bg-card/60 px-3 py-2">
-          <summary className="cursor-pointer text-[10px] font-semibold text-lavdim">Archived takes ({archivedVersions.length})</summary>
-          <div className="mt-2 space-y-2 border-t border-hair pt-2">
-            {archivedVersions.map(version => {
-              const unresolvedCount = unresolvedAudioByVersion[version.id] ?? 0
-              return (
-                <div key={version.id} className="flex items-center justify-between gap-3 rounded-[8px] bg-card2 px-3 py-2">
-                  <span className="min-w-0 truncate text-[10px] text-lav"><b className="text-white">{version.display}</b> {version.description}</span>
-                  <span className="flex shrink-0 items-center gap-3">
-                    {unresolvedCount > 0 && (
-                      <span className="text-[10px] text-brandindigo" title="Restore this take to open its comments">
-                        {unresolvedCount} unresolved {unresolvedCount === 1 ? 'comment' : 'comments'}
-                      </span>
-                    )}
-                    {version.downloadUrl && <a href={version.downloadUrl} download aria-label={`Download archived ${version.display} ${version.description}`} className="text-[10px] text-lavdim hover:text-white">Download</a>}
-                    {version.canManage && <button type="button" onClick={() => void onTakeManaged(version.id, false)} className="text-[10px] font-semibold text-brandindigo hover:text-white">Restore</button>}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        </details>
-      )}
-    </div>
-  )
-}
+// VersionsList was retired by 42-17: TakeBrowser (D-09 through D-12, D-16)
+// replaces it as the Takes tab's content. `workingTakeFirst`
+// (`lib/catalogue/take-workflow.ts:40`) is deliberately left in place and
+// untouched, along with its three tests — it is still correct for the old
+// flat list this function rendered, and this phase retires the list, not
+// the helper. It now has no production caller in this file; a later
+// cleanup pass can decide its fate deliberately rather than by discovery.
 
 function AiInvolvedPrompt({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
   return (
     <FlowOverlay>
-      <div className="w-full max-w-[380px] rounded-[12px] border border-hair bg-card px-6 py-6 text-center">
-        <p className="mb-1 text-[13px] font-semibold text-white">Was AI involved in that add?</p>
-        <p className="mb-4 text-[11px] text-lavdim">
+      <div className="w-full max-w-[380px] rounded-[12px] border border-d9hair bg-d9bg px-6 py-6 text-center">
+        <p className="mb-1 text-[13px] font-semibold text-d9ink">Was AI involved in that add?</p>
+        <p className="mb-4 text-[11px] text-d9mu">
           Asked here, once, as part of adding — never a separate chore.
         </p>
         <div className="flex items-center justify-center gap-2">
+          {/* The one gradient usage in this file. Primary action becomes ink
+              inversion, matching 42-25's accept/dismiss pairing
+              (bg-d9ink/text-d9bg for accept, plain muted outline for
+              dismiss) rather than a second accent fill. */}
           <button
             type="button"
             onClick={onYes}
-            className="rounded-[9px] bg-grad px-[13px] py-[7px] text-[12px] font-semibold text-white shadow-cta"
+            className="rounded-[9px] bg-d9ink px-[13px] py-[7px] text-[12px] font-semibold text-d9bg"
           >
             Yes
           </button>
           <button
             type="button"
             onClick={onNo}
-            className="rounded-[9px] border border-hairstrong bg-lav/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-lav hover:text-white"
+            className="rounded-[9px] border border-d9hair px-[13px] py-[7px] text-[12px] font-semibold text-d9mu hover:text-d9ink"
           >
             No
           </button>
@@ -499,6 +433,10 @@ export function WorkPage({
   hasHumFirstFired,
   songPassport,
   lyricLift = null,
+  streamRows,
+  roomTasks = [],
+  tabOrder,
+  roomLayout = null,
 }: WorkPageProps) {
   const router = useRouter()
 
@@ -530,6 +468,21 @@ export function WorkPage({
   const [activeLyricLift, setActiveLyricLift] = useState<LyricLiftView | null>(lyricLift)
   const [lyricLiftStartError, setLyricLiftStartError] = useState<string | null>(null)
   const [lyricLiftStartingVersionId, setLyricLiftStartingVersionId] = useState<string | null>(null)
+  // D-22: the viewer's reconciled tab order. Optimistically updated on a
+  // drag/keyboard reorder, reverted on a non-OK PUT response — the same
+  // pattern LyricsPad's own `onReorder` establishes (awaiting the call so
+  // a rejected order can be rolled back rather than leaving the UI
+  // showing a sequence the server never accepted).
+  const [tabOrderState, setTabOrderState] = useState<string[] | undefined>(tabOrder)
+  const [tabOrderError, setTabOrderError] = useState<string | null>(null)
+  const [roomTaskRows, setRoomTaskRows] = useState<RoomTaskLike[]>(roomTasks)
+  // 42-18/D-30: the viewer's reconciled per-block width layout. Reconciled
+  // on mount and whenever the live block set changes (add/delete) — never
+  // on every render, same resync discipline LyricsPad's own `order` state
+  // uses for the same reason (blocks is a new array reference each time).
+  const [roomLayoutState, setRoomLayoutState] = useState<WriterRoomLayout>(() =>
+    reconcileWriterRoomLayout(roomLayout, lyricsBlocks.map(block => block.id))
+  )
   const handleLyricLiftChange = useCallback((next: LyricLiftView) => {
     setActiveLyricLift(next)
   }, [])
@@ -539,12 +492,33 @@ export function WorkPage({
   }, [lyricsBlocks])
 
   useEffect(() => {
+    setRoomLayoutState(prev => reconcileWriterRoomLayout(prev, liveLyricsBlocks.map(block => block.id)))
+  }, [liveLyricsBlocks])
+
+  const widthByBlockId = useMemo(() => {
+    const map: Record<string, WriterRoomLayoutWidth> = {}
+    for (const item of roomLayoutState.items) {
+      const blockId = lyricIdFromLayoutKey(item.key)
+      if (blockId) map[blockId] = item.width
+    }
+    return map
+  }, [roomLayoutState])
+
+  useEffect(() => {
     setLiveSuggestionCounts(suggestionCounts)
   }, [suggestionCounts])
 
   useEffect(() => {
     setActiveLyricLift(lyricLift)
   }, [lyricLift])
+
+  useEffect(() => {
+    setRoomTaskRows(roomTasks)
+  }, [roomTasks])
+
+  useEffect(() => {
+    setTabOrderState(tabOrder)
+  }, [tabOrder])
 
   const lockSessionId = useCallback(() => {
     lockSessionRef.current ??= createLockSessionId()
@@ -658,7 +632,10 @@ export function WorkPage({
   }, [fetchLyricSuggestions])
 
   const handleLiveHint = useCallback(
-    (kind: 'lock_changed' | 'lyric_saved' | 'comment_changed' | 'suggestion_changed' | 'track_comment_changed', payload: unknown) => {
+    (
+      kind: 'lock_changed' | 'lyric_saved' | 'comment_changed' | 'suggestion_changed' | 'track_comment_changed' | 'message_posted',
+      payload: unknown
+    ) => {
       const hint = normalizeCollaborationHint(kind, payload)
       if (!hint) return
       if (hint.kind === 'lock_changed') void refreshSectionLocks()
@@ -675,6 +652,11 @@ export function WorkPage({
           ...current,
           [hint.versionId]: (current[hint.versionId] ?? 0) + 1,
         }))
+      } else if (hint.kind === 'message_posted') {
+        // The payload is a hint, never the record (42-17's amendment): the
+        // message id only tells us to re-pull the server-projected stream,
+        // which is what actually supplies the room's trusted content.
+        router.refresh()
       }
     },
     [refreshLyricBlock, refreshLyricComments, refreshLyricSuggestions, refreshSectionLocks, router]
@@ -770,6 +752,7 @@ export function WorkPage({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [audioUploadPhase, setAudioUploadPhase] = useState<'preparing' | 'uploading' | 'finalizing' | null>(null)
   const [audioUploadError, setAudioUploadError] = useState<string | null>(null)
+  const [messagePostError, setMessagePostError] = useState<string | null>(null)
 
   // A brief, self-dismissing confirmation. A saved note lands in the diary,
   // which now sits below the pad and can be collapsed — without this it can
@@ -872,7 +855,13 @@ export function WorkPage({
     }
   }
 
-  // ─── The four verbs ─────────────────────────────────────────────────
+  // ─── The ways into the song (RoomComposer/RoomHero, D-06/D-08) ────────
+  // Still four of the original verbs, now reachable from RoomComposer
+  // (every tab) and RoomHero (first visit only) instead of the retired
+  // four-verb card and its empty-state pitch. `triggerAddAudio` keeps its
+  // name and its two live call sites below it (RoomHero's
+  // capture-unsupported degrade, RoomComposer's own file affordance) —
+  // dropping the card never orphans Add audio (D-07).
 
   function handleHum() {
     setFlow({ kind: 'hum' })
@@ -881,6 +870,57 @@ export function WorkPage({
   function triggerAddAudio() {
     setAudioUploadError(null)
     fileInputRef.current?.click()
+  }
+
+  // The fifth way in, unique to RoomComposer: typing straight into the
+  // room. 42-17 owns both ends of this event end to end (42-OPEN-ITEMS
+  // item 7's cross-plan handoff rule): after a successful POST, this
+  // function broadcasts `message_posted` carrying the returned message id
+  // (never the body — the payload is a hint, not the record), AND refreshes
+  // the posting browser's own stream directly. The broadcast is for every
+  // OTHER open browser — the channel is configured `self: false`
+  // (WriterRoomPresence.tsx), so this browser would never hear its own
+  // send, which is why the refresh below does not depend on it.
+  async function postRoomMessage(text: string) {
+    setMessagePostError(null)
+    try {
+      const response = await fetch(`/api/works/${workId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      })
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string }
+        setMessagePostError(body.error ?? 'Could not post that message.')
+        return
+      }
+      const body = (await response.json().catch(() => ({}))) as { data?: { id?: string } }
+      if (body.data?.id) {
+        void liveRoomRef.current?.broadcast('message_posted', { messageId: body.data.id })
+      }
+      router.refresh()
+    } catch {
+      setMessagePostError('Could not post that message.')
+    }
+  }
+
+  // RoomHero's two-part callback (D-08): start the tile's action and
+  // light its destination tab, together, so the floor never moves under a
+  // first-time visitor. 'lyrics' has no WriterRoomTabs entry — by design,
+  // not by omission (see `RoomHero.tsx`'s header and `room-tab-order.ts`'s
+  // header, both corrected 2026-12-07): the lyric canvas is a persistent
+  // writing surface below the tab strip, never a reorderable tab — so
+  // lighting it is a permanent no-op, not a placeholder; the action itself
+  // (scrollToLyrics) is what actually takes the visitor there.
+  function handleRoomHeroTileActivate({ action, tabKey }: RoomHeroActivation) {
+    action()
+    const tabKeyToLight: Record<RoomHeroDestinationTab, string | null> = {
+      takes: 'takes',
+      notes: 'notes',
+      lyrics: null,
+    }
+    const nextTab = tabKeyToLight[tabKey]
+    if (nextTab) setWriterRoomActiveTab(nextTab)
   }
 
   async function startLyricLift(versionId: string): Promise<boolean> {
@@ -966,6 +1006,70 @@ export function WorkPage({
     showToast('Working take updated — this is a creative choice, not a master approval')
     router.refresh()
     return { ok: true }
+  }
+
+  // D-10: the keeper flag is a shared "do not lose this" fact, open to any
+  // contribute-tier member — wired straight to the version route's
+  // dedicated PATCH branch (`{ isKeeper }`, never combined with another key).
+  async function handleKeeperToggle(versionId: string, isKeeper: boolean): Promise<{ ok: boolean; error?: string }> {
+    const response = await fetch(`/api/works/${workId}/versions/${versionId}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isKeeper }),
+    })
+    const body = (await response.json().catch(() => ({}))) as { error?: string }
+    if (!response.ok) return { ok: false, error: body.error ?? 'Could not update the star.' }
+    router.refresh()
+    return { ok: true }
+  }
+
+  // The stream's own delete affordance — the viewer's own message only,
+  // same category as the Diary's note-remove control (direct manipulation
+  // of the viewer's own content, never a nudge).
+  async function handleDeleteRoomMessage(messageId: string) {
+    const res = await fetch(`/api/works/${workId}/messages/${messageId}`, { method: 'DELETE' })
+    if (res.ok) router.refresh()
+  }
+
+  // D-18: completing a ToDo is the one mutation this component performs
+  // for RoomTodos — it owns no decision about whether the flip is
+  // allowed, only reports what the route decided. Optimistic flip,
+  // reverted below (in RoomTodos itself) on a non-OK result.
+  async function handleRoomTaskToggle(task: RoomTaskLike, nextStatus: RoomTaskStatus): Promise<RoomTodosToggleResult> {
+    const response = await fetch(`/api/works/${workId}/tasks/${task.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: nextStatus }),
+    })
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { error?: string }
+      return { ok: false, error: body.error ?? 'Could not update that task.' }
+    }
+    setRoomTaskRows(current => current.map(row => (row.id === task.id ? { ...row, status: nextStatus } : row)))
+    router.refresh()
+    return { ok: true }
+  }
+
+  // D-22: the viewer's tab order follows them, not the room — PUT, then
+  // optimistic-update-and-revert, same shape LyricsPad's own `onReorder`
+  // establishes for exactly this reason (a rejected order must never leave
+  // the UI showing a sequence the server never accepted).
+  async function handleTabReorder(nextOrder: string[]) {
+    const snapshot = tabOrderState
+    setTabOrderState(nextOrder)
+    setTabOrderError(null)
+    try {
+      const response = await fetch('/api/profile/writer-room-tab-order', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version: ROOM_TAB_ORDER_VERSION, order: nextOrder }),
+      })
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string }
+        throw new Error(body.error ?? "Couldn't save the new tab order — try again.")
+      }
+    } catch (err) {
+      setTabOrderState(snapshot)
+      setTabOrderError(err instanceof Error ? err.message : "Couldn't save the new tab order — try again.")
+    }
   }
 
   async function handleReturnedMixReview(
@@ -1427,6 +1531,25 @@ export function WorkPage({
     }))
   }
 
+  // 42-18/D-30: persists one block's width through the existing layout
+  // PUT, unmodified by this plan. Mirrors `handleReorder`'s shape —
+  // LyricsPad holds the optimistic update and reverts it on a thrown
+  // error; this function only needs to fetch and, on success, commit the
+  // new layout into state so `widthByBlockId` catches up.
+  async function handleWidthChange(blockId: string, width: WriterRoomLayoutWidth) {
+    const nextLayout = setWriterRoomItemWidth(roomLayoutState, blockId, width)
+    const res = await fetch(`/api/works/${workId}/layout`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nextLayout),
+    })
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string }
+      throw new Error(body.error ?? "Couldn't save the new width — try again.")
+    }
+    setRoomLayoutState(nextLayout)
+  }
+
   async function patchVocalPlan(blockId: string, patch: { performers?: PerformerRef[]; vocal_direction?: string | null }) {
     const res = await fetch(`/api/works/${workId}/blocks/${blockId}`, {
       method: 'PATCH',
@@ -1492,8 +1615,14 @@ export function WorkPage({
   // lyric-block counts, which still need all three kinds.
   const songStudioNotes = useMemo(() => selectSongStudioNotes(studioNotes), [studioNotes])
   const openStudioNoteCount = songStudioNotes.filter(note => note.resolvedAt === null).length
-  // The allowlist is every take VersionsList renders — active AND archived —
-  // because archived rows now display their own number too (D-SNK-03).
+  // The allowlist is every take rendered, active AND archived — because
+  // archived rows display their own number too (D-SNK-03). 42-17 checked
+  // this against TakeBrowser (which replaces VersionsList as the Takes
+  // tab's content): TakeBrowser's own `rows` prop is this same `versions`
+  // array, and its ArchivedSection renders every archived row from it
+  // unfiltered (`TakeBrowser.tsx:481,575`) — the same set VersionsList
+  // rendered. `allRenderedVersionIds` below stays `versions.map(...)`
+  // unmodified; the sets agree.
   const allRenderedVersionIds = useMemo(() => versions.map(version => version.id), [versions])
   const unresolvedAudioByVersion = useMemo(
     () => countUnresolvedAudioNotesByVersion(studioNotes, allRenderedVersionIds),
@@ -1506,22 +1635,84 @@ export function WorkPage({
   const unresolvedLyricByBlock = useMemo(() => countUnresolvedLyricNotesByBlock(studioNotes), [studioNotes])
   const versionsDescription = `${activeVersionCount} active ${activeVersionCount === 1 ? 'take' : 'takes'}`
     + (unresolvedAudioTotal > 0 ? ` · ${unresolvedAudioTotal} unresolved ${unresolvedAudioTotal === 1 ? 'comment' : 'comments'}` : '')
-  // 261004-wr2 slice 2: these three are whole-song surfaces with no lyric-
-  // block anchor (see the deliberation cited in the LAYOUT comment above) —
-  // moved verbatim out of the old roomModules array into WriterRoomTabs'
-  // own item shape. Same JSX, same derived descriptions/counts, reused
-  // unmodified (label-integrity-funun: a tab badge must never recompute a
-  // count a surface elsewhere already owns).
+  const workingVersionId = versions.find(version => version.isWorking && !version.archivedAt)?.id ?? null
+  const workingVersion = workingVersionId ? versions.find(version => version.id === workingVersionId) ?? null : null
+  // RoomDockTake is a `Pick<WorkVersion, ...>` (snake_case, the server
+  // row's own shape) — VersionCardData is this component's own camelCase
+  // presentation type. Adapted here rather than widening RoomDock.tsx's
+  // prop, which this plan does not otherwise touch.
+  const dockTake: RoomDockTake | null = workingVersion
+    ? {
+        id: workingVersion.id,
+        label: workingVersion.label ?? null,
+        source: workingVersion.source ?? 'upload',
+        duration_seconds: workingVersion.durationSeconds,
+      }
+    : null
+  // D-18/D-21: the ToDos tab's own count comes from `partitionRoomTodos`,
+  // the one call that produces both the sections and the badge, so the
+  // badge can never drift from what the tab itself renders
+  // (label-integrity-funun — the standing rule, below).
+  const roomTodosPartition = useMemo(
+    () => partitionRoomTodos(roomTaskRows, presence.viewer.userId),
+    [roomTaskRows, presence.viewer.userId]
+  )
+  // ─── THE STANDING RULE (label-integrity-funun) ─────────────────────────
+  // A tab badge must never recompute a count a surface elsewhere already
+  // owns. The ToDos tab owns `roomTodosPartition.badge`; this file's own
+  // job is only ever to read it, never to re-derive it.
+  //
+  // 261004-wr2 slice 2, then 42-17 (D-01): these items are whole-song
+  // surfaces with no lyric-block anchor (see the deliberation cited in the
+  // LAYOUT comment above). This array is, as of the 2026-12-07 closeout
+  // fix, EXACTLY `lib/catalogue/room-tab-order.ts`'s `ROOM_TAB_KEYS` —
+  // `stream`, `takes`, `diary`, `notes`, `todos`, `song` — no more, no
+  // fewer, and `WriterRoomTabItem.key` is typed `RoomTabKey` so the two
+  // can't drift silently again. `lyrics` is left where it already is,
+  // below the canvas: moving the whole writing surface (locks, comments,
+  // suggestions, the pad's own state) into a tab is more than a prop move,
+  // so this stays a persistent surface below `<WriterRoomTabs>`, never a
+  // tab of its own — see `RoomHero.tsx`'s header for the same point from
+  // the hero-tile side.
+  //
+  // `notes` (StudioNotes' whole-song threads) WAS missing from
+  // `ROOM_TAB_KEYS` before the fix (CONTEXT.md's original seven-tab list
+  // never named it) even though this array has always rendered it as a
+  // real tab — that mismatch is exactly what let a saved order containing
+  // `notes` silently lose it on every read. `ROOM_TAB_KEYS` now carries
+  // it. RoomComposer's and RoomHero's "Leave a note" verb and the
+  // `highlightedStudioNoteId` notification deep link are unaffected;
+  // neither ever depended on the stale list.
+  //
+  // The Diary and Notes items below are STILL the original statement this
+  // comment used to make alone: moved verbatim out of the old roomModules
+  // array into WriterRoomTabs' own item shape, same JSX, same derived
+  // descriptions/counts, reused unmodified. Only Takes (now TakeBrowser,
+  // not VersionsList) and the three genuinely new items (stream, todos,
+  // song) are new content; the standing badge rule above binds every item
+  // in this array, old and new alike.
   const writerRoomTabItems: WriterRoomTabItem[] = [
+    {
+      key: 'stream',
+      label: 'Room',
+      description: 'The conversation — chat, takes, tasks, as they happen',
+      content: (
+        <RoomStream
+          rows={streamRows}
+          onDeleteMessage={messageId => void handleDeleteRoomMessage(messageId)}
+        />
+      ),
+    },
     {
       key: 'takes',
       label: 'Takes',
       description: versionsDescription,
       content: (
-        <VersionsList
+        <TakeBrowser
           workId={workId}
-          versions={versions}
-          onActivity={announceRoomActivity}
+          rows={versions}
+          workingVersionId={workingVersionId}
+          onActivity={(playing, label) => announceRoomActivity(playing ? 'listening' : 'recently_active', label)}
           commentRefreshes={trackCommentRefreshes}
           onCommentChanged={announceTrackCommentChanged}
           onCompare={() => setFlow({ kind: 'compare-versions' })}
@@ -1530,6 +1721,7 @@ export function WorkPage({
           onTakeManaged={handleTakeManaged}
           onTakeRenamed={handleTakeRenamed}
           onWorkingTake={handleWorkingTake}
+          onKeeperToggle={handleKeeperToggle}
           draftOwnerId={presence.viewer.userId}
           unresolvedAudioByVersion={unresolvedAudioByVersion}
         />
@@ -1578,6 +1770,25 @@ export function WorkPage({
           }}
         />
       ),
+    },
+    {
+      key: 'todos',
+      label: 'ToDos',
+      description: `${roomTodosPartition.room.length + roomTodosPartition.personal.length} total`,
+      badge: roomTodosPartition.badge,
+      content: (
+        <RoomTodos
+          tasks={roomTaskRows}
+          viewerUserId={presence.viewer.userId}
+          onToggle={handleRoomTaskToggle}
+        />
+      ),
+    },
+    {
+      key: 'song',
+      label: 'Song',
+      description: 'The whole song, coming together',
+      content: <WriterRoomSongPanel />,
     },
   ]
 
@@ -1637,35 +1848,32 @@ export function WorkPage({
         />
       )}
 
-      {/* Creation leads (005-C): the composer (or its empty-state pitch),
-          then AT MOST one guiding line, then the diary. */}
+      {/* D-06/D-08 replace 005-C's "composer-first" card: RoomHero is the
+          first-visit pitch (empty state only), RoomComposer is the
+          always-present add affordance rendered once below the panel
+          container (see that render, further down this file). AT MOST one
+          guiding line stays here, in a populated room, same as before —
+          its source and contract are unchanged (carried assumption,
+          GuidingLine.tsx's own header). */}
       <div className="mt-4">
         {isEmpty ? (
-          <ComposerCardEmptyState
+          <RoomHero
             onHumYourIdea={handleHum}
             onStartWithLyrics={scrollToLyrics}
             onNote={openStudioNotes}
             supportsCapture={supportsCapture}
             onAddAudio={triggerAddAudio}
+            onTileActivate={handleRoomHeroTileActivate}
           />
         ) : (
-          <>
-            <ComposerCard
-              onHum={handleHum}
-              onWriteLyrics={scrollToLyrics}
-              onAddAudio={triggerAddAudio}
-              onNote={openStudioNotes}
-              supportsCapture={supportsCapture}
-            />
-            <GuidingLine
-              step={guidingLineStep}
-              onDoIt={handleGuidingLineDoIt}
-              onDismiss={handleGuidingLineDismiss}
-            />
-          </>
+          <GuidingLine
+            step={guidingLineStep}
+            onDoIt={handleGuidingLineDoIt}
+            onDismiss={handleGuidingLineDismiss}
+          />
         )}
         {audioUploadPhase && (
-          <p role="status" className="mt-2 text-[11px] text-lavdim">
+          <p role="status" className="mt-2 text-[11px] text-d9mu">
             {audioUploadPhase === 'preparing'
               ? 'Preparing your upload…'
               : audioUploadPhase === 'uploading'
@@ -1722,7 +1930,56 @@ export function WorkPage({
           with no lyric-block anchor — get their own tab strip here, above
           the canvas, instead of being interleaved between lyric blocks. */}
       <div ref={writerRoomTabsRef} className="mt-6">
-        <WriterRoomTabs items={writerRoomTabItems} activeKey={writerRoomActiveTab} />
+        <WriterRoomTabs
+          items={writerRoomTabItems}
+          activeKey={writerRoomActiveTab}
+          order={tabOrderState}
+          onReorder={nextOrder => void handleTabReorder(nextOrder)}
+        />
+        {tabOrderError && (
+          <p role="alert" className="mt-2 text-[11px] text-red-300">
+            {tabOrderError}
+          </p>
+        )}
+      </div>
+
+      {/* Roadmap item 6: ONE RoomDock, rendered here — below the panel
+          container, outside writerRoomTabItems — so the transport is
+          present and reachable regardless of which tab is active, same
+          reasoning as the composer immediately below it. 'take' is this
+          phase's only legal mode (RoomDock.tsx); the room's current
+          working take, outside the archived axis, is what it reads. */}
+      <div className="mt-4">
+        <RoomDock
+          mode="take"
+          take={dockTake}
+          onTogglePlay={() => announceRoomActivity('listening', workingVersion?.display)}
+        />
+      </div>
+
+      {/* D-06: ONE RoomComposer, rendered here — below the panel
+          container, outside writerRoomTabItems — so it is present
+          regardless of which tab is active. Mounting it per tab would
+          give each mount its own draft state (RoomComposer.tsx's own
+          header comment); mounting it once here is what keeps a draft
+          alive across a tab change. This is also why the 005-C
+          composer-first ordering test in WorkPage.test.tsx had to invert:
+          d9 puts the composer after the stream in source order, not
+          before it (see that test's own comment for the citation). */}
+      <div className="mt-4">
+        <RoomComposer
+          onSubmitMessage={text => void postRoomMessage(text)}
+          onHum={handleHum}
+          onAddAudio={triggerAddAudio}
+          onWriteLyrics={scrollToLyrics}
+          onNote={openStudioNotes}
+          supportsCapture={supportsCapture}
+        />
+        {messagePostError && (
+          <p role="alert" className="mt-2 text-center text-[11px] text-red-300">
+            {messagePostError}
+          </p>
+        )}
       </div>
 
       {/* The lyric canvas: blocks only, no interleaved modules. Lyric
@@ -1730,7 +1987,7 @@ export function WorkPage({
           reorder RPC); Diary chronology and Takes order are unaffected by
           anything presentation-only here. */}
       <div ref={lyricsRef} className="mt-6">
-        <p className="mb-2 text-[13px] font-semibold text-white">Writing surface</p>
+        <p className="mb-2 text-[13px] font-semibold text-d9ink">Writing surface</p>
         <LyricsPad
           blocks={liveLyricsBlocks}
           draftOwnerId={presence.viewer.userId}
@@ -1752,6 +2009,8 @@ export function WorkPage({
           onInsertRepeat={handleInsertRepeat}
           onReorder={handleReorder}
           onPasteImport={handlePasteImport}
+          widthByBlockId={widthByBlockId}
+          onWidthChange={handleWidthChange}
         />
       </div>
 
@@ -1768,8 +2027,8 @@ export function WorkPage({
 
       {flow?.kind === 'hum' && (
         <FlowOverlay>
-          <div className="w-full max-w-[380px] rounded-[12px] border border-hair bg-card px-6 py-6 text-center">
-            <p className="mb-4 text-[13px] font-semibold text-white">Hum it in</p>
+          <div className="w-full max-w-[380px] rounded-[12px] border border-d9hair bg-d9bg px-6 py-6 text-center">
+            <p className="mb-4 text-[13px] font-semibold text-d9ink">Hum it in</p>
             <HumCaptureButton
               workId={workId}
               onCaptured={version => {
@@ -1780,7 +2039,7 @@ export function WorkPage({
             <button
               type="button"
               onClick={() => setFlow(null)}
-              className="mt-4 border-0 bg-transparent p-0 text-[11px] text-lavdim hover:text-white"
+              className="mt-4 border-0 bg-transparent p-0 text-[11px] text-d9mu hover:text-d9ink"
             >
               Cancel
             </button>
@@ -1790,10 +2049,10 @@ export function WorkPage({
 
       {flow?.kind === 'lyric-lift-offer' && (
         <FlowOverlay>
-          <div className="w-full max-w-[430px] rounded-[12px] border border-hair bg-card px-6 py-6">
-            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-brandindigo">Lyric Lift</p>
-            <p className="mt-2 text-[14px] font-semibold text-white">Use Lyric Lift to pull lyrics from this recording?</p>
-            <p className="mt-2 text-[11px] leading-5 text-lavdim">
+          <div className="w-full max-w-[430px] rounded-[12px] border border-d9hair bg-d9bg px-6 py-6">
+            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-d9mu">Lyric Lift</p>
+            <p className="mt-2 text-[14px] font-semibold text-d9ink">Use Lyric Lift to pull lyrics from this recording?</p>
+            <p className="mt-2 text-[11px] leading-5 text-d9mu">
               Lyric Lift will transcribe them, organize the likely sections, and place a draft beside your Lyric Blocks for you to review. Nothing is added or credited until you approve it.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -1804,11 +2063,11 @@ export function WorkPage({
                   await startLyricLift(flow.versionId)
                   requestAiQuestion(flow.versionId)
                 })()}
-                className="rounded-[9px] border border-brandindigo/60 bg-brandindigo/15 px-4 py-2 text-[11px] font-semibold text-white hover:bg-brandindigo/25 disabled:opacity-40"
+                className="rounded-[9px] bg-d9ink px-4 py-2 text-[11px] font-semibold text-d9bg disabled:opacity-40"
               >
                 {lyricLiftStartingVersionId === flow.versionId ? 'Starting Lyric Lift…' : 'Start Lyric Lift'}
               </button>
-              <button type="button" onClick={() => requestAiQuestion(flow.versionId)} className="text-[11px] text-lavdim hover:text-white">
+              <button type="button" onClick={() => requestAiQuestion(flow.versionId)} className="text-[11px] text-d9mu hover:text-d9ink">
                 Not now
               </button>
             </div>

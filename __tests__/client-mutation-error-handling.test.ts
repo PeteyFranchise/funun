@@ -235,18 +235,22 @@ const ALLOWLIST: Array<{ file: string; line: number; reason: string }> = [
   },
   {
     file: 'components/catalogue/ProducerHandoffTimeline.tsx',
-    line: 142,
+    // Moved 142 -> 160 by 42-22's d9 re-skin header. Same recordActivity ping.
+    line: 160,
     reason:
       'recordActivity() — a listened/compared engagement ping, fire-and-forget. No UI state asserts this succeeded; a dropped ping just means one fewer timeline dot, never a lied-about save.',
   },
   {
     file: 'components/catalogue/ProducerInbox.tsx',
     line: 107,
-    reason: 'Same recordActivity() engagement-ping pattern as ProducerHandoffTimeline.tsx:142, same reasoning.',
+    reason: 'Same recordActivity() engagement-ping pattern as ProducerHandoffTimeline.tsx:160, same reasoning.',
   },
   {
     file: 'components/catalogue/TimedTrackPlayer.tsx',
-    line: 243,
+    // Moved 243 -> 295 by 42-21's d9 re-skin (role-table header), then 295 -> 310
+    // when the solid-vs-dashed amber rule was recorded there. Same call site,
+    // byte-identical each time, same reason.
+    line: 310,
     reason:
       "One-time waveform-peaks backfill PATCH, explicitly documented at the call site as best-effort: the current viewer already has the real shape in memory, and a failed write-back just means the next opener triggers another one-time decode. Self-healing by design, not a user-facing save.",
   },

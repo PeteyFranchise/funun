@@ -17,6 +17,12 @@ export type SectionLockView =
 export type CollaborationHint =
   | { kind: 'lock_changed' | 'lyric_saved' | 'comment_changed' | 'suggestion_changed'; blockId: string }
   | { kind: 'track_comment_changed'; versionId: string }
+  // 42-17: the Room stream's live hint (the 42-OPEN-ITEMS item 7 handoff).
+  // The payload carries a message id ONLY — never the message body. The
+  // consumer's job is to trigger a server-projected refresh; the database
+  // is the authoritative source for what a message actually says, same
+  // rule the other five hints already follow.
+  | { kind: 'message_posted'; messageId: string }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -44,6 +50,10 @@ export function normalizeCollaborationHint(kind: unknown, payload: unknown): Col
   if (kind === 'track_comment_changed') {
     const versionId = (payload as Record<string, unknown>).versionId
     return isUuid(versionId) ? { kind, versionId } : null
+  }
+  if (kind === 'message_posted') {
+    const messageId = (payload as Record<string, unknown>).messageId
+    return isUuid(messageId) ? { kind, messageId } : null
   }
   if (kind !== 'lock_changed' && kind !== 'lyric_saved' && kind !== 'comment_changed' && kind !== 'suggestion_changed') return null
   const blockId = (payload as Record<string, unknown>).blockId

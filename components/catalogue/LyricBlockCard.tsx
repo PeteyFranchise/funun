@@ -17,18 +17,44 @@ import type { WorkVocalState } from '@/types/catalogue'
 // recomputed its own would diverge from the export and the diary the
 // moment two same-type blocks are on screen at once.
 //
-// Avatar gradient note: the owner writer/singer badge uses an explicit
-// `from-brandindigo to-brandfuchsia` gradient built from the same two
-// tokens as `bg-grad`, but deliberately NOT the shared `bg-grad`
-// background-image utility itself. `bg-grad` is this codebase's reserved
-// single-spend CTA treatment (see ComposerCard.tsx's empty-state comment
-// and GuidingLine.tsx's header comment) — an identity avatar that repeats
-// once per owner-authored block is a completely different visual weight
-// than a primary-action fill, but reusing the literal `bg-grad` class N
-// times across N blocks would still read as "spending the gradient again"
-// against this plan's own prohibition. Building the same two stops from
-// their individual tokens keeps the sketch's exact avatar treatment
-// without ever touching the reserved utility.
+// d9 role mapping (42-23) — reuses TimedTrackPlayer.tsx's header (42-21).
+// This file carried six gradient usages (the two OWNER/COLLABORATOR
+// gradient constants below, each defined once and referenced via one
+// ternary at the avatar call site) — the most of any file in the room —
+// and Decision 3 removes all of them. The avatar is now a solid fill, not
+// a gradient: see WRITER BADGE STATE WALK below for why it lands on the
+// people accent (d9ac2) for both the owner and a collaborator, uniformly,
+// rather than inventing a second hue to keep the sketch's owner/
+// collaborator colour split — d9 ships exactly two accents, and a writer
+// credit is a people fact either way (lyric_blocks.author_user_id is the
+// column migration 135 documents as "the fact that MOVES SPLITS"). The
+// owner/collaborator distinction that mattered (whose name shows beside
+// the avatar) survives unchanged in WriterBadge's own logic below — colour
+// was never carrying that distinction, the conditional name text was.
+//
+// The primary action in this file (the "Remove" confirm's "Yes") is
+// deliberately NOT ink-inverted — it is a destructive confirmation and
+// keeps the rose status colour, the same triad (emerald/rose/amber) used
+// everywhere else in this card. There is no gradient CTA in this
+// component to convert to ink inversion; this file's "primary action" is
+// the lock-state and remove-confirm chips, already resolved by the status
+// triad.
+//
+// WRITER BADGE STATE WALK (42-23, owner credit, not decoration):
+//   - owner, non-repeat: avatar only (AvatarDot), people accent (d9ac2).
+//   - collaborator, non-repeat: name text (d9mu) + avatar (d9ac2) — the
+//     name is what distinguishes "not the owner," never colour.
+//   - repeat (either): WriterBadge is not rendered at all — attribution
+//     stays with the source block (REPEAT RULE, line ~335-337 below,
+//     unchanged by this pass). Confirmed by `!isRepeat && author &&
+//     <WriterBadge author={author} />` just above the singer cluster.
+//   - singer cluster avatars reuse the SAME AvatarDot, because a declared
+//     singer is also a people fact (who performs), not a second category.
+// Every state above keeps the avatar's fill (d9ac2/20 bg, d9ac2 text,
+// bordered in the card's own surface token) visually distinct from the
+// card's chrome (d9sf surface, d9hair hairlines, d9ink/d9mu text) — a
+// reader sees the badge as an attribution, not as a label painted on the
+// container.
 
 export type LyricBlockAuthor = {
   /** One or two glyphs to show inside the avatar circle. */
@@ -122,16 +148,15 @@ export type LyricBlockCardProps = {
   onToggleLayoutWidth?: () => void
 }
 
-const OWNER_GRADIENT = 'bg-gradient-to-br from-brandindigo to-brandfuchsia'
-const COLLABORATOR_GRADIENT = 'bg-gradient-to-br from-emerald-400 to-blue-400'
-
-function AvatarDot({ initial, name, isOwner }: { initial: string; name: string | null; isOwner: boolean }) {
+// `isOwner` no longer selects a colour (see the WRITER BADGE STATE WALK
+// above) — the owner/collaborator distinction that matters is the name
+// text beside the avatar, which WriterBadge still branches on below. The
+// prop is dropped here rather than kept-but-unused, per noUnusedParameters.
+function AvatarDot({ initial, name }: { initial: string; name: string | null }) {
   return (
     <span
       title={name ?? undefined}
-      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-card text-[9px] font-extrabold text-white ${
-        isOwner ? OWNER_GRADIENT : COLLABORATOR_GRADIENT
-      }`}
+      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-d9sf bg-d9ac2/20 text-[9px] font-extrabold text-d9ac2"
     >
       {initial}
     </span>
@@ -141,8 +166,8 @@ function AvatarDot({ initial, name, isOwner }: { initial: string; name: string |
 function WriterBadge({ author }: { author: LyricBlockAuthor }) {
   return (
     <span className="flex items-center gap-1">
-      {!author.isOwner && author.name && <span className="text-[11px] text-lavdim">{author.name}</span>}
-      <AvatarDot initial={author.initial} name={author.name} isOwner={author.isOwner} />
+      {!author.isOwner && author.name && <span className="text-[11px] text-d9mu">{author.name}</span>}
+      <AvatarDot initial={author.initial} name={author.name} />
     </span>
   )
 }
@@ -161,7 +186,7 @@ function SingerCluster({
       <button
         type="button"
         onClick={onAddSinger}
-        className="whitespace-nowrap text-[11px] text-lavdim hover:text-lav"
+        className="whitespace-nowrap text-[11px] text-d9mu hover:text-d9ink"
       >
         ＋🎤 who sings this?
       </button>
@@ -171,12 +196,12 @@ function SingerCluster({
   if (singers.length === 0 && vocalDirection) {
     return (
       <span className="flex max-w-[250px] items-center gap-2">
-        <span className="truncate text-[10.5px] text-lavdim">Voice: {vocalDirection}</span>
+        <span className="truncate text-[10.5px] text-d9mu">Voice: {vocalDirection}</span>
         <button
           type="button"
           onClick={onAddSinger}
           aria-label={`Assign a performer without replacing the direction: ${vocalDirection}`}
-          className="shrink-0 whitespace-nowrap text-[10px] font-semibold text-brandindigo hover:text-white"
+          className="shrink-0 whitespace-nowrap text-[10px] font-semibold text-d9ink hover:opacity-70"
         >
           Assign performer
         </button>
@@ -189,12 +214,12 @@ function SingerCluster({
       type="button"
       onClick={onAddSinger}
       aria-label="Edit this section's vocal plan"
-      className="flex max-w-[210px] items-center gap-2 text-left text-[10.5px] text-lavdim hover:text-white"
+      className="flex max-w-[210px] items-center gap-2 text-left text-[10.5px] text-d9mu hover:text-d9ink"
     >
       {singers.length > 0 && (
         <span className="flex shrink-0 items-center -space-x-1.5">
           {singers.map(singer => (
-            <AvatarDot key={singer.key} initial={singer.initial} name={singer.name} isOwner={singer.isOwner} />
+            <AvatarDot key={singer.key} initial={singer.initial} name={singer.name} />
           ))}
         </span>
       )}
@@ -248,29 +273,29 @@ export function LyricBlockCard({
     <div
       ref={containerRef}
       style={containerStyle}
-      className={`mb-[9px] overflow-hidden rounded-[11px] border bg-card2 transition-shadow ${
-        isDragging ? 'border-brandindigo/60 shadow-2xl' : 'border-hair'
+      className={`mb-[9px] overflow-hidden rounded-[11px] border bg-d9sf transition-shadow ${
+        isDragging ? 'border-d9ac/60 shadow-2xl' : 'border-d9hair'
       }`}
     >
-      <div className="flex items-center gap-2 border-b border-hair px-3 py-2">
+      <div className="flex items-center gap-2 border-b border-d9hair px-3 py-2">
         <button
           ref={dragHandleRef}
           {...dragHandleAttributes}
           {...dragHandleListeners}
           type="button"
           aria-label={`Drag to reorder ${label}`}
-          className="cursor-grab text-[13px] text-lavdim hover:text-lav active:cursor-grabbing"
+          className="cursor-grab text-[13px] text-d9mu hover:text-d9ink active:cursor-grabbing"
         >
           ⠿
         </button>
-        <span className="text-[11px] font-bold uppercase tracking-[.08em] text-brandindigo">{label}</span>
+        <span className="text-[11px] font-bold uppercase tracking-[.08em] text-d9ink">{label}</span>
         {onToggleLayoutWidth && (
           <button
             type="button"
             onClick={onToggleLayoutWidth}
             aria-label={layoutWidth === 'full' ? `Make ${label} half width` : `Make ${label} full width`}
             title={layoutWidth === 'full' ? 'Place beside another item' : 'Make full width'}
-            className="rounded-full border border-hair px-2 py-0.5 text-[9px] font-semibold text-lavdim hover:border-brandindigo hover:text-white"
+            className="rounded-full border border-d9hair px-2 py-0.5 text-[9px] font-semibold text-d9mu hover:border-d9ink hover:text-d9ink"
           >
             {layoutWidth === 'full' ? '½ width' : '↔ full'}
           </button>
@@ -278,23 +303,31 @@ export function LyricBlockCard({
         {isRepeat && (
           <span
             title="A linked repeat — editing the source updates every repeat"
-            className="rounded-full bg-brandindigo/10 px-[7px] py-[1px] text-[10px] font-semibold text-brandindigo"
+            className="rounded-full bg-d9mu/10 px-[7px] py-[1px] text-[10px] font-semibold text-d9mu"
           >
             ↺ repeat
           </span>
         )}
+        {/* SOFT-LOCK STATES (42-23) — three states that must stay
+            unmistakably distinct, because two people editing the same
+            block is a merge problem, not a colour problem: 'mine' is the
+            status triad's emerald (you hold the lease); 'acquiring' is
+            the muted token (a brief, automatic in-between, not yet a
+            status); 'other' is the SOLID amber attention colour — a
+            condition the song found and is telling you about, never the
+            dashed "mode you turned on" amber. */}
         {!isRepeat && lockState.state === 'mine' && (
-          <span className="rounded-full bg-emerald-400/10 px-[7px] py-[1px] text-[10px] font-semibold text-emerald-300">
+          <span className="rounded-full bg-emerald-400/10 px-[7px] py-[1px] text-[10px] font-semibold text-emerald-400">
             You&apos;re editing
           </span>
         )}
         {!isRepeat && lockState.state === 'acquiring' && (
-          <span className="rounded-full bg-brandindigo/10 px-[7px] py-[1px] text-[10px] font-semibold text-brandindigo">
+          <span className="rounded-full bg-d9mu/10 px-[7px] py-[1px] text-[10px] font-semibold text-d9mu">
             Reserving…
           </span>
         )}
         {!isRepeat && lockState.state === 'other' && (
-          <span className="rounded-full bg-amber-400/10 px-[7px] py-[1px] text-[10px] font-semibold text-amber-200">
+          <span className="rounded-full bg-amber-400/10 px-[7px] py-[1px] text-[10px] font-semibold text-amber-400">
             {lockState.holderName} is editing
           </span>
         )}
@@ -305,7 +338,7 @@ export function LyricBlockCard({
               onMouseDown={event => event.preventDefault()}
               onClick={onOpenSuggestions}
               aria-label={`Suggest alternate lyrics for ${label}`}
-              className="whitespace-nowrap text-[10px] font-semibold text-brandindigo hover:text-white"
+              className="whitespace-nowrap text-[10px] font-semibold text-d9ink hover:opacity-70"
             >
               ⇄ Alternates{suggestionCount > 0 ? ` (${suggestionCount})` : ''}
             </button>
@@ -316,7 +349,7 @@ export function LyricBlockCard({
               onMouseDown={event => event.preventDefault()}
               onClick={onOpenComments}
               aria-label={`Open comments for ${label}${unresolvedCommentCount > 0 ? ` (${unresolvedCommentCount} unresolved)` : ''}`}
-              className="whitespace-nowrap text-[10px] font-semibold text-lavdim hover:text-white"
+              className="whitespace-nowrap text-[10px] font-semibold text-d9mu hover:text-d9ink"
             >
               💬 Comments{unresolvedCommentCount > 0 ? ` (${unresolvedCommentCount})` : ''}
             </button>
@@ -327,7 +360,7 @@ export function LyricBlockCard({
               onMouseDown={event => event.preventDefault()}
               onClick={onOpenHistory}
               aria-label={`Open recovery history for ${label}`}
-              className="whitespace-nowrap text-[10px] font-semibold text-lavdim hover:text-white"
+              className="whitespace-nowrap text-[10px] font-semibold text-d9mu hover:text-d9ink"
             >
               ↶ History
             </button>
@@ -350,7 +383,7 @@ export function LyricBlockCard({
             clear on a single tap. */}
         {confirmingRemove ? (
           <span className="flex items-center gap-[7px] text-[11px]">
-            <span className="text-lavdim">Remove?</span>
+            <span className="text-d9mu">Remove?</span>
             <button
               type="button"
               onClick={onRemove}
@@ -361,7 +394,7 @@ export function LyricBlockCard({
             <button
               type="button"
               onClick={() => setConfirmingRemove(false)}
-              className="text-lavdim hover:text-lav"
+              className="text-d9mu hover:text-d9ink"
             >
               Cancel
             </button>
@@ -372,7 +405,7 @@ export function LyricBlockCard({
             onClick={() => (removeNeedsConfirm ? setConfirmingRemove(true) : onRemove())}
             aria-label={`Remove ${label}`}
             title="Remove this section"
-            className="text-[13px] leading-none text-lavdim hover:text-rose-400"
+            className="text-[13px] leading-none text-d9mu hover:text-rose-400"
           >
             ✕
           </button>
@@ -383,12 +416,12 @@ export function LyricBlockCard({
         // A linked repeat's own text is never editable here — its words
         // come from the source block. Dimmed to read as "borrowed," per
         // the sketch's repeat treatment.
-        <div className="whitespace-pre-line px-[14px] py-[11px] text-[14px] leading-[1.85] text-lavdim">{text}</div>
+        <div className="whitespace-pre-line px-[14px] py-[11px] text-[14px] leading-[1.85] text-d9mu">{text}</div>
       ) : (
         <>
           {lockState.state === 'other' && (
-            <div className="mx-[14px] mt-[10px] rounded-[9px] border border-amber-300/20 bg-amber-300/[.06] px-3 py-2">
-              <p className="text-[11px] text-amber-100">
+            <div className="mx-[14px] mt-[10px] rounded-[9px] border border-amber-400/30 bg-amber-400/[.06] px-3 py-2">
+              <p className="text-[11px] text-amber-300">
                 {lockState.holderName} is editing {label}. {onOpenSuggestions
                   ? 'You can wait, suggest an alternate, or intentionally take over.'
                   : 'You can wait or intentionally take over.'}
@@ -398,25 +431,25 @@ export function LyricBlockCard({
                   <button
                     type="button"
                     onClick={onOpenSuggestions}
-                    className="text-[10px] font-semibold text-brandindigo hover:text-white"
+                    className="text-[10px] font-semibold text-d9ink hover:opacity-70"
                   >
                     Suggest an alternate
                   </button>
                 )}
                 {confirmingTakeover ? (
                   <>
-                    <span className="text-[10px] text-lavdim">This may interrupt their edit.</span>
+                    <span className="text-[10px] text-d9mu">This may interrupt their edit.</span>
                     <button
                       type="button"
                       onClick={onTakeOver}
-                      className="text-[10px] font-semibold text-amber-200 hover:text-white"
+                      className="text-[10px] font-semibold text-amber-400 hover:text-d9ink"
                     >
                       Take over anyway
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingTakeover(false)}
-                      className="text-[10px] text-lavdim hover:text-lav"
+                      className="text-[10px] text-d9mu hover:text-d9ink"
                     >
                       Cancel
                     </button>
@@ -425,7 +458,7 @@ export function LyricBlockCard({
                   <button
                     type="button"
                     onClick={() => setConfirmingTakeover(true)}
-                    className="text-[10px] font-semibold text-amber-200 hover:text-white"
+                    className="text-[10px] font-semibold text-amber-400 hover:text-d9ink"
                   >
                     Take over editing
                   </button>
@@ -445,8 +478,8 @@ export function LyricBlockCard({
             readOnly={lockState.state !== 'mine'}
             aria-readonly={lockState.state !== 'mine'}
             rows={Math.max(2, text.split('\n').length)}
-            className={`w-full resize-none whitespace-pre-line bg-transparent px-[14px] py-[11px] text-[14px] leading-[1.85] outline-none placeholder:text-lavdim ${
-              lockState.state === 'mine' ? 'text-white/95' : 'cursor-default text-lav'
+            className={`w-full resize-none whitespace-pre-line bg-transparent px-[14px] py-[11px] text-[14px] leading-[1.85] outline-none placeholder:text-d9mu ${
+              lockState.state === 'mine' ? 'text-d9ink' : 'cursor-default text-d9ink'
             }`}
             placeholder="Start writing…"
           />
@@ -454,8 +487,8 @@ export function LyricBlockCard({
       )}
 
       {isRepeat && (
-        <div className="border-t border-hair px-[14px] py-[7px]">
-          <button type="button" onClick={onDetach} className="text-[11px] text-lavdim hover:text-lav">
+        <div className="border-t border-d9hair px-[14px] py-[7px]">
+          <button type="button" onClick={onDetach} className="text-[11px] text-d9mu hover:text-d9ink">
             Detach to vary
           </button>
         </div>

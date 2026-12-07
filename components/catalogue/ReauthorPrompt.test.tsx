@@ -23,19 +23,28 @@ describe('ReauthorPrompt', () => {
     expect(render()).toContain('owned by no one')
   })
 
-  it('renders both actions, re-author as the primary (gradient) action', () => {
+  it('renders both actions, re-author as the primary (ink-inverted) action', () => {
     const markup = render()
     expect(markup).toContain('Re-author it')
     expect(markup).toContain('Keep as-is, disclosed')
-    // The primary spends the surface's one gradient, and appears before
-    // the secondary — the gradient class must precede "Re-author it" in
+    // The primary spends the surface's ink inversion, and appears before
+    // the secondary — the bg-d9ink class must precede "Re-author it" in
     // the markup, not "Keep as-is".
-    const gradientIndex = markup.indexOf('bg-grad ')
+    const primaryIndex = markup.indexOf('bg-d9ink ')
     const reauthorIndex = markup.indexOf('Re-author it')
     const keepAsIsIndex = markup.indexOf('Keep as-is, disclosed')
-    expect(gradientIndex).toBeGreaterThan(-1)
-    expect(gradientIndex).toBeLessThan(reauthorIndex)
+    expect(primaryIndex).toBeGreaterThan(-1)
+    expect(primaryIndex).toBeLessThan(reauthorIndex)
     expect(reauthorIndex).toBeLessThan(keepAsIsIndex)
+  })
+
+  it('renders the "owned by no one" chip in the people accent (d9ac2), not the AI-provenance blue', () => {
+    const markup = render()
+    expect(markup).toMatch(/text-d9ac2/)
+  })
+
+  it('contains none of the pre-d9 tokens this re-skin retires', () => {
+    expect(render()).not.toMatch(/brandindigo|brandfuchsia|lavdim|bg-card|text-lav\b|border-hair\b|bg-grad|var\(--grad/)
   })
 
   it('renders the note-for-note-does-not-count closing line', () => {

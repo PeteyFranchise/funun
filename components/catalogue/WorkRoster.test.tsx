@@ -190,12 +190,14 @@ describe('WorkRoster', () => {
 
   // ─── Restyle guards ────────────────────────────────────────────────
 
-  it('renders the pending chip on project money tokens, with no raw amber class', () => {
+  it('renders the pending state (not yet signed up) in the attention colour, solid not dashed — a condition found, not a mode toggled (42-22, D-27)', () => {
     const markup = renderToStaticMarkup(
       <WorkRoster workId="work-1" members={members} viewerTier="administer" viewerIsOwner />
     )
-    expect(markup).toContain('text-money2')
-    expect(markup).not.toMatch(/amber-/)
+    const pendingBadge = markup.match(/<span class="[^"]*">Pending[^<]*<\/span>/)?.[0] ?? ''
+    expect(pendingBadge).toContain('text-amber-400')
+    expect(pendingBadge).not.toContain('border-dashed')
+    expect(markup).not.toContain('text-money2')
   })
 
   it('dims a pending member’s avatar', () => {

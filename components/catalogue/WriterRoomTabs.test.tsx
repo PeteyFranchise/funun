@@ -9,6 +9,19 @@ import { WriterRoomTabs, type WriterRoomTabItem } from './WriterRoomTabs'
 // cycle (does tapping the door trigger actually open the overlay? does
 // clicking a tab actually switch the active panel?) has no DOM here to
 // exercise it against — this suite proves initial-render markup only.
+//
+// ── Manual-only, by name (no jsdom, no @testing-library in this repo) ──
+// None of the following is observable from static markup, and none of
+// them is covered anywhere else in this plan:
+//   1. Dragging a tab on the desktop strip to a new position.
+//   2. The platform-modifier-plus-arrow keyboard reorder, on either the
+//      desktop strip or the inside-the-door row.
+//   3. Opening and closing the mobile door by tapping its trigger/close
+//      button — static markup proves only the FIRST render's door state.
+//   4. The visible focus ring on a tab button.
+//   5. Whether a saved order actually persisted across a reload — that is
+//      the round trip through the route this plan also adds, not this
+//      component.
 
 const SENTINEL = 'TAKES-PANEL-SENTINEL-7f3c'
 
@@ -20,46 +33,62 @@ function items(): WriterRoomTabItem[] {
   ]
 }
 
+// Named for the six canonical ROOM_TAB_KEYS (stream, takes, diary, notes,
+// todos, song) — renamed from `sevenItems` on 2026-12-07, when the
+// closeout ruling corrected the canonical list: `lyrics` and `splits` were
+// never backed by a real WriterRoomTabs tab (dropped), and `notes` was a
+// real tab missing from the list (added). `WriterRoomTabItem.key` is now
+// typed `RoomTabKey`, so a fixture carrying `lyrics`/`splits` would fail
+// to typecheck, not just be semantically stale.
+function sixItems(): WriterRoomTabItem[] {
+  return [
+    { key: 'stream', label: 'Stream', description: 'The room', content: <p>Stream content</p> },
+    { key: 'takes', label: 'Takes', description: '2 active takes', content: <p>{SENTINEL}</p> },
+    { key: 'diary', label: 'Diary', description: 'Chronological song history', content: <p>Diary content</p> },
+    { key: 'notes', label: 'Notes', description: '1 open thread', content: <p>Notes content</p> },
+    { key: 'todos', label: 'ToDos', description: 'Next actions', content: <p>ToDos content</p>, badge: 3 },
+    { key: 'song', label: 'Song', description: 'Coming later', content: <p>Song content</p> },
+  ]
+}
+
+/** Walks `markup` and returns, for a panel whose content contains
+ * `needle`, whether the nearest enclosing `<div>`'s own opening tag
+ * carries the `hidden` class. Generalises the old three-item-only walk so
+ * it works for however many items a fixture supplies. */
+function panelHiddenFor(markup: string, needle: string): boolean {
+  const index = markup.indexOf(needle)
+  expect(index).toBeGreaterThan(-1)
+  const before = markup.slice(0, index)
+  const openTagStart = before.lastIndexOf('<div')
+  const openTag = markup.slice(openTagStart, markup.indexOf('>', openTagStart) + 1)
+  return /class="[^"]*\bhidden\b[^"]*"/.test(openTag)
+}
+
 describe('WriterRoomTabs', () => {
-  it('defaults to the first item active, the other two hidden', () => {
-    const markup = renderToStaticMarkup(<WriterRoomTabs items={items()} />)
-    const takesIndex = markup.indexOf(SENTINEL)
-    expect(takesIndex).toBeGreaterThan(-1)
-    // The panel wrapper immediately before the sentinel's own content must
-    // not carry the `hidden` class — walk backward from the sentinel to its
-    // nearest enclosing div's class attribute.
-    const beforeTakes = markup.slice(0, takesIndex)
-    const takesPanelOpenTag = beforeTakes.lastIndexOf('<div')
-    const takesPanelTag = markup.slice(takesPanelOpenTag, markup.indexOf('>', takesPanelOpenTag) + 1)
-    expect(takesPanelTag).not.toMatch(/class="[^"]*\bhidden\b[^"]*"/)
+  it('defaults to the first item active, every other one hidden — walks however many items the fixture supplies', () => {
+    const fixture = items()
+    const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} />)
 
-    const diaryIndex = markup.indexOf('Diary content')
-    const beforeDiary = markup.slice(0, diaryIndex)
-    const diaryPanelOpenTag = beforeDiary.lastIndexOf('<div')
-    const diaryPanelTag = markup.slice(diaryPanelOpenTag, markup.indexOf('>', diaryPanelOpenTag) + 1)
-    expect(diaryPanelTag).toMatch(/class="[^"]*\bhidden\b[^"]*"/)
+    const needles = [SENTINEL, 'Diary content', 'Notes content']
+    const hiddenFlags = needles.map(needle => panelHiddenFor(markup, needle))
 
-    const notesIndex = markup.indexOf('Notes content')
-    const beforeNotes = markup.slice(0, notesIndex)
-    const notesPanelOpenTag = beforeNotes.lastIndexOf('<div')
-    const notesPanelTag = markup.slice(notesPanelOpenTag, markup.indexOf('>', notesPanelOpenTag) + 1)
-    expect(notesPanelTag).toMatch(/class="[^"]*\bhidden\b[^"]*"/)
+    // Exactly one panel wrapper lacks the hidden class — the first item.
+    expect(hiddenFlags.filter(hidden => !hidden)).toHaveLength(1)
+    expect(hiddenFlags[0]).toBe(false)
+    expect(hiddenFlags.slice(1).every(hidden => hidden)).toBe(true)
   })
 
-  it('honors an activeKey override — the third item is the one without hidden', () => {
-    const markup = renderToStaticMarkup(<WriterRoomTabs items={items()} activeKey="notes" />)
+  it('honors an activeKey override — exactly one panel, the targeted one, lacks hidden', () => {
+    const fixture = items()
+    const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} activeKey="notes" />)
 
-    const takesIndex = markup.indexOf(SENTINEL)
-    const beforeTakes = markup.slice(0, takesIndex)
-    const takesPanelOpenTag = beforeTakes.lastIndexOf('<div')
-    const takesPanelTag = markup.slice(takesPanelOpenTag, markup.indexOf('>', takesPanelOpenTag) + 1)
-    expect(takesPanelTag).toMatch(/class="[^"]*\bhidden\b[^"]*"/)
+    const needles = [SENTINEL, 'Diary content', 'Notes content']
+    const hiddenFlags = needles.map(needle => panelHiddenFor(markup, needle))
 
-    const notesIndex = markup.indexOf('Notes content')
-    const beforeNotes = markup.slice(0, notesIndex)
-    const notesPanelOpenTag = beforeNotes.lastIndexOf('<div')
-    const notesPanelTag = markup.slice(notesPanelOpenTag, markup.indexOf('>', notesPanelOpenTag) + 1)
-    expect(notesPanelTag).not.toMatch(/class="[^"]*\bhidden\b[^"]*"/)
+    expect(hiddenFlags.filter(hidden => !hidden)).toHaveLength(1)
+    expect(hiddenFlags[2]).toBe(false)
+    expect(hiddenFlags[0]).toBe(true)
+    expect(hiddenFlags[1]).toBe(true)
   })
 
   it('mounts each panel exactly once — the sentinel never appears twice, regardless of which responsive chrome is present', () => {
@@ -111,6 +140,95 @@ describe('WriterRoomTabs', () => {
     const source = readFileSync(path.join(__dirname, 'WriterRoomTabs.tsx'), 'utf8')
     expect(source).toMatch(/PROVISIONAL/)
     expect(source).toMatch(/first real user feedback on the Writer's Room/i)
+  })
+
+  // ── 42-09 additions ──────────────────────────────────────────────────
+
+  it('renders a six-item fixture as six tab buttons in both chromes, with each item mounted exactly once', () => {
+    const fixture = sixItems()
+    const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} />)
+
+    const contentNeedles = [
+      'Stream content',
+      SENTINEL,
+      'Diary content',
+      'Notes content',
+      'ToDos content',
+      'Song content',
+    ]
+
+    for (const item of fixture) {
+      // Both chromes render a tab button per item — static markup proving
+      // only that both the desktop tablist and the inside-the-door
+      // tablist exist, same discipline as the three-item test above.
+      expect(markup).toContain(item.label)
+    }
+
+    for (const needle of contentNeedles) {
+      // Each item's content mounts once — the shared panel container
+      // never duplicates between the desktop strip and the mobile door.
+      const occurrences = markup.split(needle).length - 1
+      expect(occurrences).toBe(1)
+    }
+  })
+
+  it('renders tabs in the order the order prop supplies, not the items array order', () => {
+    const fixture = sixItems()
+    const reversedKeys = fixture.map(item => item.key).reverse()
+    const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} order={reversedKeys} />)
+
+    // Compare markup indices: the last item in `fixture` (song) should
+    // appear before the first item in `fixture` (stream), since the
+    // supplied order reverses them.
+    const songIndex = markup.indexOf('Song')
+    const streamIndex = markup.indexOf('Stream')
+    expect(songIndex).toBeGreaterThan(-1)
+    expect(streamIndex).toBeGreaterThan(-1)
+    expect(songIndex).toBeLessThan(streamIndex)
+  })
+
+  it('falls back to the items array order when no order prop is supplied', () => {
+    const fixture = sixItems()
+    const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} />)
+    const streamIndex = markup.indexOf('Stream')
+    const songIndex = markup.indexOf('Song')
+    expect(streamIndex).toBeGreaterThan(-1)
+    expect(songIndex).toBeGreaterThan(-1)
+    expect(streamIndex).toBeLessThan(songIndex)
+  })
+
+  it('renders a badge when supplied', () => {
+    const fixture = sixItems()
+    const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} />)
+    const todosIndex = markup.indexOf('ToDos')
+    const before = markup.slice(0, todosIndex)
+    const afterTodos = markup.slice(todosIndex, todosIndex + 400)
+    expect(before.length).toBeGreaterThan(0)
+    expect(afterTodos).toContain('>3<')
+  })
+
+  it('renders no badge markup when not supplied', () => {
+    const fixture = items()
+    const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} />)
+    // None of the three-item fixture's items carry a badge field.
+    expect(markup).not.toMatch(/>\d+</)
+  })
+
+  it('stamps each rendered tab button with its own key via data-room-tab-key', () => {
+    const fixture = sixItems()
+    const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} />)
+    for (const item of fixture) {
+      expect(markup).toContain(`data-room-tab-key="${item.key}"`)
+    }
+  })
+
+  it('applies the d9 chrome token names, not the retired bg-white/text-lavdim classes', () => {
+    const markup = renderToStaticMarkup(<WriterRoomTabs items={items()} />)
+    expect(markup).toMatch(/text-d9ink/)
+    expect(markup).toMatch(/text-d9mu/)
+    expect(markup).toMatch(/bg-d9ac/)
+    expect(markup).not.toMatch(/bg-white/)
+    expect(markup).not.toMatch(/text-lavdim/)
   })
 
   // Retired-palette and dark-blue-dominant-surface coverage is already

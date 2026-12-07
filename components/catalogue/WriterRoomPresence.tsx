@@ -14,10 +14,18 @@ import {
 
 type ConnectionState = 'connecting' | 'live' | 'offline'
 
+type LiveEvent =
+  | 'lock_changed'
+  | 'lyric_saved'
+  | 'comment_changed'
+  | 'suggestion_changed'
+  | 'track_comment_changed'
+  | 'message_posted'
+
 export type WriterRoomLiveHandle = {
   broadcast: (
-    event: 'lock_changed' | 'lyric_saved' | 'comment_changed' | 'suggestion_changed' | 'track_comment_changed',
-    payload: { blockId: string } | { versionId: string }
+    event: LiveEvent,
+    payload: { blockId: string } | { versionId: string } | { messageId: string }
   ) => Promise<boolean>
 }
 
@@ -34,8 +42,13 @@ export const WriterRoomPresence = forwardRef<WriterRoomLiveHandle, {
   viewer: RoomPresencePerson
   people: RoomPresencePerson[]
   activity: RoomActivity
-  onLiveHint?: (event: 'lock_changed' | 'lyric_saved' | 'comment_changed' | 'suggestion_changed' | 'track_comment_changed', payload: unknown) => void
+  onLiveHint?: (event: LiveEvent, payload: unknown) => void
   onResync?: () => void
+  /** Test-only seam. There is no jsdom in this repo (HumFirstMoment.test.tsx
+   * documents the same constraint), so a click cannot be simulated to reach
+   * the expanded grid in a static-markup test. Defaults to collapsed, which
+   * is the only value any production call site should ever pass. */
+  initialExpanded?: boolean
 }>(function WriterRoomPresence({
   workId,
   viewer,
@@ -43,9 +56,15 @@ export const WriterRoomPresence = forwardRef<WriterRoomLiveHandle, {
   activity,
   onLiveHint,
   onResync,
+  initialExpanded = false,
 }, ref) {
   const [connection, setConnection] = useState<ConnectionState>('connecting')
   const [present, setPresent] = useState<RoomPresenceView[]>([{ ...viewer, activity }])
+  // Collapsed by default (roadmap item 4) — the pill opens into the avatar
+  // grid rather than carrying the full card on every visit. Purely a
+  // presentation toggle, unrelated to the play-state ownership rule that
+  // governs RoomDock.
+  const [expanded, setExpanded] = useState(initialExpanded)
   const channelRef = useRef<RealtimeChannel | null>(null)
   const activityRef = useRef(activity)
   const liveHintRef = useRef(onLiveHint)
@@ -78,6 +97,20 @@ export const WriterRoomPresence = forwardRef<WriterRoomLiveHandle, {
 
   useEffect(() => {
     const supabase = createClient()
+    // ─── Why this stays the presence topic, not a new one ─────────────────
+    // `public.writer_room_topic_work_id(text)` (migration 143:5-15) is
+    // IMMUTABLE and returns the work id ONLY for a topic string matching the
+    // presence form below, else NULL — and `realtime.messages`' RLS policies
+    // (migration 144:186-221) deny on NULL. A stream-specific topic would
+    // return NULL from that parser and fail closed until a migration widened
+    // the IMMUTABLE regex. The parser already admits both the presence and
+    // broadcast extensions on this exact string, so reusing it for the
+    // stream's live hint is the authorized path, not a shortcut around one.
+    // (Also considered and rejected: `postgres_changes` on a new message
+    // table. Only `dm_messages` and `notifications` are in the
+    // `supabase_realtime` publication — two hits across every migration,
+    // 014 and 036 — so that path costs its own publication migration.
+    // Broadcast over this topic is cheaper and already authorized.)
     const channel = supabase.channel(`writers-room:${workId}:presence`, {
       config: {
         private: true,
@@ -115,6 +148,9 @@ export const WriterRoomPresence = forwardRef<WriterRoomLiveHandle, {
     })
     channel.on('broadcast', { event: 'suggestion_changed' }, ({ payload }) => {
       liveHintRef.current?.('suggestion_changed', payload)
+    })
+    channel.on('broadcast', { event: 'message_posted' }, ({ payload }) => {
+      liveHintRef.current?.('message_posted', payload)
     })
 
     void supabase.auth.getSession().then(async ({ data }) => {
@@ -154,38 +190,61 @@ export const WriterRoomPresence = forwardRef<WriterRoomLiveHandle, {
     }
   }, [people, viewer, workId])
 
+  const connectionDot = (
+    <span className="flex items-center gap-1.5 text-[10px] text-d9mu">
+      <span className={`h-1.5 w-1.5 rounded-full ${connection === 'live' ? 'bg-emerald-400' : 'bg-d9mu/50'}`} />
+      {connection === 'live' ? 'Live' : connection === 'offline' ? 'Reconnecting…' : 'Connecting…'}
+    </span>
+  )
+
+  // ─── D-23: no add-to-room affordance here, in either state ────────────
+  // The bench's presence grid renders an add cell inline (`addBtn`/
+  // `addCell`); this component deliberately does not. Add-to-room belongs
+  // to the roster (`WorkRoster.tsx`), which already carries it and already
+  // keeps room access and song ownership separate from each other. The
+  // rule this protects: presence shows who is here, the roster changes
+  // membership — someone just added shows as not yet in the room, and
+  // nobody currently present can be removed from this widget.
   return (
-    <section aria-label="Writer's Room presence" className="mt-4 rounded-[12px] border border-hair bg-card/70 px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-[12px] font-semibold text-white">In the Writer&apos;s Room</p>
-          <p className="mt-0.5 text-[10px] text-lavdim">Creative context only — no keystrokes or productivity tracking.</p>
-        </div>
-        <span className="flex items-center gap-1.5 text-[10px] text-lavdim">
-          <span className={`h-1.5 w-1.5 rounded-full ${connection === 'live' ? 'bg-emerald-400' : 'bg-lavdim/50'}`} />
-          {connection === 'live' ? 'Live' : connection === 'offline' ? 'Reconnecting…' : 'Connecting…'}
+    <section aria-label="Writer's Room presence" className="mt-4 rounded-[12px] border border-d9hair bg-d9sf px-4 py-3">
+      <button
+        type="button"
+        onClick={() => setExpanded(current => !current)}
+        aria-expanded={expanded}
+        className="flex w-full items-center justify-between gap-2 text-left"
+      >
+        <span className="text-[12px] font-semibold text-d9ink">
+          In the Writer&apos;s Room <span className="text-d9mu">({present.length})</span>
         </span>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {present.map(person => (
-          <div key={person.userId} className="flex items-center gap-2 rounded-full border border-hairstrong bg-card2 px-2 py-1.5">
-            {person.avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={person.avatarUrl} alt="" className="h-6 w-6 rounded-full object-cover" />
-            ) : (
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-lav/10 text-[9px] font-bold text-lav">
-                {initials(person.name)}
-              </span>
-            )}
-            <span>
-              <span className="block text-[10px] font-semibold leading-tight text-white">
-                {person.name}{person.isViewer ? ' (you)' : ''}
-              </span>
-              <span className="block text-[9px] leading-tight text-lavdim">{roomActivityLabel(person.activity)}</span>
-            </span>
+        {connectionDot}
+      </button>
+      {expanded && (
+        <>
+          <p className="mt-0.5 text-[10px] text-d9mu">
+            Creative context only. No keystrokes, no productivity tracking.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {present.map(person => (
+              <div key={person.userId} className="flex items-center gap-2 rounded-full border border-d9hair bg-d9bg px-2 py-1.5">
+                {person.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={person.avatarUrl} alt="" className="h-6 w-6 rounded-full object-cover" />
+                ) : (
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-d9ac2/10 text-[9px] font-bold text-d9ac2">
+                    {initials(person.name)}
+                  </span>
+                )}
+                <span>
+                  <span className="block text-[10px] font-semibold leading-tight text-d9ink">
+                    {person.name}{person.isViewer ? ' (you)' : ''}
+                  </span>
+                  <span className="block text-[9px] leading-tight text-d9mu">{roomActivityLabel(person.activity)}</span>
+                </span>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </>
+      )}
     </section>
   )
 })

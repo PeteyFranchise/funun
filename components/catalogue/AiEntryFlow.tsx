@@ -44,6 +44,17 @@ import type { AiEntry, WorkVersion } from '@/types/catalogue'
 // recording something, not by picking gentler wording; a server refusal
 // (guidance !== null) is rendered as re-author guidance, never silently
 // swapped for a different citation.
+//
+// d9 ROLE MAPPING (42-24, reusing 42-21's table in TimedTrackPlayer.tsx's
+// header, and 42-23's DiaryFeed.tsx decision on the same fact): an
+// AI-entry row is a PROVENANCE fact, neither playback nor another
+// person's content — DiaryFeed.tsx keeps `ai_entry` its own distinct
+// blue-400, separate from both d9 accents, and this flow (where that
+// citation originates) follows the same choice rather than inventing a
+// third treatment. The two-door selection state and the "safe path"/
+// "make it yours" hints keep their existing emerald/amber status colours
+// unchanged (a status triad, not a role this re-skin touches). All four
+// gradients are retired under Decision 3, replaced with ink inversion.
 
 export type AiEntryFlowResult = {
   data: AiEntry
@@ -96,20 +107,20 @@ function ReceiptBlock({ receipt, guidance }: { receipt: Receipt; guidance: strin
   return (
     <div className="mt-[14px] rounded-r-[10px] border-l-[3px] border-blue-400 bg-blue-400/[.07] px-[14px] py-[11px]">
       <b className="text-[11px] uppercase tracking-[.08em] text-blue-400">Your receipt</b>
-      <p data-receipt-line="citation" className="mt-[4px] text-[12px] text-white">
+      <p data-receipt-line="citation" className="mt-[4px] text-[12px] text-d9ink">
         {receipt.citation}
       </p>
-      <p data-receipt-line="splits" className="mt-[5px] text-[11px] text-lavdim">
+      <p data-receipt-line="splits" className="mt-[5px] text-[11px] text-d9mu">
         {receipt.splitsEffect}
       </p>
-      <p data-receipt-line="release" className="text-[11px] text-lavdim">
+      <p data-receipt-line="release" className="text-[11px] text-d9mu">
         {receipt.releaseEffect}
       </p>
-      <p data-receipt-line="crate" className="text-[11px] text-lavdim">
+      <p data-receipt-line="crate" className="text-[11px] text-d9mu">
         {receipt.crateConsequence}
       </p>
       {guidance && (
-        <p className="mt-[8px] border-t border-hair pt-[8px] text-[11px] text-amber-400">{guidance}</p>
+        <p className="mt-[8px] border-t border-d9hair pt-[8px] text-[11px] text-amber-400">{guidance}</p>
       )}
     </div>
   )
@@ -119,15 +130,15 @@ function ReceiptBlock({ receipt, guidance }: { receipt: Receipt; guidance: strin
 
 function doorClasses(selected: boolean): string {
   const base =
-    'block w-full rounded-[12px] border bg-card2 px-[16px] py-[14px] text-left transition'
-  return selected ? `${base} border-brandindigo` : `${base} border-hair hover:border-hairstrong`
+    'block w-full rounded-[12px] border bg-d9sf px-[16px] py-[14px] text-left transition'
+  return selected ? `${base} border-d9ink` : `${base} border-d9hair hover:border-d9ink/40`
 }
 
 function chipClasses(selected: boolean): string {
   const base = 'rounded-full border px-[12px] py-[6px] text-[12px] font-medium'
   return selected
-    ? `${base} border-transparent bg-grad text-white`
-    : `${base} border-hairstrong bg-transparent text-lav hover:text-white`
+    ? `${base} border-transparent bg-d9ink text-d9bg`
+    : `${base} border-d9hair bg-transparent text-d9mu hover:text-d9ink`
 }
 
 type TwoDoorModeProps = {
@@ -156,34 +167,34 @@ function TwoDoorMode({
   onSubmit,
 }: TwoDoorModeProps) {
   return (
-    <div className="rounded-[12px] border border-hair bg-card px-5 py-5">
-      <p className="text-[10px] uppercase tracking-[.16em] text-lavdim">
+    <div className="rounded-[12px] border border-d9hair bg-d9sf px-5 py-5">
+      <p className="text-[10px] uppercase tracking-[.16em] text-d9mu">
         Adding to {songTitle} · AI was involved
       </p>
-      <b className="mt-[4px] block text-[16px] text-white">What did the AI do?</b>
-      <p className="mb-3 mt-[2px] text-[12px] text-lavdim">
+      <b className="mt-[4px] block text-[16px] text-d9ink">What did the AI do?</b>
+      <p className="mb-3 mt-[2px] text-[12px] text-d9mu">
         Honest answer here keeps your song yours. There is no wrong door.
       </p>
 
       <div className="flex flex-col gap-[9px]">
         <button type="button" onClick={() => onSelectMode('performance')} className={doorClasses(mode === 'performance')}>
-          <b className="block text-[12px] text-white">{AI_ENTRY_MODE_LABELS.performance}</b>
-          <span className="mt-[2px] block text-[11px] text-lavdim">
+          <b className="block text-[12px] text-d9ink">{AI_ENTRY_MODE_LABELS.performance}</b>
+          <span className="mt-[2px] block text-[11px] text-d9mu">
             Sang our melody, played our part, or re-voiced a human take. Ownership untouched.
           </span>
           <span className="mt-[2px] block text-[11px] text-emerald-400">✓ the safe path — cite it proudly</span>
         </button>
         <button type="button" onClick={() => onSelectMode('generate')} className={doorClasses(mode === 'generate')}>
-          <b className="block text-[12px] text-white">{AI_ENTRY_MODE_LABELS.generate}</b>
-          <span className="mt-[2px] block text-[11px] text-lavdim">
+          <b className="block text-[12px] text-d9ink">{AI_ENTRY_MODE_LABELS.generate}</b>
+          <span className="mt-[2px] block text-[11px] text-d9mu">
             Invented a melody, lyric, solo, or arrangement we kept. That part is owned by no one.
           </span>
           <span className="mt-[2px] block text-[11px] text-amber-400">→ we&apos;ll show you how to make it yours</span>
         </button>
       </div>
 
-      <div className="mt-4 border-t border-hair pt-[14px]">
-        <b className="mb-[8px] block text-[12px] text-white">Step 2 · What did it touch?</b>
+      <div className="mt-4 border-t border-d9hair pt-[14px]">
+        <b className="mb-[8px] block text-[12px] text-d9ink">Step 2 · What did it touch?</b>
         <div className="flex flex-wrap gap-[7px]">
           {AI_ENTRY_COMPONENT_VALUES.map(value => (
             <button
@@ -207,7 +218,7 @@ function TwoDoorMode({
         <button
           type="button"
           onClick={onWalkThroughAgain}
-          className="border-0 bg-transparent p-0 text-[11px] text-lavdim underline hover:text-white"
+          className="border-0 bg-transparent p-0 text-[11px] text-d9mu underline hover:text-d9ink"
         >
           walk me through it again
         </button>
@@ -216,7 +227,7 @@ function TwoDoorMode({
             <button
               type="button"
               onClick={onCancel}
-              className="rounded-[9px] border border-hairstrong bg-lav/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-lav hover:text-white"
+              className="rounded-[9px] border border-d9hair bg-d9ink/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-d9mu hover:text-d9ink"
             >
               Cancel
             </button>
@@ -225,7 +236,7 @@ function TwoDoorMode({
             type="button"
             disabled={!mode || submitting}
             onClick={onSubmit}
-            className="rounded-[9px] bg-grad px-[13px] py-[7px] text-[12px] font-semibold text-white shadow-cta disabled:opacity-50"
+            className="rounded-[9px] bg-d9ink px-[13px] py-[7px] text-[12px] font-semibold text-d9bg shadow-cta disabled:opacity-50"
           >
             {submitting ? 'Recording…' : 'Record it'}
           </button>
@@ -250,27 +261,27 @@ function ConversationalMode({ songTitle, component, submitting, error, onAnswer,
   const componentLabel = AI_ENTRY_COMPONENT_LABELS[component].toLowerCase()
 
   return (
-    <div className="flex flex-col gap-[12px] rounded-[12px] border border-hair bg-card px-5 py-5">
+    <div className="flex flex-col gap-[12px] rounded-[12px] border border-d9hair bg-d9sf px-5 py-5">
       <div>
-        <span className="text-[11px] text-lavdim">Funūn</span>
-        <div className="mt-[3px] inline-block rounded-[12px] rounded-bl-[4px] bg-card2 px-[13px] py-[10px]">
-          <span className="text-[12px]">
+        <span className="text-[11px] text-d9mu">Funūn</span>
+        <div className="mt-[3px] inline-block rounded-[12px] rounded-bl-[4px] bg-d9ink/[.06] px-[13px] py-[10px]">
+          <span className="text-[12px] text-d9ink">
             You added to <b>{songTitle}</b> — was AI involved anywhere in the {componentLabel}?
           </span>
         </div>
       </div>
 
       <div className="text-right">
-        <div className="inline-block rounded-[12px] rounded-br-[4px] bg-grad px-[13px] py-[9px]">
-          <span className="text-[12px] text-white">Yes — AI was involved</span>
+        <div className="inline-block rounded-[12px] rounded-br-[4px] bg-d9ink px-[13px] py-[9px]">
+          <span className="text-[12px] text-d9bg">Yes — AI was involved</span>
         </div>
       </div>
 
       <div>
-        <span className="text-[11px] text-lavdim">Funūn</span>
-        <div className="mt-[3px] inline-block rounded-[12px] rounded-bl-[4px] bg-card2 px-[13px] py-[10px]">
-          <span className="block text-[12px]">Did it sing or play something a human wrote — or make one up?</span>
-          <span className="mt-[3px] block text-[11px] text-lavdim">
+        <span className="text-[11px] text-d9mu">Funūn</span>
+        <div className="mt-[3px] inline-block rounded-[12px] rounded-bl-[4px] bg-d9ink/[.06] px-[13px] py-[10px]">
+          <span className="block text-[12px] text-d9ink">Did it sing or play something a human wrote — or make one up?</span>
+          <span className="mt-[3px] block text-[11px] text-d9mu">
             If you can point to the human version that came first, you own everything.
           </span>
         </div>
@@ -281,7 +292,7 @@ function ConversationalMode({ songTitle, component, submitting, error, onAnswer,
           type="button"
           disabled={submitting}
           onClick={() => onAnswer('performance')}
-          className="rounded-[9px] bg-grad px-[13px] py-[7px] text-[12px] font-semibold text-white shadow-cta disabled:opacity-50"
+          className="rounded-[9px] bg-d9ink px-[13px] py-[7px] text-[12px] font-semibold text-d9bg shadow-cta disabled:opacity-50"
         >
           We wrote it — it just sang
         </button>
@@ -289,7 +300,7 @@ function ConversationalMode({ songTitle, component, submitting, error, onAnswer,
           type="button"
           disabled={submitting}
           onClick={() => onAnswer('generate')}
-          className="rounded-[9px] border border-hairstrong bg-lav/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-lav hover:text-white disabled:opacity-50"
+          className="rounded-[9px] border border-d9hair bg-d9ink/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-d9mu hover:text-d9ink disabled:opacity-50"
         >
           It improvised parts
         </button>
@@ -297,7 +308,7 @@ function ConversationalMode({ songTitle, component, submitting, error, onAnswer,
           type="button"
           disabled={submitting}
           onClick={onNotSure}
-          className="rounded-[9px] border border-hairstrong bg-lav/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-lav hover:text-white disabled:opacity-50"
+          className="rounded-[9px] border border-d9hair bg-d9ink/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-d9mu hover:text-d9ink disabled:opacity-50"
         >
           Not sure
         </button>
