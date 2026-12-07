@@ -11,6 +11,39 @@ import {
   type LyricLiftView,
 } from '@/lib/catalogue/lyric-lift'
 
+// ─── d9 role mapping (42-25) ────────────────────────────────────────────
+// Wears the role mapping from TimedTrackPlayer.tsx (42-21) and reuses
+// LyricCommentsPanel.tsx's anchored treatment (42-25) wherever this file
+// renders content attached to a position in the take (a section's
+// playback timestamp).
+//
+// Status badge: `review` = emerald (ready), `failed` (a genuine
+// transcription error) = rose, `queued`/`processing` = muted (a background
+// job, not sound currently playing — the doing accent stays reserved for
+// actual playback, per TimedTrackPlayer.tsx's header). The no-vocals
+// outcome is explicitly NOT a failure — it is a neutral result the room
+// should not treat as something broken — so it takes the plain muted
+// treatment rather than rose, matching this file's own pre-existing
+// "no paid retry for a neutral outcome" rule.
+//
+// "Check this" / "needs review" stays SOLID amber-400 (a condition Lyric
+// Lift found while transcribing, not a mode anyone toggled), per the
+// owner's 2026-12-06 SOLID-vs-DASHED rule recorded in TimedTrackPlayer.tsx.
+//
+// Playback (the ▶ timestamp button) is the doing accent (d9ac), like every
+// other player in the room.
+//
+// PROVISIONAL-VS-SAVED (T-42-128): the per-section transcription is a
+// machine guess a human has not yet accepted into Lyric Blocks, and
+// accepting it writes content whose author field moves splits (migration
+// 135). The textarea gets a DASHED hairline — not a colour, a line style —
+// so "this is still a draft" reads independently of either accent; a solid
+// hairline is reserved for saved content elsewhere in the room (see
+// LyricCommentsPanel.tsx's anchored cards). "Add N sections to Lyric
+// Blocks" is the accept affordance and takes the ink-inverted primary,
+// exactly like LyricSuggestionPanel.tsx's "Use this for {label}"; Discard/
+// Cancel/Dismiss stay plain muted text links, never a second accent fill.
+
 type SourceVersion = {
   display: string
   description: string
@@ -185,19 +218,19 @@ export function LyricLiftPanel({
   const noVocalsDetected = lift.status === 'failed' && isNoVocalsDetectedMessage(lift.errorMessage)
 
   return (
-    <section aria-label="Lyric Lift" className="mt-4 rounded-[12px] border border-brandindigo/40 bg-card px-4 py-4">
+    <section aria-label="Lyric Lift" className="mt-4 rounded-[12px] border border-d9hair bg-d9bg px-4 py-4">
       {sourceVersion?.playbackUrl && <audio ref={audioRef} src={sourceVersion.playbackUrl} preload="metadata" className="hidden" />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-brandindigo">Lyric Lift</p>
-          <h2 role={noVocalsDetected ? 'status' : undefined} className="mt-1 text-[14px] font-semibold text-white">
+          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-d9mu">Lyric Lift</p>
+          <h2 role={noVocalsDetected ? 'status' : undefined} className="mt-1 text-[14px] font-semibold text-d9ink">
             {lift.status === 'review'
               ? 'Your lyric draft is ready to review'
               : noVocalsDetected
                 ? LYRIC_LIFT_NO_VOCALS_MESSAGE
                 : `Pulling lyrics from ${sourceLabel}`}
           </h2>
-          <p className="mt-1 max-w-[650px] text-[11px] leading-5 text-lavdim">
+          <p className="mt-1 max-w-[650px] text-[11px] leading-5 text-d9mu">
             {lift.status === 'review'
               ? 'Listen from any section, fix the words, and choose what belongs in Lyric Blocks. Nothing moves into the song until you approve it.'
               : noVocalsDetected
@@ -208,7 +241,7 @@ export function LyricLiftPanel({
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <button type="button" disabled={busy} onClick={() => void discardDraft()} className="text-[10px] text-lavdim hover:text-white disabled:opacity-40">
+          <button type="button" disabled={busy} onClick={() => void discardDraft()} className="text-[10px] text-d9mu hover:text-d9ink disabled:opacity-40">
             {lift.status === 'queued' || lift.status === 'processing'
               ? 'Cancel'
               : noVocalsDetected
@@ -219,10 +252,10 @@ export function LyricLiftPanel({
             lift.status === 'review'
               ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-300'
               : noVocalsDetected
-                ? 'border-brandindigo/40 bg-brandindigo/10 text-brandindigo'
+                ? 'border-d9hair text-d9mu'
                 : lift.status === 'failed'
-                  ? 'border-red-400/40 bg-red-400/10 text-red-300'
-                  : 'border-brandindigo/40 bg-brandindigo/10 text-brandindigo'
+                  ? 'border-rose-400/40 bg-rose-400/10 text-rose-300'
+                  : 'border-d9hair text-d9mu'
           }`}>
             {lift.status === 'queued'
               ? 'In line'
@@ -236,17 +269,17 @@ export function LyricLiftPanel({
       </div>
 
       {(lift.status === 'queued' || lift.status === 'processing') && (
-        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-card2">
-          <div className="h-full w-2/3 animate-pulse rounded-full bg-brandindigo" />
+        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-d9sf">
+          <div className="h-full w-2/3 animate-pulse rounded-full bg-d9mu" />
         </div>
       )}
 
       {lift.status === 'failed' && !noVocalsDetected && (
-        <div className="mt-4 rounded-[10px] border border-red-400/25 bg-red-400/[.06] px-3 py-3">
-          <p role="alert" className="text-[11px] leading-5 text-red-200">
+        <div className="mt-4 rounded-[10px] border border-rose-400/25 bg-rose-400/[.06] px-3 py-3">
+          <p role="alert" className="text-[11px] leading-5 text-rose-200">
             {lift.errorMessage ?? 'Lyric transcription did not finish.'}
           </p>
-          <button type="button" disabled={busy} onClick={() => void retry()} className="mt-2 text-[11px] font-semibold text-brandindigo hover:text-white disabled:opacity-40">
+          <button type="button" disabled={busy} onClick={() => void retry()} className="mt-2 text-[11px] font-semibold text-d9ink hover:opacity-70 disabled:opacity-40">
             {busy ? 'Starting…' : 'Try again'}
           </button>
         </div>
@@ -254,18 +287,18 @@ export function LyricLiftPanel({
 
       {lift.status === 'review' && (
         <>
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-[10px] text-lavdim">
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-[10px] text-d9mu">
             <span>{draftSections.length} detected {draftSections.length === 1 ? 'section' : 'sections'}</span>
             {lift.language && <span>· Language: {lift.language.toUpperCase()}</span>}
-            {reviewCount > 0 && <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-amber-200">{reviewCount} to check closely</span>}
+            {reviewCount > 0 && <span className="rounded-full border border-amber-400/70 bg-amber-400/10 px-2 py-0.5 text-amber-400">{reviewCount} to check closely</span>}
           </div>
 
           <div className="mt-3 space-y-3">
             {[...draftSections].sort((left, right) => left.position - right.position).map((section, index) => (
-              <article key={section.id} className={`rounded-[10px] border p-3 ${section.included ? 'border-hairstrong bg-card2' : 'border-hair bg-card2/40 opacity-65'}`}>
+              <article key={section.id} className={`rounded-[4px] border p-3 ${section.included ? 'border-d9hair bg-d9sf' : 'border-d9hair bg-d9sf/40 opacity-65'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <label className="flex items-center gap-2 text-[10px] text-lavdim">
+                    <label className="flex items-center gap-2 text-[10px] text-d9mu">
                       <input
                         type="checkbox"
                         checked={section.included}
@@ -277,18 +310,18 @@ export function LyricLiftPanel({
                       />
                       Add
                     </label>
-                    <button type="button" disabled={!sourceVersion?.playbackUrl} onClick={() => playFrom(section)} className="rounded-full border border-hairstrong px-2 py-1 text-[9px] font-semibold text-brandindigo hover:text-white disabled:text-lavdim">
+                    <button type="button" disabled={!sourceVersion?.playbackUrl} onClick={() => playFrom(section)} className="rounded-full border border-d9hair px-2 py-1 text-[9px] font-semibold text-d9ac hover:text-d9ink disabled:text-d9mu">
                       ▶ {formatLyricLiftTimestamp(section.startMs)}
                     </button>
-                    {section.needsReview && <span className="rounded-full bg-amber-400/10 px-2 py-1 text-[8px] font-semibold uppercase tracking-[.08em] text-amber-200">Check this</span>}
-                    {section.repeatOfSectionId && <span className="rounded-full bg-brandindigo/10 px-2 py-1 text-[8px] font-semibold text-brandindigo">↺ linked repeat</span>}
+                    {section.needsReview && <span className="rounded-full border border-amber-400/70 bg-amber-400/10 px-2 py-1 text-[8px] font-semibold uppercase tracking-[.08em] text-amber-400">Check this</span>}
+                    {section.repeatOfSectionId && <span className="rounded-full border border-d9hair px-2 py-1 text-[8px] font-semibold text-d9mu">↺ linked repeat</span>}
                   </div>
-                  <span className="text-[9px] text-lavdim">{savingIds.has(section.id) ? 'Saving…' : lyricLiftSectionLabel(section)}</span>
+                  <span className="text-[9px] text-d9mu">{savingIds.has(section.id) ? 'Saving…' : lyricLiftSectionLabel(section)}</span>
                 </div>
 
                 <div className="mt-3 grid gap-2 sm:grid-cols-[160px_1fr]">
                   <div>
-                    <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-lavdim">
+                    <label className="text-[9px] font-semibold uppercase tracking-[.1em] text-d9mu">
                       Section
                       <select
                         value={section.blockType}
@@ -297,7 +330,7 @@ export function LyricLiftPanel({
                           updateLocal(section.id, { blockType, customLabel: blockType === 'custom' ? 'Section' : null, repeatOfSectionId: null })
                           void saveSection(section.id, { blockType })
                         }}
-                        className="mt-1.5 w-full rounded-[8px] border border-hairstrong bg-card px-2 py-2 text-[11px] normal-case tracking-normal text-white outline-none"
+                        className="mt-1.5 w-full rounded-[8px] border border-d9hair bg-d9bg px-2 py-2 text-[11px] normal-case tracking-normal text-d9ink outline-none"
                       >
                         {LYRIC_LIFT_BLOCK_TYPES.map(type => <option key={type} value={type}>{TYPE_LABELS[type]}</option>)}
                       </select>
@@ -309,12 +342,12 @@ export function LyricLiftPanel({
                         aria-label="Custom section name"
                         onChange={event => updateLocal(section.id, { customLabel: event.target.value })}
                         onBlur={() => void saveSection(section.id, { customLabel: section.customLabel?.trim() || 'Section' })}
-                        className="mt-2 w-full rounded-[8px] border border-hairstrong bg-card px-2 py-2 text-[11px] text-white outline-none"
+                        className="mt-2 w-full rounded-[8px] border border-d9hair bg-d9bg px-2 py-2 text-[11px] text-d9ink outline-none"
                       />
                     )}
                     <div className="mt-3 flex items-center gap-3">
-                      <button type="button" disabled={index === 0 || busy} onClick={() => void move(section.id, -1)} className="text-[9px] text-lavdim hover:text-white disabled:opacity-25">↑ Earlier</button>
-                      <button type="button" disabled={index === draftSections.length - 1 || busy} onClick={() => void move(section.id, 1)} className="text-[9px] text-lavdim hover:text-white disabled:opacity-25">↓ Later</button>
+                      <button type="button" disabled={index === 0 || busy} onClick={() => void move(section.id, -1)} className="text-[9px] text-d9mu hover:text-d9ink disabled:opacity-25">↑ Earlier</button>
+                      <button type="button" disabled={index === draftSections.length - 1 || busy} onClick={() => void move(section.id, 1)} className="text-[9px] text-d9mu hover:text-d9ink disabled:opacity-25">↓ Later</button>
                     </div>
                   </div>
                   <textarea
@@ -329,15 +362,15 @@ export function LyricLiftPanel({
                       repeatOfSectionId: null,
                     })}
                     onBlur={() => void saveSection(section.id, { text: section.text })}
-                    className="w-full resize-y rounded-[9px] border border-hairstrong bg-card px-3 py-2 text-[12px] leading-5 text-white outline-none focus:border-brandindigo disabled:opacity-60"
+                    className="w-full resize-y rounded-[9px] border border-dashed border-d9hair bg-d9bg px-3 py-2 text-[12px] leading-5 text-d9ink outline-none focus:border-d9ink disabled:opacity-60"
                   />
                 </div>
               </article>
             ))}
           </div>
 
-          <div className="mt-4 rounded-[10px] border border-hair bg-card2/60 px-3 py-3">
-            <p className="text-[10px] leading-5 text-lavdim">
+          <div className="mt-4 rounded-[4px] border border-d9hair bg-d9sf/60 px-3 py-3">
+            <p className="text-[10px] leading-5 text-d9mu">
               {hasExistingLyrics
                 ? 'Your current lyrics stay exactly where they are. These sections will be added after them.'
                 : 'These will become the song’s first Lyric Blocks.'}{' '}
@@ -347,7 +380,7 @@ export function LyricLiftPanel({
               type="button"
               disabled={busy || savingIds.size > 0 || includedCount === 0}
               onClick={() => void applyDraft()}
-              className="mt-3 rounded-[9px] border border-brandindigo/60 bg-brandindigo/15 px-4 py-2 text-[11px] font-semibold text-white hover:bg-brandindigo/25 disabled:opacity-40"
+              className="mt-3 rounded-[9px] bg-d9ink px-4 py-2 text-[11px] font-semibold text-d9bg disabled:opacity-40"
             >
               {busy ? 'Adding…' : `Add ${includedCount} ${includedCount === 1 ? 'section' : 'sections'} to Lyric Blocks`}
             </button>
@@ -355,7 +388,7 @@ export function LyricLiftPanel({
         </>
       )}
 
-      {error && <p role="alert" className="mt-3 text-[10px] leading-5 text-red-300">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-[10px] leading-5 text-rose-300">{error}</p>}
     </section>
   )
 }

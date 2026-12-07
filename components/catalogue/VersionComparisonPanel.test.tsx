@@ -93,11 +93,11 @@ describe('VersionComparisonPanel', () => {
         refreshToken={0}
       />
     )
-    expect(markup).toContain('rounded-full bg-brandindigo')
+    expect(markup).toContain('rounded-full bg-d9ac')
     expect(markup).not.toContain('animate-pulse')
   })
 
-  it('renders the structurally-distinct pulsing rest state, with no indigo fill, when the active take has no peaks yet', () => {
+  it('renders the structurally-distinct pulsing rest state, with no doing-accent fill, when the active take has no peaks yet', () => {
     const markup = renderToStaticMarkup(
       <VersionComparisonPanel
         workId="work-1"
@@ -110,8 +110,8 @@ describe('VersionComparisonPanel', () => {
       />
     )
     expect(markup).toContain('animate-pulse')
-    expect(markup).toContain('bg-lavdim/20')
-    expect(markup).not.toContain('rounded-full bg-brandindigo')
+    expect(markup).toContain('bg-d9mu/20')
+    expect(markup).not.toContain('rounded-full bg-d9ac')
   })
 
   it('renders all four speed steps with only 1× pressed on first render', () => {
@@ -137,6 +137,28 @@ describe('VersionComparisonPanel', () => {
     const pressedButtons = speedButtons.filter(chunk => chunk.includes('aria-pressed="true"'))
     expect(pressedButtons).toHaveLength(1)
     expect(pressedButtons[0]).toContain('>1×</button>')
+  })
+
+  it('keeps side A, side B and the listening side separable without a second accent', () => {
+    const markup = renderToStaticMarkup(
+      <VersionComparisonPanel
+        workId="work-1"
+        versions={versions}
+        initialComments={{}}
+        onClose={() => undefined}
+        onActivity={() => undefined}
+        onCommentChanged={() => undefined}
+        refreshToken={0}
+      />
+    )
+    // Side A and side B are named explicitly and never carry an accent of
+    // their own — only whichever side is "Listening" takes the doing
+    // accent (d9ac), and the people accent never appears in this panel.
+    expect(markup).toContain('Side A')
+    expect(markup).toContain('Side B')
+    expect(markup).toContain('Listening')
+    expect(markup).toContain('border-d9ac')
+    expect(markup).not.toContain('d9ac2')
   })
 
   it('contains no raw hex colour', () => {
