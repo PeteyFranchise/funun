@@ -165,3 +165,19 @@ Also note the done-criterion *"tolerates the migration not being applied yet"*
 (`:24`) is now stale in its premise — 260 and 261 **are** applied as of
 2026-12-06. The tolerance is still worth keeping for local/preview databases, but
 it is no longer describing production.
+
+## 7. The cross-plan handoff rule, earned the hard way
+
+**2026-12-07.** 42-10 wrote *"the realtime event is 42-13's"*; 42-13 added only a
+listener. Both plans passed their own done-criteria. The feature between them did
+not exist, and `typecheck:strict`, `lint --max-warnings=0` and 9440 tests were all
+green over it.
+
+**Binding from now on:** no event is complete unless its plan names **producer →
+transport → payload validation → meaningful consumer effect → verification**. A
+cross-plan deferral needs a reciprocal entry on both sides; `deferred_by` without
+`accepted_by` is an orphan.
+
+Worth building later: a contract test requiring every registered event name to have
+at least one send site, a payload validator, and at least one effectful consumer
+branch. Supplementary evidence, not a replacement for behavioural testing.
