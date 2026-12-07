@@ -41,4 +41,19 @@ describe('ProducerHandoffTimeline', () => {
   it('contains no raw hex colour', () => {
     expect(renderToStaticMarkup(<ProducerHandoffTimeline items={[item]} onCompare={() => undefined} />)).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })
+
+  it('names the sender/recipient identity in the people accent, matching room-stream\'s roster/sheet treatment (42-22, D-27)', () => {
+    const markup = renderToStaticMarkup(<ProducerHandoffTimeline items={[item]} onCompare={() => undefined} />)
+    const identityLine = markup.match(/<h3[^>]*>[^<]*<\/h3>/)?.[0] ?? ''
+    expect(identityLine).toContain('text-d9ac2')
+    expect(identityLine).toContain('Maya')
+    expect(identityLine).toContain('Marcus')
+  })
+
+  it('keeps the handoff event itself muted, not an accent — producer_handoff is outside room-stream\'s people-kind set', () => {
+    const markup = renderToStaticMarkup(<ProducerHandoffTimeline items={[item]} onCompare={() => undefined} />)
+    const eyebrow = markup.match(/<p class="[^"]*">Producer handoff[^<]*<\/p>/)?.[0] ?? ''
+    expect(eyebrow).toContain('text-d9mu')
+    expect(eyebrow).not.toContain('text-d9ac2')
+  })
 })
