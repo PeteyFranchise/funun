@@ -20,12 +20,15 @@ import type { GuidingLineStep } from '@/lib/catalogue/guiding-line'
 // parent (plan 12's page) is the one that persists it and recomputes the
 // snapshot passed back in on the next render.
 //
-// The row spends a gradient-tinted BORDER and a very faint gradient
-// WASH here — never the full `bg-grad` gradient, which is this surface's
-// single spend and belongs to ComposerCard's empty-state primary action
-// (or, on a non-empty song, to whatever the page's own primary CTA is).
-// Reusing `bg-grad` here would double-spend the budget the composer
-// already accounted for.
+// d9 ROLE MAPPING (42-24, reusing 42-21's table in TimedTrackPlayer.tsx's
+// header): under Decision 3 there are no gradients, app-wide — this row
+// previously spent a two-colour gradient wash as its background (the
+// predecessor to this comment described it as a deliberate "border tint
+// and wash, never the full gradient"; that whole budget is retired now,
+// not just the full spend). The row is a plain surface
+// (border-d9hair/bg-d9sf) and the step's one action is ink inversion
+// (bg-d9ink/text-d9bg) — d9's own primary-button treatment — rather than
+// an accent fill. No gradient remains anywhere in this file.
 
 export type GuidingLineProps = {
   step: GuidingLineStep | null
@@ -39,23 +42,23 @@ export function GuidingLine({ step, onDoIt, onDismiss }: GuidingLineProps) {
   if (!step) return null
 
   return (
-    <div className="relative mt-2 flex flex-col gap-[8px] rounded-[10px] border border-brandindigo/30 bg-gradient-to-r from-brandindigo/10 to-brandfuchsia/5 px-[14px] py-[13px]">
+    <div className="relative mt-2 flex flex-col gap-[8px] rounded-[10px] border border-d9hair bg-d9sf px-[14px] py-[13px]">
       <button
         type="button"
         onClick={() => onDismiss(step)}
         aria-label="Dismiss"
         title="Dismiss"
-        className="absolute right-[12px] top-[12px] border-0 bg-transparent p-0 text-[12px] text-lavdim hover:text-white"
+        className="absolute right-[12px] top-[12px] border-0 bg-transparent p-0 text-[12px] text-d9mu hover:text-d9ink"
       >
         ✕
       </button>
-      <p className="flex items-center gap-2 pr-6 text-[12.5px] font-bold text-white">
+      <p className="flex items-center gap-2 pr-6 text-[12.5px] font-bold text-d9ink">
         <span aria-hidden="true">💡</span> {step.headline}
       </p>
       <button
         type="button"
         onClick={() => onDoIt(step)}
-        className="self-start rounded-[8px] border border-brandindigo/45 bg-brandindigo/[.12] px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-brandindigo/[.22]"
+        className="self-start rounded-[8px] bg-d9ink px-3 py-1.5 text-[11px] font-bold text-d9bg transition-colors hover:opacity-90"
       >
         {step.actionLabel} →
       </button>

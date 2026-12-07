@@ -78,4 +78,32 @@ describe('SingerPicker', () => {
     expect(markup).toContain('The direction “A gospel choir” stays with this section')
     expect(markup).toContain('Save performers')
   })
+
+  it('renders candidate names in the people accent (d9ac2), matching WorkRoster', () => {
+    const markup = renderToStaticMarkup(
+      <SingerPicker
+        candidates={candidates}
+        currentPerformers={[]}
+        currentDirection={null}
+        onSavePerformers={noop}
+        onSaveDirection={noop}
+        onCancel={() => undefined}
+      />
+    )
+    expect(markup).toMatch(/text-d9ac2/)
+  })
+
+  it('contains none of the pre-d9 tokens this re-skin retires, and no gradient', () => {
+    const markup = renderToStaticMarkup(
+      <SingerPicker
+        candidates={candidates}
+        currentPerformers={[]}
+        currentDirection={null}
+        onSavePerformers={noop}
+        onSaveDirection={noop}
+        onCancel={() => undefined}
+      />
+    )
+    expect(markup).not.toMatch(/brandindigo|brandfuchsia|lavdim|bg-card\b|text-lav\b|border-hair\b|bg-grad\b|bg-gradient|var\(--grad/)
+  })
 })

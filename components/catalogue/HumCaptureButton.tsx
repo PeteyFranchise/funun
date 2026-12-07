@@ -29,6 +29,15 @@ import type { WorkVersion } from '@/types/catalogue'
 // Presentational beyond the recorder itself — the parent decides what
 // happens with the created WorkVersion (`onCaptured`); this component
 // posts the take and hands the result back, nothing more.
+//
+// d9 ROLE MAPPING (42-24, reusing 42-21's table in TimedTrackPlayer.tsx's
+// header): the mic is the DOING accent (d9ac) — D-27 is explicit that
+// `--ac` marks the thing that makes sound, and d9's own composer mic
+// (RoomComposer.tsx, 34px circle) is filled with it. The idle/recording
+// states both use d9ac (matching RecordOverBeatStudio.tsx's identical
+// choice, 42-21) — the icon and label carry the state distinction, not
+// a colour swap. The one gradient this component spent on the record
+// circle is retired under Decision 3.
 
 export type HumCaptureButtonProps = {
   workId: string
@@ -214,8 +223,8 @@ export function HumCaptureButton({
 
   if (error) {
     return (
-      <div className="rounded-[10px] border border-hair bg-card2 px-[13px] py-[11px] text-center text-[12px]">
-        <p className="text-lavdim">{error}</p>
+      <div className="rounded-[10px] border border-d9hair bg-d9sf px-[13px] py-[11px] text-center text-[12px]">
+        <p className="text-d9mu">{error}</p>
       </div>
     )
   }
@@ -224,14 +233,14 @@ export function HumCaptureButton({
     <div className="flex flex-col items-center gap-[10px]">
       <div className="relative grid place-items-center">
         {recording && (
-          <span aria-hidden="true" className="absolute h-24 w-24 rounded-full border-2 border-brandfuchsia/50 animate-ping" />
+          <span aria-hidden="true" className="absolute h-24 w-24 rounded-full border-2 border-d9ac/50 animate-ping" />
         )}
         <button
           type="button"
           onClick={recording ? stopRecording : startRecording}
           disabled={saving}
           aria-label={recording ? 'Stop recording' : 'Record'}
-          className="relative flex h-24 w-24 items-center justify-center rounded-full bg-grad text-[34px] text-white shadow-cta disabled:opacity-60"
+          className="relative flex h-24 w-24 items-center justify-center rounded-full bg-d9ac text-[34px] text-d9bg shadow-cta disabled:opacity-60"
         >
           🎙
         </button>
@@ -239,18 +248,18 @@ export function HumCaptureButton({
       {recording && (
         <div aria-hidden="true" className="flex h-[22px] items-end gap-[3px]">
           {[8, 15, 22, 12, 25, 16, 23, 10, 19, 13, 7].map((h, i) => (
-            <span key={i} className="w-[3px] rounded-full bg-brandindigo/80 animate-pulse" style={{ height: h }} />
+            <span key={i} className="w-[3px] rounded-full bg-d9ac/80 animate-pulse" style={{ height: h }} />
           ))}
         </div>
       )}
-      <p className="text-[11px] text-lavdim">
+      <p className="text-[11px] text-d9mu">
         {saving ? 'Saving…' : recording ? `recording · ${formatElapsed(elapsedSeconds)}` : 'tap to record · 0:00'}
       </p>
       {recording && (
         <button
           type="button"
           onClick={cancelRecording}
-          className="border-0 bg-transparent p-0 text-[11px] text-lavdim underline hover:text-white"
+          className="border-0 bg-transparent p-0 text-[11px] text-d9mu underline hover:text-d9ink"
         >
           Cancel
         </button>

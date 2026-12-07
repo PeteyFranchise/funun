@@ -34,21 +34,23 @@ describe('GuidingLine', () => {
     expect(markup).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
   })
 
-  it('never spends the full two-stop brand gradient — only a border/wash tint', () => {
+  it('spends no gradient at all — not even the border/wash tint this row used to carry', () => {
     const markup = renderToStaticMarkup(<GuidingLine step={mockStep} onDoIt={noop} onDismiss={noop} />)
-    // Word-boundary match: "bg-gradient-to-r" (the faint wash) must not be
-    // mistaken for "bg-grad" (the primary action's single spent gradient).
-    expect(markup).not.toMatch(/\bbg-grad\b(?!ient)/)
-    // The opaque two-stop pair (no opacity modifier) is the same gradient
-    // this test's name has always claimed to reject — the negative
-    // lookahead on the slash keeps the container's `from-brandindigo/10`
-    // wash passing while still catching the full-saturation spend.
-    expect(markup).not.toMatch(/from-brandindigo(?!\/)/)
+    // Decision 3 (no gradients) retired the gradient wash entirely, not
+    // just the full-saturation `bg-grad` spend — the row is a plain
+    // surface now, with no gradient class of any kind remaining.
+    expect(markup).not.toMatch(/bg-grad|bg-gradient|from-brandindigo|to-brandfuchsia/)
   })
 
-  it('still carries the tinted wash on the container', () => {
+  it('renders the step action as the ink-inverted primary, matching d9\'s own primary button', () => {
     const markup = renderToStaticMarkup(<GuidingLine step={mockStep} onDoIt={noop} onDismiss={noop} />)
-    expect(markup).toMatch(/from-brandindigo\/10/)
+    expect(markup).toMatch(/bg-d9ink/)
+    expect(markup).toMatch(/text-d9bg/)
+  })
+
+  it('contains none of the pre-d9 tokens this re-skin retires', () => {
+    const markup = renderToStaticMarkup(<GuidingLine step={mockStep} onDoIt={noop} onDismiss={noop} />)
+    expect(markup).not.toMatch(/brandindigo|brandfuchsia|lavdim|bg-card|text-lav\b|border-hair\b|bg-grad|var\(--grad/)
   })
 
   it('contains no retired-lavender literal', () => {
