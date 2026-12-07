@@ -92,3 +92,72 @@ None — no new surface was introduced; the document is itself the required miti
 awaiting approval.
 
 ## Self-Check: PASSED
+
+---
+
+## TASK 2 — CHECKPOINT VERDICT: **DEFER** (2026-12-07)
+
+Owner routed the D-31 gate to Codex. Ruling archived as
+`CODEX-{PROMPT,RESPONSE}-261207-splits-tab-rights-gate.md`.
+
+**The Splits tab is deferred out of Phase 42. Plan 42-20 does not execute.**
+
+Codex's own framing, which matters for the record: *"The rights review was a real
+gate, so 'defer' is a valid outcome — not a failure to honor D-31."* Research
+originally recommended no Splits tab; D-31 overruled that **conditional on this
+review**; the review was performed and its finding supports the original
+recommendation. The condition was honoured, not bypassed.
+
+Grounds: a thin tab duplicates `WorkRoster.tsx:507-530`'s existing Split sheet
+section while inheriting incomplete data, and the one thing it could uniquely add —
+accurate full-lifecycle status — needs a new rights-sensitive read model, which is
+not presentation-only work.
+
+## THE GATE FOUND A LIVE MONEY DEFECT, AND IT IS NOT THE HEADER CHIP
+
+The rights read found that the header can say `Splits: none` on a signed song. The
+Codex review found the same narrow read also falsifies **WorkRoster membership and
+the GuidingLine nudge**, which is materially worse. Every link verified against
+source:
+
+| link | evidence |
+|---|---|
+| narrow filter | `lib/catalogue/splits-io.ts:64` — `.in('status', LIVING_DRAFT_STATUSES)` |
+| the constant | `lib/split-sheets/lifecycle.ts:49` — `['draft','countered']` |
+| **absence becomes emptiness** | `app/(artist)/vault/works/[workId]/page.tsx:485-486` — `splitsSheet?.parties.map(...) ?? []` |
+| empty list feeds the nudge | same file `:813` |
+| **empty means EVERYONE is missing** | `lib/catalogue/splits.ts:228-230` — `!parties.some(...)` is unconditionally true against an empty array |
+
+**Consequence:** on a song whose split sheet is **executed**, the product tells the
+songwriter their co-writers are missing from it, offers an action to add them, the
+promotion route then refuses because no living draft exists — and the false prompt
+burns the once-per-contributor nudge cadence, which can suppress a later legitimate
+one.
+
+`?? []` is the whole defect: an absence coerced into a value. Same shape as
+migration 233's NULL-disarmed guard and migration 174's helpers answering "no" to
+every cross-user question. The code runs cleanly and the answer is wrong.
+
+## NOT FIXED HERE — deliberately
+
+Codex's remediation guidance, recorded so it is not re-derived:
+
+- **Do NOT widen `loadWorkSplits()`.** It is a living-draft accessor used by
+  writer-promotion and membership **write** paths; widening changes every caller's
+  contract. Add a **sibling read-only accessor**.
+- It must distinguish: no linked sheet · a living draft with authoritative parties ·
+  a non-living sheet whose status is known · party details unavailable to this
+  viewer · a query failure. Typed status, never a loose string. Fail closed.
+  **Never turn an error or restricted result into `none`.**
+- **`work_id` is indexed but NOT unique** — a work may hold an executed original
+  plus a newer amendment draft, and one scalar "latest status" erases a truth.
+- **Frozen-sheet party identities need their own rights decision.** Migration 137
+  authorized the work-member service read for the living draft only.
+- Honest labels with today's accessor: `Working split sheet: Draft`. When null,
+  **omit the chip**. Never `Splits: none`, `No sheet yet`, `Draft`, or `No writers
+  on the sheet`.
+- Nudge cadence detail: third-party prompts fire once per contributor per work; the
+  owner's first-person "add yourself" prompt is **intentionally exempt** and
+  persists until resolved or dismissed.
+
+**Phase 42 closeout is NO-GO** until this is resolved or explicitly owner-accepted.
