@@ -107,3 +107,42 @@ These are recorded OPEN. None are resolved by this plan.
 column this phase introduces may be unexercised at runtime if the plan does not populate these
 headers. `42-14-PLAN.md` carries the task that verifies this directly and implements graceful-
 null behaviour if the headers are absent. Not resolved here.
+
+---
+
+## RULING 2026-12-06 — Phase 42 keeps 256–261, and why the preflight missed the clash
+
+**42-01's claimant scan was wrong.** It searched for a claimant on numbers ≥256, found Phase 50.5's
+*unnumbered* contract migration, recorded "the only named claimant does not hold 256", and stopped.
+But `50.5C2-DECOMPOSITION.md` separately assigned **256 to C2a, 257 to C2b and 258 to C2c** — three
+numbers, in a file the scan had read. **Stopping at the first claimant is the defect.**
+
+`42-08` Task 1 caught it, which is what that blocking checkpoint exists for. Nothing was applied.
+
+**Owner deferred the decision to Codex, which ruled Phase 42 keeps 256–261**, on Phase 50.5's own
+stated rule: *"Numbers are allocated at merge time against the production ceiling, never reserved
+ahead."* That rule had already shifted C2a twice (254→255, then 255→256); this is the third time.
+Phase 42 had written six files and six test suites; 50.5 had a plan entry and no artifact.
+
+Prompt and ruling: `.planning/reviews/CODEX-PROMPT-261206-migration-256-collision.md` and
+`CODEX-RESPONSE-261206-migration-256-collision.md`.
+
+**262 is NOT reserved for anyone.** Codex was explicit: do not replace one speculative contiguous
+reservation with another. C2a/C2b/C2c allocate at implementation.
+
+### Full claimant inventory, rerun 2026-12-06 — every claimant per number, not the first
+
+| number | live claimants |
+|---|---|
+| 256 | Phase 42 only (`42-05`). `STATE.md`'s 2026-12-01 entry is superseded in place. |
+| 257 | Phase 42 only (`42-05`) |
+| 258 | Phase 42 only (`42-06`) |
+| 259 | Phase 42 only (`42-06`) |
+| 260 | Phase 42 only (`42-07`) |
+| 261 | Phase 42 only (`42-07`) |
+
+Phase 50.5's remaining mentions are historical shift-notes and supersession banners, kept
+deliberately — Codex directed that history be bannered, not rewritten.
+
+**This clears 42-08 Task 1 to resume.** It does NOT authorise applying anything: the ruling says so
+in its own words, and the apply is the owner's, at Tasks 2 and 3.
