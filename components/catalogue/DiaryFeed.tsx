@@ -27,7 +27,36 @@ import type { DiaryAccent, DiaryEntryView } from '@/lib/catalogue/diary'
 // Accent COLOUR comes from each entry's own `accent` field
 // (DIARY_KIND_ACCENT, decided in plan 04) — this file only translates
 // those token names into Tailwind classes; it does not re-decide which
-// kind gets which accent.
+// kind gets which accent. `lib/catalogue/diary.ts` and `DIARY_KIND_ACCENT`
+// itself are UNTOUCHED by this re-skin (42-23) — only the translation
+// below, from accent NAME to d9 Tailwind class, changed.
+//
+// d9 ROLE MAPPING (42-23, reusing 42-21's table in TimedTrackPlayer.tsx's
+// header and D-27's semantic split in `lib/catalogue/room-stream.ts`):
+//   brandindigo (version, comment, producer_handoff, producer_mix_returned)
+//     -> d9ac, the DOING accent — a version makes sound.
+//   emerald-400 (roster, producer_handoff_received, producer_mix_reviewed)
+//     -> d9ac2, the PEOPLE accent — these are all about a person.
+//   money (sheet) -> d9ac2, the PEOPLE accent. THIS IS THE ONE THAT
+//     MATTERS: `money` is the token Decision 4 of
+//     .planning/deliberations/2026-12-05-d9-becomes-the-app-palette.md
+//     retires app-wide, and `DIARY_KIND_ACCENT.sheet` still points at it
+//     (diary.ts:104) — a sheet row is a people fact (who's on the split),
+//     not a money fact, so it takes the people accent here rather than
+//     surviving as a stray `text-money`/`bg-money` class. The retirement
+//     itself (renaming `DIARY_KIND_ACCENT.sheet` to a non-`money` name) is
+//     Phase 42.1's job across all 24 files that reference it — this
+//     translation layer is the room-scoped fix for THIS file only.
+//   blue-400 (ai_entry) -> kept as its own blue, distinct from both d9
+//     accents. An AI entry is a provenance fact, not playback and not a
+//     person's content, so it must not read as either.
+//   lavdim (the five neutral kinds) -> d9mu, the muted token.
+// `lib/catalogue/room-stream.ts`'s `resolveD9Accent()` (D-27) draws the
+// same version-is-doing / roster-and-sheet-are-people line for the Room
+// tab's stream — see its header for the fuller rationale and the explicit
+// note that Phase 42.1 deletes that parallel map once `DIARY_KIND_ACCENT`
+// itself can point at the canonical names directly. This duplication (two
+// maps agreeing on one semantic) is a stated transition, not an accident.
 //
 // THE DIARY STAYS CLEAN (sketch 005-C): no re-author button, no splits
 // prompt, no warning lives on a row here. Nudges live in GuidingLine,
@@ -119,19 +148,19 @@ function formatDuration(seconds: number | null | undefined): string {
 // ─── Accent token → Tailwind class translation only (never a re-decision) ─
 
 const ACCENT_TEXT_CLASS: Record<DiaryAccent, string> = {
-  brandindigo: 'text-brandindigo',
-  money: 'text-money',
-  'emerald-400': 'text-emerald-400',
+  brandindigo: 'text-d9ac',
+  money: 'text-d9ac2',
+  'emerald-400': 'text-d9ac2',
   'blue-400': 'text-blue-400',
-  lavdim: 'text-lavdim',
+  lavdim: 'text-d9mu',
 }
 
 const ACCENT_CHIP_CLASS: Record<DiaryAccent, string> = {
-  brandindigo: 'bg-brandindigo/10 text-brandindigo',
-  money: 'bg-money/10 text-money',
-  'emerald-400': 'bg-emerald-400/10 text-emerald-400',
+  brandindigo: 'bg-d9ac/10 text-d9ac',
+  money: 'bg-d9ac2/10 text-d9ac2',
+  'emerald-400': 'bg-d9ac2/10 text-d9ac2',
   'blue-400': 'bg-blue-400/10 text-blue-400',
-  lavdim: 'bg-lav/[.08] text-lav',
+  lavdim: 'bg-d9mu/10 text-d9mu',
 }
 
 function railChipLabel(entry: DiaryFeedEntry): string {
@@ -153,7 +182,7 @@ function VersionPlayback({ entry }: { entry: DiaryFeedEntry }) {
     <div className="mt-[6px]">
       <button
         type="button"
-        className="rounded-[9px] border border-hairstrong bg-lav/[.06] px-[10px] py-[5px] text-[11px] font-semibold text-lav hover:text-white"
+        className="rounded-[9px] border border-d9hair bg-d9sf px-[10px] py-[5px] text-[11px] font-semibold text-d9ink hover:border-d9ac hover:text-d9ac"
       >
         ▶ {formatDuration(entry.playbackDurationSeconds)}
       </button>
@@ -164,11 +193,11 @@ function VersionPlayback({ entry }: { entry: DiaryFeedEntry }) {
 function ProducerHandoffDownloads({ entry }: { entry: DiaryFeedEntry }) {
   if (entry.kind !== 'producer_handoff' || !entry.handoff) return null
   return (
-    <div className="mt-[7px] rounded-[9px] border border-brandindigo/25 bg-brandindigo/[.04] p-2.5">
-      {entry.handoff.note && <p className="mb-2 whitespace-pre-wrap text-[11px] leading-5 text-lav">“{entry.handoff.note}”</p>}
+    <div className="mt-[7px] rounded-[9px] border border-d9ac/25 bg-d9ac/[.04] p-2.5">
+      {entry.handoff.note && <p className="mb-2 whitespace-pre-wrap text-[11px] leading-5 text-d9ink">“{entry.handoff.note}”</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {entry.handoff.roughUrl && <a href={entry.handoff.roughUrl} className="rounded-[8px] border border-hairstrong bg-card2 px-2.5 py-1.5 text-[10px] font-semibold text-white hover:border-brandindigo">↓ Rough mix</a>}
-        {entry.handoff.vocalUrl && <a href={entry.handoff.vocalUrl} className="rounded-[8px] border border-brandindigo/40 bg-brandindigo/10 px-2.5 py-1.5 text-[10px] font-semibold text-brandindigo hover:text-white">↓ Dry vocal · starts at 0:00</a>}
+        {entry.handoff.roughUrl && <a href={entry.handoff.roughUrl} className="rounded-[8px] border border-d9hair bg-d9sf px-2.5 py-1.5 text-[10px] font-semibold text-d9ink hover:border-d9ac">↓ Rough mix</a>}
+        {entry.handoff.vocalUrl && <a href={entry.handoff.vocalUrl} className="rounded-[8px] border border-d9ac/40 bg-d9ac/10 px-2.5 py-1.5 text-[10px] font-semibold text-d9ac hover:text-d9ink">↓ Dry vocal · starts at 0:00</a>}
       </div>
     </div>
   )
@@ -187,11 +216,11 @@ function NoteRemoveControl({ onRemove }: { onRemove: () => void }) {
     <div className="mt-[6px]">
       {confirming ? (
         <span className="text-[11px]">
-          <span className="text-lavdim">Remove note?</span>{' '}
+          <span className="text-d9mu">Remove note?</span>{' '}
           <button type="button" onClick={onRemove} className="font-semibold text-rose-400 hover:text-rose-300">
             Yes
           </button>{' '}
-          <button type="button" onClick={() => setConfirming(false)} className="text-lavdim hover:text-lav">
+          <button type="button" onClick={() => setConfirming(false)} className="text-d9mu hover:text-d9ink">
             Cancel
           </button>
         </span>
@@ -199,7 +228,7 @@ function NoteRemoveControl({ onRemove }: { onRemove: () => void }) {
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className="text-[11px] text-lavdim hover:text-rose-400"
+          className="text-[11px] text-d9mu hover:text-rose-400"
         >
           Remove
         </button>
@@ -212,12 +241,12 @@ function NoteRemoveControl({ onRemove }: { onRemove: () => void }) {
 
 function CompactRow({ entry, onRemoveNote }: { entry: DiaryFeedEntry; onRemoveNote?: (id: string) => void }) {
   return (
-    <div className="border-b border-hair py-[10px] last:border-none">
+    <div className="border-b border-d9hair py-[10px] last:border-none">
       <div className="flex items-start justify-between gap-[10px]">
-        <b className="text-[12px] text-lav">{entry.headline}</b>
-        <span className="whitespace-nowrap text-[11px] text-lavdim">{timeAgo(entry.date)}</span>
+        <b className="text-[12px] text-d9ink">{entry.headline}</b>
+        <span className="whitespace-nowrap text-[11px] text-d9mu">{timeAgo(entry.date)}</span>
       </div>
-      {entry.consequence && <p className="mt-[2px] text-[11px] text-lavdim">{entry.consequence}</p>}
+      {entry.consequence && <p className="mt-[2px] text-[11px] text-d9mu">{entry.consequence}</p>}
       <VersionPlayback entry={entry} />
       <ProducerHandoffDownloads entry={entry} />
       {entry.canRemove && onRemoveNote && <NoteRemoveControl onRemove={() => onRemoveNote(entry.id)} />}
@@ -243,14 +272,14 @@ function RailRow({
         <span className={`rounded-[8px] px-[9px] py-[3px] text-[11px] font-semibold ${accentClass}`}>
           {railChipLabel(entry)}
         </span>
-        {!isLast && <div className="w-px flex-1 bg-hair" />}
+        {!isLast && <div className="w-px flex-1 bg-d9hair" />}
       </div>
-      <div className="mb-[10px] flex-1 rounded-[12px] border border-hair bg-card px-[14px] py-[12px]">
+      <div className="mb-[10px] flex-1 rounded-[12px] border border-d9hair bg-d9sf px-[14px] py-[12px]">
         <div className="flex items-start justify-between gap-[10px]">
           <b className={`text-[12px] ${ACCENT_TEXT_CLASS[entry.accent]}`}>{entry.headline}</b>
-          <span className="whitespace-nowrap text-[11px] text-lavdim">{timeAgo(entry.date)}</span>
+          <span className="whitespace-nowrap text-[11px] text-d9mu">{timeAgo(entry.date)}</span>
         </div>
-        {entry.consequence && <p className="mt-[4px] text-[11px] text-lavdim">{entry.consequence}</p>}
+        {entry.consequence && <p className="mt-[4px] text-[11px] text-d9mu">{entry.consequence}</p>}
         <VersionPlayback entry={entry} />
         <ProducerHandoffDownloads entry={entry} />
         {entry.canRemove && onRemoveNote && <NoteRemoveControl onRemove={() => onRemoveNote(entry.id)} />}
@@ -295,7 +324,7 @@ function DiaryRows({
     )
   }
   return (
-    <div className="rounded-[12px] border border-hair bg-card px-[14px]">
+    <div className="rounded-[12px] border border-d9hair bg-d9sf px-[14px]">
       {entries.map(entry => (
         <CompactRow key={entry.id} entry={entry} onRemoveNote={onRemoveNote} />
       ))}
@@ -317,7 +346,7 @@ export function DiaryFeed({ entries, layout = 'compact', collapseAfter, onRemove
     // One quiet line — a brand-new song's page is already carrying the
     // composer's empty-state hero above, so this stays a footnote, not a
     // second pitch.
-    return <p className="text-[11px] text-lavdim">Nothing recorded yet — it fills in as you add to this song above.</p>
+    return <p className="text-[11px] text-d9mu">Nothing recorded yet — it fills in as you add to this song above.</p>
   }
 
   // Chrome (search + the collapse toggle) appears only once the diary is long
@@ -336,13 +365,13 @@ export function DiaryFeed({ entries, layout = 'compact', collapseAfter, onRemove
             onChange={event => setQuery(event.target.value)}
             aria-label="Search the diary"
             placeholder="Search updates — a name, a section…"
-            className="w-full rounded-[9px] border border-hair bg-card px-[11px] py-[7px] text-[12px] text-white/95 outline-none placeholder:text-lavdim"
+            className="w-full rounded-[9px] border border-d9hair bg-d9sf px-[11px] py-[7px] text-[12px] text-d9ink outline-none placeholder:text-d9mu"
           />
         </div>
       )}
 
       {normalizedQuery && filtered.length === 0 ? (
-        <p className="text-[11px] text-lavdim">No updates match “{query}”.</p>
+        <p className="text-[11px] text-d9mu">No updates match “{query}”.</p>
       ) : (
         <DiaryRows entries={visible} layout={layout} onRemoveNote={onRemoveNote} />
       )}
@@ -351,7 +380,7 @@ export function DiaryFeed({ entries, layout = 'compact', collapseAfter, onRemove
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="mt-[10px] text-[11px] font-semibold text-lav hover:text-white"
+          className="mt-[10px] text-[11px] font-semibold text-d9ink hover:opacity-70"
         >
           Show all {filtered.length} updates ↓
         </button>
@@ -360,7 +389,7 @@ export function DiaryFeed({ entries, layout = 'compact', collapseAfter, onRemove
         <button
           type="button"
           onClick={() => setExpanded(false)}
-          className="mt-[10px] text-[11px] font-semibold text-lavdim hover:text-lav"
+          className="mt-[10px] text-[11px] font-semibold text-d9mu hover:text-d9ink"
         >
           Show fewer ↑
         </button>
