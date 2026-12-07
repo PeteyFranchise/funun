@@ -36,6 +36,50 @@ import {
 // this plan's own `/api/works/[workId]/members/[memberId]/promote` (a
 // small addition alongside plan 05's route — see that file's header
 // comment) to promote an EXISTING member to writer.
+//
+// ─── d9 role mapping (42-22) ─────────────────────────────────────────
+// Reuses the role table from TimedTrackPlayer.tsx's header (42-21) rather
+// than re-deriving it. In this file: member names, the writer-badge (✍)
+// and the split-sheet writer chips take the people accent (d9ac2) — all
+// three identify a person or their authored standing. The "Pending —
+// hasn't signed up yet" flag takes the attention amber, SOLID (not
+// dashed) per the owner's 2026-12-06 rule — it is a condition the roster
+// found about that person's account, not a mode anyone switched on.
+// Section toggles (Who's on this song / Split sheet / Add a collaborator),
+// the "Mark as writer" and "+ Add yourself as a writer" actions, and every
+// other button/label get no accent — plain d9ink/d9mu — since they are
+// neither playback, nor another person's authored content, nor a modal
+// state. The three former-gradient primary actions (role-pick chip, Copy
+// invite link, the add-collaborator submit) become ink inversion.
+//
+// STATE WALK (T-42-111) — every state this component renders, and what
+// still distinguishes it after the re-skin:
+//   owner vs. member            — distinguished by BEHAVIOUR only, both
+//                                  before and after this pass: the owner's
+//                                  row never shows "Mark as writer" (that
+//                                  promotes a collaborator), and only the
+//                                  owner sees the self-add control in the
+//                                  split-sheet section. No colour ever
+//                                  carried this distinction, so giving every
+//                                  member name the same people accent does
+//                                  not erase a distinction the UI used to
+//                                  draw — there wasn't one to erase.
+//   on the sheet vs. not         — the writer-badge (✍) and the split-sheet
+//                                  chip render ONLY for writersOnSheet;
+//                                  everyone else simply lacks them. Unchanged
+//                                  by the re-skin; still structural, not a
+//                                  colour swap on the same element.
+//   present vs. pending          — the ONLY state that was colour-coded
+//                                  before (money/money2) and still is after
+//                                  (amber-400, solid): a pending invitee's
+//                                  badge stays visually distinct from a
+//                                  present member's plain name, and stays
+//                                  distinct from both d9 accents.
+//   performer badge (🎤)         — same as writer-badge: presence/absence,
+//                                  not colour, carries the fact.
+// None of these four facts render in the same colour as a different fact
+// after this pass, so the access/ownership line this component draws is
+// unchanged.
 
 export type WorkRosterMember = {
   /** work_members.id */
@@ -96,7 +140,7 @@ type PromoteResponse = { data?: { changed: boolean }; error?: string }
 type AddFormState = 'form' | 'sending' | 'done' | 'error'
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-hairstrong bg-card2 px-3 py-2 text-[13.5px] text-white placeholder:text-lavdim/60 transition focus:border-brandindigo focus:outline-none'
+  'w-full rounded-lg border border-d9hair bg-d9sf px-3 py-2 text-[13.5px] text-d9ink placeholder:text-d9mu/60 transition focus:border-d9ink focus:outline-none'
 
 // ─── Designation picker — captured at the moment a writer is added ──────
 // The DDEX/PRO role (Composer / Lyricist / both, plus the rarer arranger /
@@ -119,10 +163,10 @@ function DesignationPicker({
 }) {
   const [showMore, setShowMore] = useState(false)
   const chip =
-    'rounded-lg bg-grad px-3 py-1.5 text-[11.5px] font-semibold text-white hover:opacity-90 disabled:opacity-40'
+    'rounded-lg bg-d9ink px-3 py-1.5 text-[11.5px] font-semibold text-d9bg hover:opacity-90 disabled:opacity-40'
   return (
-    <div className="mt-2 rounded-[9px] border border-hair bg-card2 px-3 py-2.5">
-      <p className="text-[11.5px] font-semibold text-white">What did you write?</p>
+    <div className="mt-2 rounded-[9px] border border-d9hair bg-d9sf px-3 py-2.5">
+      <p className="text-[11.5px] font-semibold text-d9ink">What did you write?</p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {PRIMARY_WRITER_DESIGNATIONS.map(d => (
           <button key={d} type="button" disabled={busy} onClick={() => onPick(d)} className={chip}>
@@ -136,7 +180,7 @@ function DesignationPicker({
             </button>
           ))
         ) : (
-          <button type="button" onClick={() => setShowMore(true)} className="text-[11px] text-lavdim hover:text-lav">
+          <button type="button" onClick={() => setShowMore(true)} className="text-[11px] text-d9mu hover:text-d9ink">
             More roles…
           </button>
         )}
@@ -146,11 +190,11 @@ function DesignationPicker({
           type="button"
           disabled={busy}
           onClick={() => onPick(null)}
-          className="text-[11px] text-lavdim hover:text-lav disabled:opacity-40"
+          className="text-[11px] text-d9mu hover:text-d9ink disabled:opacity-40"
         >
           Skip — not sure yet
         </button>
-        <button type="button" onClick={onCancel} className="text-[11px] text-lavdim hover:text-lav">
+        <button type="button" onClick={onCancel} className="text-[11px] text-d9mu hover:text-d9ink">
           Cancel
         </button>
       </div>
@@ -339,7 +383,7 @@ export function WorkRoster({
   }
 
   return (
-    <div className="rounded-[12px] border border-hair bg-card px-4 py-3">
+    <div className="rounded-[12px] border border-d9hair bg-d9sf px-4 py-3">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="People and ownership">
         <button
           type="button"
@@ -348,8 +392,8 @@ export function WorkRoster({
           onClick={() => toggleSection('members')}
           className={`rounded-[9px] border px-3 py-2 text-[11.5px] font-semibold transition-colors ${
             openSection === 'members'
-              ? 'border-brandindigo bg-brandindigo/10 text-white'
-              : 'border-hairstrong bg-lav/[.04] text-lav hover:text-white'
+              ? 'border-d9ink bg-d9ink/10 text-d9ink'
+              : 'border-d9hair bg-d9ink/[.04] text-d9mu hover:text-d9ink'
           }`}
         >
           Who&apos;s on this song · {list.length} {openSection === 'members' ? '⌃' : '⌄'}
@@ -361,8 +405,8 @@ export function WorkRoster({
           onClick={() => toggleSection('splits')}
           className={`rounded-[9px] border px-3 py-2 text-[11.5px] font-semibold transition-colors ${
             openSection === 'splits'
-              ? 'border-brandindigo bg-brandindigo/10 text-white'
-              : 'border-hairstrong bg-lav/[.04] text-lav hover:text-white'
+              ? 'border-d9ink bg-d9ink/10 text-d9ink'
+              : 'border-d9hair bg-d9ink/[.04] text-d9mu hover:text-d9ink'
           }`}
         >
           Split sheet · {writersOnSheet.length === 0 ? 'Draft' : `${writersOnSheet.length} ${writersOnSheet.length === 1 ? 'writer' : 'writers'}`} {openSection === 'splits' ? '⌃' : '⌄'}
@@ -375,34 +419,34 @@ export function WorkRoster({
             onClick={() => toggleSection('add')}
             className={`rounded-[9px] border px-3 py-2 text-[11.5px] font-semibold transition-colors ${
               openSection === 'add'
-                ? 'border-brandindigo bg-brandindigo/10 text-white'
-                : 'border-hairstrong bg-lav/[.04] text-lav hover:text-white'
+                ? 'border-d9ink bg-d9ink/10 text-d9ink'
+                : 'border-d9hair bg-d9ink/[.04] text-d9mu hover:text-d9ink'
             }`}
           >
             Add a collaborator {openSection === 'add' ? '−' : '＋'}
           </button>
         )}
-        <span className="ml-auto text-[10px] text-lavdim">Room access and song ownership stay separate.</span>
+        <span className="ml-auto text-[10px] text-d9mu">Room access and song ownership stay separate.</span>
       </div>
 
       {/* ─── Grouping 1: membership — tier + status per person. ────────── */}
-      <section id="work-roster-members" hidden={openSection !== 'members'} className="mt-3 border-t border-hair pt-3">
+      <section id="work-roster-members" hidden={openSection !== 'members'} className="mt-3 border-t border-d9hair pt-3">
         <ul className="flex flex-col gap-2">
           {list.map(member => (
             <li
               key={member.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] border border-hair bg-card2 px-3 py-2 transition-colors hover:bg-lav/[.06]"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] border border-d9hair bg-d9sf px-3 py-2 transition-colors hover:bg-d9ink/[.06]"
             >
             <div className="flex min-w-0 items-center gap-2">
               <span
-                className={`grid h-[34px] w-[34px] flex-none place-items-center overflow-hidden rounded-full bg-lav/10 bg-cover bg-center text-[11px] font-bold text-lav${member.isPending ? ' opacity-55 grayscale' : ''}`}
+                className={`grid h-[34px] w-[34px] flex-none place-items-center overflow-hidden rounded-full bg-d9ink/10 bg-cover bg-center text-[11px] font-bold text-d9ac2${member.isPending ? ' opacity-55 grayscale' : ''}`}
                 style={member.avatarUrl ? { backgroundImage: `url('${member.avatarUrl}')` } : undefined}
                 aria-hidden="true"
               >
                 {!member.avatarUrl && initialsOf(member.name)}
               </span>
               <div className="flex min-w-0 items-center">
-                <span className="truncate text-[13px] font-semibold text-white">{member.name}</span>
+                <span className="truncate text-[13px] font-semibold text-d9ac2">{member.name}</span>
               </div>
             </div>
             <div className="ml-auto flex flex-none items-center gap-[6px]">
@@ -424,8 +468,10 @@ export function WorkRoster({
                 // claim bridge backfills work_members.user_id the moment
                 // they sign up — this state resolves itself with no
                 // manual reconciliation, so it is shown plainly rather
-                // than as an error or a stuck-looking spinner.
-                <span className="rounded-full border border-money/30 bg-money/10 px-2 py-0.5 text-[10px] font-bold text-money2">
+                // than as an error or a stuck-looking spinner. SOLID amber:
+                // a condition this roster found about the account, not a
+                // mode anyone toggled (owner, 2026-12-06).
+                <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-bold text-amber-400">
                   Pending — hasn&apos;t signed up yet
                 </span>
               )}
@@ -436,7 +482,7 @@ export function WorkRoster({
                 type="button"
                 onClick={() => setChoosingWriterFor(member.id)}
                 disabled={promotingId === member.id}
-                className="rounded-lg border border-hairstrong bg-lav/[.06] px-3 py-1.5 text-[11.5px] font-semibold text-lav hover:text-white disabled:opacity-40"
+                className="rounded-lg border border-d9hair bg-d9ink/[.06] px-3 py-1.5 text-[11.5px] font-semibold text-d9mu hover:text-d9ink disabled:opacity-40"
               >
                 {promotingId === member.id ? 'Promoting…' : 'Mark as writer'}
               </button>
@@ -459,24 +505,24 @@ export function WorkRoster({
       </section>
 
       {/* ─── Grouping 2: the living split sheet — a separate fact. ─────── */}
-      <section id="work-roster-splits" hidden={openSection !== 'splits'} className="mt-3 border-t border-hair pt-3">
-        <b className="text-[12px] text-white">On the split sheet</b>
-        <p className="mt-1 text-[11px] text-lavdim">
+      <section id="work-roster-splits" hidden={openSection !== 'splits'} className="mt-3 border-t border-d9hair pt-3">
+        <b className="text-[12px] text-d9ink">On the split sheet</b>
+        <p className="mt-1 text-[11px] text-d9mu">
           Being on the work means you can add to it. Being on the sheet means you own part of
           it — the two are different facts, on purpose.
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {writersOnSheet.length === 0 ? (
-            <span className="text-[11.5px] text-lavdim">No writers on the sheet yet.</span>
+            <span className="text-[11.5px] text-d9mu">No writers on the sheet yet.</span>
           ) : (
             writersOnSheet.map(w => (
               <span
                 key={w.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-hair bg-lav/[.08] px-[9px] py-1 text-[10px] font-bold text-lav"
+                className="inline-flex items-center gap-1.5 rounded-full border border-d9hair bg-d9ac2/[.08] px-[9px] py-1 text-[10px] font-bold text-d9ac2"
               >
                 {w.name}
                 {w.writerDesignation && (
-                  <span className="font-medium text-lavdim">· {WRITER_DESIGNATION_LABELS[w.writerDesignation]}</span>
+                  <span className="font-medium text-d9mu">· {WRITER_DESIGNATION_LABELS[w.writerDesignation]}</span>
                 )}
               </span>
             ))
@@ -501,18 +547,18 @@ export function WorkRoster({
                   type="button"
                   onClick={() => setChoosingWriterFor(ownerMember.id)}
                   disabled={promotingId === ownerMember.id}
-                  className="rounded-lg border border-hairstrong bg-lav/[.06] px-3 py-1.5 text-[12px] font-semibold text-lav hover:text-white disabled:opacity-40"
+                  className="rounded-lg border border-d9hair bg-d9ink/[.06] px-3 py-1.5 text-[12px] font-semibold text-d9mu hover:text-d9ink disabled:opacity-40"
                 >
                   {promotingId === ownerMember.id ? 'Adding…' : '+ Add yourself as a writer'}
                 </button>
-                <p className="mt-2 text-[11px] text-lavdim">
+                <p className="mt-2 text-[11px] text-d9mu">
                   You wrote this — put yourself on the split sheet. You&apos;ll hold the whole song
                   until other writers are added; then it splits equally between you, unless you
                   change it.
                 </p>
                 <div className="mt-2">
                   <LearnWhy label="What makes someone a writer?">
-                    <p className="text-[11px] text-lavdim">
+                    <p className="text-[11px] text-d9mu">
                       A writer is anyone who created the music or the lyrics — a composer, a
                       lyricist, or both. These are the people who own the song, not everyone who
                       helped make it. It&apos;s what your contracts, your PRO (ASCAP/BMI), and your
@@ -532,8 +578,8 @@ export function WorkRoster({
           first-name + email fields remain the fallback for someone genuinely
           new, matching the standalone quick-invite field shape. ───────── */}
       {canManage && (
-        <section id="work-roster-add" hidden={openSection !== 'add'} className="mt-3 border-t border-hair pt-3">
-          <b className="text-[12px] text-white">Add a collaborator</b>
+        <section id="work-roster-add" hidden={openSection !== 'add'} className="mt-3 border-t border-d9hair pt-3">
+          <b className="text-[12px] text-d9ink">Add a collaborator</b>
 
           {addState === 'done' ? (
             <div className="mt-2 space-y-3">
@@ -543,14 +589,14 @@ export function WorkRoster({
                 </p>
               ) : (
                 <>
-                  <p className="rounded-lg border border-hair bg-card2 p-3 text-[12.5px] text-lav">
+                  <p className="rounded-lg border border-d9hair bg-d9sf p-3 text-[12.5px] text-d9ink">
                     {inviteError
                       ? `Added as pending, but the invite could not be sent: ${inviteError}`
                       : 'Invite ready. Share this link if the email doesn’t land.'}
                   </p>
                   {inviteLink && (
                     <div>
-                      <label htmlFor="work-roster-invite-link" className="mb-1 block text-[11px] font-semibold text-lavdim">
+                      <label htmlFor="work-roster-invite-link" className="mb-1 block text-[11px] font-semibold text-d9mu">
                         Invite link
                       </label>
                       <input
@@ -572,7 +618,7 @@ export function WorkRoster({
                   <button
                     type="button"
                     onClick={handleCopyLink}
-                    className="rounded-lg bg-grad px-3 py-1.5 text-[12px] font-semibold text-white shadow-cta"
+                    className="rounded-lg bg-d9ink px-3 py-1.5 text-[12px] font-semibold text-d9bg shadow-cta"
                   >
                     {copied ? 'Copied ✓' : 'Copy invite link'}
                   </button>
@@ -580,7 +626,7 @@ export function WorkRoster({
                 <button
                   type="button"
                   onClick={resetAddForm}
-                  className="text-[12px] text-white/60 hover:text-white"
+                  className="text-[12px] text-d9mu hover:text-d9ink"
                 >
                   Add another
                 </button>
@@ -594,15 +640,15 @@ export function WorkRoster({
                 </p>
               )}
 
-              <div className="rounded-lg border border-hair bg-card2 p-3">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-lavdim">
+              <div className="rounded-lg border border-d9hair bg-d9sf p-3">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-d9mu">
                   Add from My Roster
                 </p>
                 {selectedCollaborator ? (
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-[13px] font-semibold text-white">{selectedCollaborator.name}</p>
-                      <p className="text-[11px] text-lavdim">
+                      <p className="text-[13px] font-semibold text-d9ac2">{selectedCollaborator.name}</p>
+                      <p className="text-[11px] text-d9mu">
                         {selectedCollaborator.claimed_by
                           ? 'Funūn member — access will be immediate'
                           : 'Not signed up yet — an invite will be sent'}
@@ -611,7 +657,7 @@ export function WorkRoster({
                     <button
                       type="button"
                       onClick={() => setSelectedCollaborator(null)}
-                      className="text-[11px] text-lavdim hover:text-white"
+                      className="text-[11px] text-d9mu hover:text-d9ink"
                     >
                       Choose someone else
                     </button>
@@ -628,11 +674,11 @@ export function WorkRoster({
 
               {!selectedCollaborator && (
                 <>
-                  <p className="text-center text-[11px] font-semibold uppercase tracking-wide text-lavdim">
+                  <p className="text-center text-[11px] font-semibold uppercase tracking-wide text-d9mu">
                     Or invite someone new
                   </p>
                   <div>
-                    <label htmlFor="work-roster-first-name" className="mb-1 block text-[11px] font-semibold text-lavdim">
+                    <label htmlFor="work-roster-first-name" className="mb-1 block text-[11px] font-semibold text-d9mu">
                       First name
                     </label>
                     <input
@@ -647,7 +693,7 @@ export function WorkRoster({
                   </div>
 
                   <div>
-                    <label htmlFor="work-roster-email" className="mb-1 block text-[11px] font-semibold text-lavdim">
+                    <label htmlFor="work-roster-email" className="mb-1 block text-[11px] font-semibold text-d9mu">
                       Email
                     </label>
                     <input
@@ -664,7 +710,7 @@ export function WorkRoster({
               )}
 
               <div>
-                <label htmlFor="work-roster-tier" className="mb-1 block text-[11px] font-semibold text-lavdim">
+                <label htmlFor="work-roster-tier" className="mb-1 block text-[11px] font-semibold text-d9mu">
                   Tier
                 </label>
                 <select
@@ -684,7 +730,7 @@ export function WorkRoster({
               <button
                 type="submit"
                 disabled={addState === 'sending'}
-                className="rounded-lg bg-grad px-3 py-1.5 text-[12px] font-semibold text-white shadow-cta disabled:opacity-40"
+                className="rounded-lg bg-d9ink px-3 py-1.5 text-[12px] font-semibold text-d9bg shadow-cta disabled:opacity-40"
               >
                 {addState === 'sending'
                   ? 'Adding…'
