@@ -10,6 +10,29 @@ import { studioNoteMatchesFilter } from '@/lib/catalogue/studio-notes'
 import { clearTextDraft, readTextDraft, writeTextDraft } from '@/lib/catalogue/local-drafts'
 import { MicroReactionBar } from './MicroReactionBar'
 
+// ─── d9 role mapping (42-23) ──────────────────────────────────────────
+// This file wears the d9 tokens from TimedTrackPlayer.tsx's header
+// (42-21) — see that file for the fuller role table. Studio Notes is a
+// conversation surface, so it follows the SAME treatment the Writer's
+// Room stream uses for its own conversation rows
+// (`lib/catalogue/room-stream.ts`'s D-27 split, surfaced in
+// RoomStream.tsx once 42-10 lands): a note from someone else is plain
+// surface chrome (d9sf + a d9hair hairline); a note the viewer themself
+// authored carries the people accent (d9ac2), because it is literally the
+// viewer's own voice in the room; resolved status is the muted token
+// (d9mu / lower opacity), never an accent, so "resolved" never competes
+// visually with "mine." A note the page scrolled to via a deep link
+// (`highlightedNoteId`) is a SOLID amber ring — the song found this note
+// and is pointing at it, the same "condition found" amber TimedTrackPlayer
+// uses for a flagged marker, not the dashed "mode you turned on" amber.
+//
+// NOTE (42-23): `components/catalogue/RoomStream.tsx` does not exist yet
+// in this tree — 42-10 (which creates it) has not executed. This header
+// points at `lib/catalogue/room-stream.ts`'s existing D-27 semantic map
+// instead, since that is the real, present source of the shared
+// treatment. Once 42-10 ships RoomStream.tsx, point this comment at it
+// directly, per the original plan's intent.
+
 type NoteFilter = 'all' | 'mine' | 'open' | 'resolved'
 
 type StudioNotesProps = {
@@ -53,7 +76,7 @@ function MentionText({ body, recipients }: { body: string; recipients: LyricComm
       {body.split(/(@[A-Za-z0-9]+(?:[_-][A-Za-z0-9]+)*)/g).map((part, index) => {
         const handle = part.startsWith('@') ? part.slice(1).toLowerCase() : ''
         return handle && handles.has(handle)
-          ? <strong key={`${part}-${index}`} className="text-brandindigo">{part}</strong>
+          ? <strong key={`${part}-${index}`} className="text-d9ac2">{part}</strong>
           : <span key={`${part}-${index}`}>{part}</span>
       })}
     </>
@@ -64,7 +87,7 @@ function Avatar({ person }: { person: LyricCommentParticipant | null }) {
   const name = person?.name ?? 'Former member'
   return (
     <span
-      className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-gradient-to-br from-brandindigo to-brandfuchsia bg-cover bg-center text-[9px] font-black text-white"
+      className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-d9ac2/15 bg-cover bg-center text-[9px] font-black text-d9ac2"
       style={person?.avatarUrl ? { backgroundImage: `url(${JSON.stringify(person.avatarUrl)})` } : undefined}
       aria-hidden="true"
     >
@@ -150,26 +173,26 @@ function NoteComposer({
   }
 
   return (
-    <div className="rounded-[11px] border border-brandindigo/35 bg-card2 p-3">
+    <div className="rounded-[11px] border border-d9hair bg-d9sf p-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[12px] font-semibold text-white">{replyTo ? `Reply to ${replyTo.author?.name ?? 'this note'}` : 'Leave a studio note'}</p>
-          <p className="mt-0.5 text-[10px] text-lavdim">Creative context only—nothing here changes the song.</p>
+          <p className="text-[12px] font-semibold text-d9ink">{replyTo ? `Reply to ${replyTo.author?.name ?? 'this note'}` : 'Leave a studio note'}</p>
+          <p className="mt-0.5 text-[10px] text-d9mu">Creative context only—nothing here changes the song.</p>
         </div>
-        <button type="button" onClick={onCancel} aria-label="Close note composer" className="text-lavdim hover:text-white">×</button>
+        <button type="button" onClick={onCancel} aria-label="Close note composer" className="text-d9mu hover:text-d9ink">×</button>
       </div>
 
-      {replyTo ? <p className="mt-3 text-[10px] font-semibold text-brandindigo">{replyTo.context.label}</p> : null}
+      {replyTo ? <p className="mt-3 text-[10px] font-semibold text-d9mu">{replyTo.context.label}</p> : null}
 
       {!replyTo && selectableParticipants.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="text-[9px] text-lavdim">For:</span>
+          <span className="text-[9px] text-d9mu">For:</span>
           {selectableParticipants.map(person => (
-            <button key={person.userId} type="button" onClick={() => toggleRecipient(person)} aria-pressed={recipientIds.includes(person.userId)} className={`rounded-full border px-2 py-1 text-[9px] ${recipientIds.includes(person.userId) ? 'border-brandindigo bg-brandindigo/15 text-white' : 'border-hairstrong text-lavdim hover:text-white'}`}>
+            <button key={person.userId} type="button" onClick={() => toggleRecipient(person)} aria-pressed={recipientIds.includes(person.userId)} className={`rounded-full border px-2 py-1 text-[9px] ${recipientIds.includes(person.userId) ? 'border-d9ac2 bg-d9ac2/15 text-d9ac2' : 'border-d9hair text-d9mu hover:text-d9ink'}`}>
               @{person.handle ?? person.name}
             </button>
           ))}
-          {selectableParticipants.length > 1 ? <button type="button" onClick={selectEveryone} className="rounded-full border border-hairstrong px-2 py-1 text-[9px] text-lavdim hover:text-white">@everyone</button> : null}
+          {selectableParticipants.length > 1 ? <button type="button" onClick={selectEveryone} className="rounded-full border border-d9hair px-2 py-1 text-[9px] text-d9mu hover:text-d9ink">@everyone</button> : null}
         </div>
       ) : null}
 
@@ -183,12 +206,12 @@ function NoteComposer({
         maxLength={2000}
         autoFocus
         placeholder={replyTo ? 'Write a reply…' : 'What should they hear, try, or remember?'}
-        className="mt-3 w-full resize-none rounded-[9px] border border-hair bg-card px-3 py-2 text-[11px] leading-5 text-white outline-none placeholder:text-lavdim focus:border-brandindigo"
+        className="mt-3 w-full resize-none rounded-[9px] border border-d9hair bg-d9sf px-3 py-2 text-[11px] leading-5 text-d9ink outline-none placeholder:text-d9mu focus:border-d9ink"
       />
       {error ? <p role="alert" className="mt-2 text-[10px] text-red-300">{error}</p> : null}
       <div className="mt-2 flex items-center justify-between gap-3">
-        <span className="text-[9px] text-lavdim">Draft saves automatically</span>
-        <button type="button" disabled={saving || !body.trim()} onClick={() => void submit()} className="rounded-[8px] bg-grad px-3 py-1.5 text-[10px] font-semibold text-white shadow-cta disabled:opacity-40">
+        <span className="text-[9px] text-d9mu">Draft saves automatically</span>
+        <button type="button" disabled={saving || !body.trim()} onClick={() => void submit()} className="rounded-[8px] bg-d9ink px-3 py-1.5 text-[10px] font-semibold text-d9bg disabled:opacity-40">
           {saving ? 'Leaving…' : replyTo ? 'Post reply' : 'Leave note'}
         </button>
       </div>
@@ -242,43 +265,65 @@ function NoteThread({
     ? `to ${note.recipients.map(person => `@${person.handle ?? person.name}`).join(', ')}`
     : 'for the room'
 
+  // d9 role (42-23): a note the VIEWER authored carries the people accent
+  // (their own voice in the room); a note from someone else is plain
+  // surface chrome. The deep-link highlight is a SOLID amber ring —
+  // the page found this note and is pointing at it — and takes priority
+  // over both, since it is the one state actively steering the eye.
+  const isOwn = note.author?.userId === viewerUserId
+  const isHighlighted = highlightedNoteId === note.id
+  const threadBorderClass = isHighlighted
+    ? 'border-amber-400/60 ring-2 ring-amber-400/30'
+    : isOwn
+      ? 'border-d9ac2/50'
+      : 'border-d9hair'
+
   return (
-    <article id={`studio-note-${note.id}`} className={`rounded-[10px] border bg-card2 p-3 ${highlightedNoteId === note.id ? 'border-brandindigo ring-2 ring-brandindigo/20' : 'border-hair'} ${note.resolvedAt ? 'opacity-65' : ''}`}>
+    <article id={`studio-note-${note.id}`} className={`rounded-[10px] border bg-d9sf p-3 ${threadBorderClass} ${note.resolvedAt ? 'opacity-65' : ''}`}>
       <div className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 items-center gap-2">
           <Avatar person={note.author} />
           <span className="min-w-0">
-            <b className="block truncate text-[11px] text-white">{note.author?.name ?? 'Former member'}</b>
-            <span className="block truncate text-[9px] text-lavdim">{addressed} · {timeAgo(note.createdAt)}</span>
+            <b className="block truncate text-[11px] text-d9ink">{note.author?.name ?? 'Former member'}</b>
+            <span className="block truncate text-[9px] text-d9mu">{addressed} · {timeAgo(note.createdAt)}</span>
           </span>
         </span>
-        <span className="shrink-0 rounded-full border border-hair px-2 py-1 text-[8px] font-semibold text-brandindigo">{note.context.label}</span>
+        <span className="shrink-0 rounded-full border border-d9hair px-2 py-1 text-[8px] font-semibold text-d9mu">{note.context.label}</span>
       </div>
-      <p className="mt-2 whitespace-pre-wrap text-[11px] leading-5 text-lav"><MentionText body={note.body} recipients={note.recipients} /></p>
+      <p className="mt-2 whitespace-pre-wrap text-[11px] leading-5 text-d9ink"><MentionText body={note.body} recipients={note.recipients} /></p>
       <MicroReactionBar workId={workId} source={note.source} noteId={note.id} reactions={note.reactions} onChanged={onChanged} />
 
       {note.replies.length > 0 ? (
-        <div className="mt-3 space-y-2 border-l border-hair pl-3">
-          {note.replies.map(reply => (
-            <div id={`studio-note-${reply.id}`} key={reply.id} className={`rounded-[8px] border bg-card px-2.5 py-2 ${highlightedNoteId === reply.id ? 'border-brandindigo ring-2 ring-brandindigo/20' : 'border-transparent'}`}>
-              <p className="text-[9px] text-lavdim"><b className="text-white">{reply.author?.name ?? 'Former member'}</b> · {timeAgo(reply.createdAt)}</p>
-              <p className="mt-1 whitespace-pre-wrap text-[10px] leading-5 text-lav"><MentionText body={reply.body} recipients={reply.recipients} /></p>
-              <MicroReactionBar workId={workId} source={reply.source} noteId={reply.id} reactions={reply.reactions} onChanged={onChanged} />
-            </div>
-          ))}
+        <div className="mt-3 space-y-2 border-l border-d9hair pl-3">
+          {note.replies.map(reply => {
+            const replyIsOwn = reply.author?.userId === viewerUserId
+            const replyIsHighlighted = highlightedNoteId === reply.id
+            const replyBorderClass = replyIsHighlighted
+              ? 'border-amber-400/60 ring-2 ring-amber-400/30'
+              : replyIsOwn
+                ? 'border-d9ac2/50'
+                : 'border-transparent'
+            return (
+              <div id={`studio-note-${reply.id}`} key={reply.id} className={`rounded-[8px] border bg-d9sf px-2.5 py-2 ${replyBorderClass}`}>
+                <p className="text-[9px] text-d9mu"><b className="text-d9ink">{reply.author?.name ?? 'Former member'}</b> · {timeAgo(reply.createdAt)}</p>
+                <p className="mt-1 whitespace-pre-wrap text-[10px] leading-5 text-d9ink"><MentionText body={reply.body} recipients={reply.recipients} /></p>
+                <MicroReactionBar workId={workId} source={reply.source} noteId={reply.id} reactions={reply.reactions} onChanged={onChanged} />
+              </div>
+            )
+          })}
         </div>
       ) : null}
 
-      <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-hair pt-2 text-[9px]">
-        {!note.resolvedAt ? <button type="button" onClick={() => setReplying(open => !open)} className="text-lavdim hover:text-white">Reply</button> : null}
+      <div className="mt-2 flex flex-wrap items-center gap-3 border-t border-d9hair pt-2 text-[9px]">
+        {!note.resolvedAt ? <button type="button" onClick={() => setReplying(open => !open)} className="text-d9mu hover:text-d9ink">Reply</button> : null}
         {note.canResolve ? (
-          <button type="button" disabled={busyKey !== null} onClick={() => void resolve()} className="font-semibold text-brandindigo hover:text-white disabled:opacity-40">
+          <button type="button" disabled={busyKey !== null} onClick={() => void resolve()} className="font-semibold text-d9ink hover:opacity-70 disabled:opacity-40">
             {busyKey === `resolve:${note.source}:${note.id}` ? 'Saving…' : note.resolvedAt ? 'Reopen' : 'Resolve'}
           </button>
         ) : null}
-        {note.context.kind === 'audio' ? <a href={`?version=${note.context.versionId}&comment=${note.id}&t=${note.context.timestampMs}`} className="text-lavdim hover:text-white">▶ Play from {formatTimestamp(note.context.timestampMs)}</a> : null}
-        {note.context.kind === 'lyrics' ? <a href={`#lyric-${note.context.blockId}`} className="text-lavdim hover:text-white">Open lyric section</a> : null}
-        {note.resolvedAt ? <span className="ml-auto text-lavdim">Resolved{note.resolvedByName ? ` by ${note.resolvedByName}` : ''}</span> : null}
+        {note.context.kind === 'audio' ? <a href={`?version=${note.context.versionId}&comment=${note.id}&t=${note.context.timestampMs}`} className="text-d9mu hover:text-d9ink">▶ Play from {formatTimestamp(note.context.timestampMs)}</a> : null}
+        {note.context.kind === 'lyrics' ? <a href={`#lyric-${note.context.blockId}`} className="text-d9mu hover:text-d9ink">Open lyric section</a> : null}
+        {note.resolvedAt ? <span className="ml-auto text-d9mu">Resolved{note.resolvedByName ? ` by ${note.resolvedByName}` : ''}</span> : null}
       </div>
       {resolutionError ? <p role="alert" className="mt-2 text-[9px] text-red-300">{resolutionError}</p> : null}
 
@@ -342,8 +387,8 @@ export function StudioNotes({
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[10px] text-lavdim">Leave direction, ask a question, or mark a moment for the room.</p>
-        {!composerOpen ? <button type="button" onClick={() => onComposerOpenChange(true)} className="rounded-[8px] border border-brandindigo/60 bg-brandindigo/15 px-3 py-1.5 text-[10px] font-semibold text-white hover:bg-brandindigo/25">＋ Leave a note</button> : null}
+        <p className="text-[10px] text-d9mu">Leave direction, ask a question, or mark a moment for the room.</p>
+        {!composerOpen ? <button type="button" onClick={() => onComposerOpenChange(true)} className="rounded-[8px] bg-d9ink px-3 py-1.5 text-[10px] font-semibold text-d9bg hover:opacity-90">＋ Leave a note</button> : null}
       </div>
 
       {composerOpen ? (
@@ -361,7 +406,7 @@ export function StudioNotes({
 
       <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Filter Studio Notes">
         {(['all', 'mine', 'open', 'resolved'] as NoteFilter[]).map(option => (
-          <button key={option} type="button" onClick={() => { setFilter(option); setShowAll(false) }} aria-pressed={filter === option} className={`rounded-full border px-2.5 py-1 text-[9px] ${filter === option ? 'border-brandindigo bg-brandindigo/15 text-white' : 'border-hairstrong text-lavdim hover:text-white'}`}>
+          <button key={option} type="button" onClick={() => { setFilter(option); setShowAll(false) }} aria-pressed={filter === option} className={`rounded-full border px-2.5 py-1 text-[9px] ${filter === option ? 'border-d9ink bg-d9ink/10 text-d9ink' : 'border-d9hair text-d9mu hover:text-d9ink'}`}>
             {option === 'all' ? 'All' : option === 'mine' ? 'For me' : option === 'open' ? 'Open' : 'Resolved'} · {counts[option]}
           </button>
         ))}
@@ -383,9 +428,9 @@ export function StudioNotes({
             />
           ))}
         </div>
-      ) : <p className="mt-4 text-[10px] text-lavdim">No {filter === 'all' ? '' : `${filter} `}notes yet.</p>}
+      ) : <p className="mt-4 text-[10px] text-d9mu">No {filter === 'all' ? '' : `${filter} `}notes yet.</p>}
 
-      {filtered.length > 6 ? <button type="button" onClick={() => setShowAll(value => !value)} className="mt-3 text-[10px] font-semibold text-lav hover:text-white">{showAll ? 'Show less' : `Show all ${filtered.length}`}</button> : null}
+      {filtered.length > 6 ? <button type="button" onClick={() => setShowAll(value => !value)} className="mt-3 text-[10px] font-semibold text-d9ink hover:opacity-70">{showAll ? 'Show less' : `Show all ${filtered.length}`}</button> : null}
     </div>
   )
 }

@@ -105,9 +105,11 @@ describe('LyricBlockCard', () => {
         onRemove={noop}
       />
     )
-    // No writer badge here (author is null), so every "avatar dot" match
-    // belongs to the singer cluster — exactly two for a duet.
-    const avatarMatches = markup.match(/rounded-full border border-card/g) ?? []
+    // No writer badge here (author is null), so every performer-credit
+    // avatar dot belongs to the singer cluster — exactly two for a duet.
+    // Named for the credit the avatar represents (who performs), not its
+    // colour — matched on the d9 people-accent avatar shell.
+    const avatarMatches = markup.match(/rounded-full border border-d9sf bg-d9ac2\/20/g) ?? []
     expect(avatarMatches.length).toBe(2)
     expect(markup).toContain('Pete')
     expect(markup).toContain('Ben')
@@ -151,7 +153,9 @@ describe('LyricBlockCard', () => {
     expect(markup).toContain('Voice: A gospel choir')
     expect(markup).toContain('Assign performer')
     expect(markup).toContain('without replacing the direction')
-    const avatarMatches = markup.match(/rounded-full border border-card/g) ?? []
+    // The one remaining credit-avatar is the writer badge (the author
+    // credit), not a performer — there is no singer here to render one.
+    const avatarMatches = markup.match(/rounded-full border border-d9sf bg-d9ac2\/20/g) ?? []
     expect(avatarMatches).toHaveLength(1) // the writer badge only
   })
 
@@ -276,6 +280,101 @@ describe('LyricBlockCard', () => {
     )
     expect(markup).toContain('Suggest alternate lyrics for Chorus')
     expect(markup).toContain('Alternates (2)')
+  })
+
+  // ─── Writer badge — a credit, not decoration (42-23) ────────────────
+  // lyric_blocks.author_user_id is the fact that moves splits (migration
+  // 135); these assertions name the badge for the credit it represents,
+  // not its hue, and confirm it reads as attribution rather than as a
+  // label on the card's own chrome.
+
+  it("renders the collaborator's writer badge as a distinct credit (name + avatar), never the card's own chrome colour", () => {
+    const markup = renderToStaticMarkup(
+      <LyricBlockCard
+        label="Verse 1"
+        text="lines"
+        isRepeat={false}
+        author={{ initial: 'B', name: 'Ben Cooke', isOwner: false }}
+        vocalState="primary"
+        singers={[]}
+        onTextChange={noop}
+        onAddSinger={noop}
+        onDetach={noop}
+        onRemove={noop}
+      />
+    )
+    // The collaborator's name renders beside their avatar — the thing
+    // that actually distinguishes "not the owner," not a colour swap.
+    expect(markup).toContain('Ben Cooke')
+    // The credit avatar carries the people accent, distinct from the
+    // card's own surface/hairline chrome (d9sf/d9hair without the accent).
+    expect(markup).toMatch(/bg-d9ac2\/20[^"]*text-d9ac2/)
+  })
+
+  it("suppresses the writer badge entirely on a repeat — attribution never moves to the repeat row", () => {
+    const markup = renderToStaticMarkup(
+      <LyricBlockCard
+        label="Chorus 2"
+        text="Meet me at midnight"
+        isRepeat
+        author={{ initial: 'B', name: 'Ben Cooke', isOwner: false }}
+        vocalState="primary"
+        singers={[]}
+        onTextChange={noop}
+        onAddSinger={noop}
+        onDetach={noop}
+        onRemove={noop}
+      />
+    )
+    expect(markup).not.toContain('Ben Cooke')
+    expect(markup).not.toMatch(/bg-d9ac2\/20/)
+  })
+
+  // ─── Soft-lock states — unmistakably distinct (42-23) ────────────────
+  // Two people editing the same block is a merge problem, not a colour
+  // problem — 'mine' (emerald), 'acquiring' (muted), and 'other' (solid
+  // amber) must never collide.
+
+  it("renders the 'other is editing' soft-lock as the solid attention amber, distinct from 'mine' and 'acquiring'", () => {
+    const markup = renderToStaticMarkup(
+      <LyricBlockCard
+        label="Verse 1"
+        text="lines"
+        isRepeat={false}
+        author={null}
+        vocalState="primary"
+        singers={[]}
+        lockState={{ state: 'other', holderName: 'Ben' }}
+        onTextChange={noop}
+        onAddSinger={noop}
+        onDetach={noop}
+        onRemove={noop}
+      />
+    )
+    expect(markup).toContain('Ben is editing')
+    expect(markup).toContain('text-amber-400')
+    expect(markup).not.toContain('text-emerald-400')
+  })
+
+  it("renders the 'mine' soft-lock as the status triad's emerald, not the attention amber", () => {
+    const markup = renderToStaticMarkup(
+      <LyricBlockCard
+        label="Verse 1"
+        text="lines"
+        isRepeat={false}
+        author={null}
+        vocalState="primary"
+        singers={[]}
+        lockState={{ state: 'mine', holderName: 'Me' }}
+        onTextChange={noop}
+        onAddSinger={noop}
+        onDetach={noop}
+        onRemove={noop}
+      />
+    )
+    expect(markup).toContain('editing')
+    expect(markup).toContain('text-emerald-400')
+    expect(markup).not.toContain('text-amber-400')
   })
 
   it('contains no raw hex colour and no inline style attribute carrying one', () => {
