@@ -155,6 +155,30 @@ describe('TakeBrowser', () => {
     expect(markup).not.toContain('text-d9ink">v1</b>')
   })
 
+  // 42-17: `unresolvedAudioByVersion` was accepted by this component's
+  // prop type but never destructured or rendered — a real "the archived
+  // take has no player, so this is the only place its own unresolved
+  // comments surface" promise (matching the retired VersionsList's own
+  // behaviour) that was silently dropped. Fixed alongside this plan's
+  // integration work, which is what made the gap visible for the first
+  // time in production data.
+  it('shows the per-take unresolved audio-comment count only on the archived row that has one', () => {
+    const rows: TakeBrowserRow[] = [
+      row({ id: 'v-a', display: 'v2', createdAt: '2026-12-05T09:00:00Z' }),
+      row({ id: 'v-old', display: 'v1', description: 'old take', createdAt: '2026-12-01T09:00:00Z', archivedAt: '2026-12-02T00:00:00Z' }),
+      row({ id: 'v-older', display: 'v0', description: 'older take', createdAt: '2026-11-01T09:00:00Z', archivedAt: '2026-11-02T00:00:00Z' }),
+    ]
+    const markup = renderToStaticMarkup(
+      <TakeBrowser {...baseProps(rows)} unresolvedAudioByVersion={{ 'v-old': 3 }} />
+    )
+    const archivedSection = markup.slice(markup.indexOf('Archived takes'))
+    expect(archivedSection).toContain('3 unresolved comments')
+    const oldIndex = archivedSection.indexOf('old take')
+    const olderIndex = archivedSection.indexOf('older take')
+    expect(archivedSection.slice(oldIndex, olderIndex)).toContain('unresolved')
+    expect(archivedSection.slice(olderIndex)).not.toContain('unresolved')
+  })
+
   // Compile-time only: if VersionCardData drifts from what TakeBrowserRow
   // needs, this fails typecheck, not this test's assertion. A `type`-only
   // import above avoids any runtime import cycle with WorkPage.tsx, which
