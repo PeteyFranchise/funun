@@ -14,6 +14,10 @@ const carryRoute = readFileSync(
   'utf8'
 )
 const workPage = readFileSync(path.join(process.cwd(), 'components/catalogue/WorkPage.tsx'), 'utf8')
+// 42-17 retires WorkPage.tsx's own VersionsList in favour of TakeBrowser
+// (D-09 through D-12, D-16) as the Takes tab's content — TimedTrackPlayer
+// now mounts there, not directly in WorkPage.tsx.
+const takeBrowser = readFileSync(path.join(process.cwd(), 'components/catalogue/TakeBrowser.tsx'), 'utf8')
 
 describe("Writer's Room timed track comments API and wiring", () => {
   it('checks contribution access and scopes reads and writes to one work version', () => {
@@ -41,7 +45,7 @@ describe("Writer's Room timed track comments API and wiring", () => {
   it('broadcasts version ids only, never remote comment bodies', () => {
     expect(workPage).toContain("broadcast('track_comment_changed', { versionId })")
     expect(workPage).toContain("hint.kind === 'track_comment_changed'")
-    expect(workPage).toContain('<TimedTrackPlayer')
+    expect(takeBrowser).toContain('<TimedTrackPlayer')
   })
 
   it('carries a span both ways through the validated RPC only', () => {

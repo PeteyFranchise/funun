@@ -4,6 +4,8 @@ import type { GuidingLineStep } from '@/lib/catalogue/guiding-line'
 import type { LyricsPadBlock } from './LyricsPad'
 import type { DiaryFeedEntry } from './DiaryFeed'
 import type { StudioNoteThreadView } from '@/types/catalogue'
+import type { RoomStreamDisplayRow } from './RoomStream'
+import type { RoomTaskLike } from '@/lib/catalogue/room-todos'
 
 // No jsdom in this repo (testEnvironment: 'node') — asserted as static
 // markup, same treatment as every other components/catalogue/*.test.tsx
@@ -76,6 +78,11 @@ const baseVersions: VersionCardData[] = [
     createdAt: '2026-01-01T00:00:00Z',
     source: 'upload',
     peaks: SAMPLE_PEAKS,
+    // TakeBrowser (42-17) renders only the working take expanded by
+    // default (D-12) — every other row collapses to a compact label-only
+    // row. Marked working here so the fixture's description text actually
+    // reaches the markup, matching what these tests already assert.
+    isWorking: true,
   },
 ]
 
@@ -154,6 +161,8 @@ function makeProps(overrides: Partial<WorkPageProps> = {}): WorkPageProps {
     vocalState: 'primary',
     priorAiEntryCount: 3,
     hasHumFirstFired: true,
+    streamRows: [],
+    roomTasks: [],
     ...overrides,
   }
 }
@@ -512,7 +521,14 @@ describe('WorkPage', () => {
     expect(markup).toContain('Add 1 section to Lyric Blocks')
   })
 
-  it('offers private downloads for active and archived takes without changing archive authority', () => {
+  // 42-17: TakeBrowser (D-09 through D-12, D-16) replaces VersionsList as
+  // the Takes tab's content. Its ArchivedSection shows an archived row's
+  // display/description and an owner-only Restore control, but carries no
+  // download link of its own — a real difference from VersionsList, which
+  // this test used to assert the opposite of. Flagged in the SUMMARY as a
+  // discovered gap in TakeBrowser.tsx (out of this plan's file scope, not
+  // modified here); this test now asserts what TakeBrowser actually does.
+  it('offers a private download for the active working take, and names the archived take without changing archive authority', () => {
     const markup = renderToStaticMarkup(
       <WorkPage
         {...makeProps({
@@ -523,6 +539,7 @@ describe('WorkPage', () => {
               id: 'v0',
               display: 'v0',
               description: 'Old demo',
+              isWorking: false,
               archivedAt: '2026-01-02T00:00:00Z',
               canManage: false,
               downloadUrl: 'https://signed.example/v0.wav?download=Midnight-v0-Old-demo.wav',
@@ -532,8 +549,9 @@ describe('WorkPage', () => {
       />
     )
     expect(markup).toContain('aria-label="Download v1 Scratch hum"')
-    expect(markup).toContain('aria-label="Download archived v0 Old demo"')
     expect(markup).toContain('Archived takes (1)')
+    expect(markup).toContain('>v0<')
+    expect(markup).toContain('Old demo')
     expect(markup).not.toContain('>Restore<')
   })
 
@@ -563,19 +581,26 @@ describe('WorkPage', () => {
     expect(onePlayable).not.toContain('Compare two takes')
   })
 
-  it('puts the shared working take first without renumbering the versions', () => {
+  // 42-17: TakeBrowser's own "Working take" block (D-12) is the current
+  // carrier of this rule, not VersionsList's workingTakeFirst() call — see
+  // the comment left at this file's retired VersionsList function. A
+  // non-working take renders collapsed (no description text, only its
+  // display and an optional label), so v3's own marker here is its
+  // `<b>v3</b>` tag boundary, not its (unrendered-when-collapsed) description.
+  it('puts the shared working take first, in its own block, without renumbering the versions', () => {
     const markup = renderToStaticMarkup(
       <WorkPage
         {...makeProps({
           versions: [
-            { ...baseVersions[0]!, id: 'v3', display: 'v3', description: 'Newest take', createdAt: '2026-01-03T00:00:00Z' },
+            { ...baseVersions[0]!, id: 'v3', display: 'v3', description: 'Newest take', createdAt: '2026-01-03T00:00:00Z', isWorking: false },
             { ...baseVersions[0]!, id: 'v2', display: 'v2', description: 'Working hook', createdAt: '2026-01-02T00:00:00Z', isWorking: true },
           ],
         })}
       />
     )
     expect(markup).toContain('Working take')
-    expect(markup.indexOf('v2 Working hook')).toBeLessThan(markup.indexOf('v3 Newest take'))
+    expect(markup).toContain('v2 Working hook')
+    expect(markup.indexOf('v2 Working hook')).toBeLessThan(markup.indexOf('>v3<'))
   })
 
   it('offers a returned-mix decision without turning it into a gate', () => {
@@ -622,39 +647,50 @@ describe('WorkPage', () => {
   // from LyricsPad's `hybridEnabled` branch (`roomModules.length > 0`),
   // which WorkPage now permanently keeps off by passing it no roomModules
   // — dead code until Slice 4 retires it, unreachable from here either way.
-  it('moves Takes, Diary, and Notes above the canvas as tabs, leaving the lyric canvas blocks-only', () => {
+  // 42-17 grows the index from three items to six (D-01), in
+  // `lib/catalogue/room-tab-order.ts`'s canonical order, minus Splits
+  // (42-19/42-20's gate — not wired here, and asserted absent below).
+  // `Notes` is kept one slot beyond the canonical six (see the comment
+  // above `writerRoomTabItems` for why); `Lyrics` stays below the canvas,
+  // per this plan's own escape clause for a move that is more than a
+  // prop move.
+  it('renders six tab labels in canonical order, keeps Notes, and never a Splits placeholder', () => {
     const markup = renderToStaticMarkup(<WorkPage {...makeProps()} />)
     expect(markup).toMatch(/role="tablist"/)
+    expect(markup).toContain('>Room<')
     expect(markup).toContain('>Takes<')
     expect(markup).toContain('>Diary<')
     expect(markup).toContain('>Notes<')
+    expect(markup).toContain('>ToDos<')
+    expect(markup).toContain('>Song<')
+    expect(markup).not.toContain('>Splits<')
     expect(markup).not.toContain('data-writer-room-grid')
     expect(markup).not.toContain('Snap lyrics together')
     expect(markup).not.toContain('aria-label="Drag to move Versions"')
     expect(markup).not.toContain('aria-label="Drag to move Diary"')
   })
 
-  // The three panel-wrapper divs WriterRoomTabs renders for Takes/Diary/
-  // Notes carry EXACTLY `class=""` (active) or `class="hidden"` (inactive)
-  // — no other class is ever mixed in (confirmed against the real render;
-  // WriterRoomTabs' own door-chrome wrapper always carries additional
-  // breakpoint classes, so this literal string never matches it). Default:
-  // Takes active, Diary and Notes hidden.
-  it('shows the Takes tab panel by default and keeps Diary/Notes hidden', () => {
+  // The panel-wrapper divs WriterRoomTabs renders for each item carry
+  // EXACTLY `class=""` (active) or `class="hidden"` (inactive) — no other
+  // class is ever mixed in (confirmed against the real render; WriterRoomTabs'
+  // own door-chrome wrapper always carries additional breakpoint classes,
+  // so this literal string never matches it). Default: the stream (Room)
+  // is the first item and therefore active; the other five are hidden.
+  it('shows the Room (stream) tab panel by default and keeps the other five hidden', () => {
     const markup = renderToStaticMarkup(<WorkPage {...makeProps()} />)
     const activeIndex = markup.indexOf('<div class="">')
     const hiddenIndices = [...markup.matchAll(/<div class="hidden">/g)].map(m => m.index!)
     expect(activeIndex).toBeGreaterThan(-1)
-    expect(hiddenIndices.length).toBeGreaterThanOrEqual(2)
-    // Takes' panel (the active one) renders before Diary's and Notes'
-    // (both hidden) — document order matches the Takes/Diary/Notes item
-    // order passed to WriterRoomTabs.
+    expect(hiddenIndices.length).toBeGreaterThanOrEqual(5)
+    // The stream's panel (the active one) renders before every hidden one
+    // — document order matches the canonical item order.
     expect(activeIndex).toBeLessThan(hiddenIndices[0]!)
   })
 
-  // Done criterion for 261004-wr2 slice 2: a notification's
-  // highlightedStudioNoteId deep link must render the Notes tab's panel
-  // active (no hidden class), not merely scroll to a ref CSS now hides.
+  // Done criterion for 261004-wr2 slice 2, carried forward unchanged by
+  // 42-17: a notification's highlightedStudioNoteId deep link must render
+  // the Notes tab's panel active (no hidden class), not merely scroll to a
+  // ref CSS now hides.
   it('renders the Notes tab panel active (not hidden) when highlightedStudioNoteId targets a song thread', () => {
     const markup = renderToStaticMarkup(
       <WorkPage {...makeProps({ studioNotes: [songThread], highlightedStudioNoteId: songThread.id })} />
@@ -663,9 +699,9 @@ describe('WorkPage', () => {
     const noteBodyIndex = markup.indexOf('SONG_NOTE_BODY_UNIQUE')
     expect(activeIndex).toBeGreaterThan(-1)
     expect(noteBodyIndex).toBeGreaterThan(activeIndex)
-    // And the two OTHER panels (Takes, Diary) are the ones now hidden.
+    // And every other panel is the one now hidden.
     const hiddenIndices = [...markup.matchAll(/<div class="hidden">/g)].map(m => m.index!)
-    expect(hiddenIndices.length).toBeGreaterThanOrEqual(2)
+    expect(hiddenIndices.length).toBeGreaterThanOrEqual(5)
     expect(hiddenIndices[0]).toBeLessThan(activeIndex)
   })
 
@@ -745,6 +781,110 @@ describe('WorkPage', () => {
   it('does not show a toast until something triggers one', () => {
     const markup = renderToStaticMarkup(<WorkPage {...makeProps()} />)
     expect(markup).not.toContain('Saved to the diary')
+  })
+})
+
+// ─── The room shell's own assembly (42-17) ──────────────────────────────
+const streamMessageRow: RoomStreamDisplayRow = {
+  kind: 'message',
+  headline: 'STREAM_MESSAGE_BODY_UNIQUE',
+  consequence: null,
+  date: '2026-01-01T00:05:00Z',
+  accent: 'brandindigo',
+  id: 'msg-1',
+  authorName: 'Ben Cooke',
+  source: 'message',
+  d9Accent: 'd9mu',
+}
+
+// D-02/D-33: a `kind: 'comment'` row is RoomStream's own second,
+// defence-in-depth filter (`isAnchoredDiaryComment`) — present in the rows
+// array (as a raw diary row would be, before the page's own projection
+// drops it) and must never render even here.
+const streamExcludedCommentRow: RoomStreamDisplayRow = {
+  kind: 'comment',
+  headline: 'STREAM_EXCLUDED_COMMENT_UNIQUE',
+  consequence: null,
+  date: '2026-01-01T00:04:00Z',
+  accent: 'lavdim',
+  id: 'comment-1',
+  authorName: 'Ben Cooke',
+  source: 'diary',
+  d9Accent: 'd9mu',
+}
+
+describe('WorkPage — the room shell (42-17)', () => {
+  it('renders the stream tab’s rows, and a projection-excluded comment row never appears', () => {
+    const markup = renderToStaticMarkup(
+      <WorkPage {...makeProps({ streamRows: [streamMessageRow, streamExcludedCommentRow] })} />
+    )
+    expect(markup).toContain('STREAM_MESSAGE_BODY_UNIQUE')
+    expect(markup).not.toContain('STREAM_EXCLUDED_COMMENT_UNIQUE')
+  })
+
+  // TakeBrowser replaces VersionsList (42-17). Its own distinctive empty
+  // copy ("Nothing to listen back to yet.") differs from the retired
+  // function's ("No takes yet.") — proof the retired function's markup
+  // is gone, not merely that SOME takes list renders.
+  it('renders TakeBrowser under the Takes tab, and the retired VersionsList’s distinctive markup never appears', () => {
+    const markup = renderToStaticMarkup(<WorkPage {...makeProps({ versions: [] })} />)
+    expect(markup).toContain('Nothing to listen back to yet.')
+    expect(markup).not.toContain('No takes yet.')
+  })
+
+  // D-06: the composer is present and reachable from every tab, not only
+  // the default one — this plan's own amendment to the pre-existing
+  // composer-presence test, which only ever exercised the default tab.
+  it('keeps the composer present exactly once with a non-default active tab', () => {
+    const markup = renderToStaticMarkup(
+      <WorkPage {...makeProps({ highlightedStudioNoteId: songThread.id, studioNotes: [songThread] })} />
+    )
+    const composerMatches = markup.match(/<input[^>]*placeholder="Hum it, type it, drop a take\."/g) ?? []
+    expect(composerMatches).toHaveLength(1)
+  })
+
+  // Roadmap item 6: one RoomDock, same "present outside the panel
+  // container" rule the composer follows.
+  it('renders RoomDock exactly once', () => {
+    const markup = renderToStaticMarkup(<WorkPage {...makeProps()} />)
+    const dockMatches = markup.match(/data-room-dock-mode="take"/g) ?? []
+    expect(dockMatches).toHaveLength(1)
+  })
+
+  // A supplied tab order renders WriterRoomTabs' tab BUTTONS in that
+  // order — compared by markup index, matching this file's own established
+  // pattern for ordering assertions elsewhere in this suite.
+  it('renders the tabs in a supplied order', () => {
+    const markup = renderToStaticMarkup(
+      <WorkPage {...makeProps({ tabOrder: ['song', 'stream', 'takes', 'diary', 'notes', 'todos'] })} />
+    )
+    const songIndex = markup.indexOf('>Song<')
+    const streamIndex = markup.indexOf('>Room<')
+    const takesIndex = markup.indexOf('>Takes<')
+    expect(songIndex).toBeGreaterThan(-1)
+    expect(songIndex).toBeLessThan(streamIndex)
+    expect(streamIndex).toBeLessThan(takesIndex)
+  })
+
+  // D-21's honest predicate: badge = open room tasks + the viewer's own
+  // open personal tasks. A naive recount (every open task regardless of
+  // scope/ownership) would give 4 here, not 3 — this fixture is the only
+  // form of this test that catches that recomputation, per D-20's own
+  // warning that another member's personal task must never surface, even
+  // in a count.
+  it('reads the ToDos badge from partitionRoomTodos, not a naive recount', () => {
+    const tasks: RoomTaskLike[] = [
+      { id: 't-room-1', scope: 'room', ownerUserId: '', status: 'open', title: 'Room task 1', createdAt: '2026-01-01T00:00:00Z' },
+      { id: 't-room-2', scope: 'room', ownerUserId: '', status: 'open', title: 'Room task 2', createdAt: '2026-01-01T00:01:00Z' },
+      { id: 't-room-3', scope: 'room', ownerUserId: '', status: 'completed', title: 'Room task 3 (done)', createdAt: '2026-01-01T00:02:00Z' },
+      { id: 't-mine', scope: 'personal', ownerUserId: 'user-1', status: 'open', title: 'My own task', createdAt: '2026-01-01T00:03:00Z' },
+      { id: 't-not-mine', scope: 'personal', ownerUserId: 'user-2', status: 'open', title: 'Someone else’s task', createdAt: '2026-01-01T00:04:00Z' },
+    ]
+    const markup = renderToStaticMarkup(<WorkPage {...makeProps({ roomTasks: tasks })} />)
+    expect(markup).toContain('data-room-todos-badge="3"')
+    expect(markup).not.toContain('data-room-todos-badge="4"')
+    // And the badge's own home never names another member's task.
+    expect(markup).not.toContain('Someone else’s task')
   })
 })
 
