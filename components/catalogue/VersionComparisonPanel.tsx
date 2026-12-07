@@ -23,6 +23,41 @@ import {
 } from '@/lib/catalogue/waveform'
 import type { WorkVersionCommentView } from '@/types/catalogue'
 
+// ─── d9 role mapping + the three-way state walk (42-25) ────────────────────
+// Wears the role mapping from TimedTrackPlayer.tsx (42-21): d9ac for the
+// doing/playback state (waveform progress, the playhead's played portion,
+// the active playback-speed chip, the play button's hover ring, the level-
+// match toggle while it is on — all of these are literally the audio engine
+// doing something), d9ac2 for an unresolved comment marker (another
+// person's authored content), d9mu for a resolved marker and for generic
+// labels, and ink inversion for nothing in this file (there is no single
+// money-adjacent accept action here — resolving a timed comment is the same
+// generic action LyricCommentsPanel.tsx treats plainly).
+//
+// THE THREE-WAY WALK (T-42-127) — this panel exists to tell three things
+// apart: take A, take B, and "this one is playing." Before this pass, A and
+// B were never colour-coded against each other at all; only "listening"
+// (the active side) got an accent tint. That is reused rather than
+// invented:
+//   - take A vs. take B:  POSITION. The grid is fixed — side A is always
+//                          the left card, side B always the right — and
+//                          each card's own "Side A"/"Side B" label makes it
+//                          explicit regardless of position. Neither one
+//                          gets a hue; d9 ships exactly two accents and the
+//                          people accent (d9ac2) is reserved for another
+//                          person's content, not for naming which column a
+//                          take sits in (D-27: the people accent means
+//                          people; borrowing it here would blur that).
+//   - "this one is playing": the DOING accent (d9ac), on whichever side
+//                          card is currently active/listening — it is
+//                          literally the side the audio engine is sounding
+//                          out of, the same category as the waveform fill
+//                          and the active speed chip.
+// Because A-vs-B is carried by position/label and "listening" is carried by
+// the one accent reserved for playback, the three states cannot collide:
+// a card is always identifiable as A or B by where it sits regardless of
+// which one (if either) is currently lit up as "listening."
+
 export type ComparableVersion = ComparisonVersionFacts & {
   description: string
   playbackUrl: string
@@ -279,7 +314,7 @@ export function VersionComparisonPanel({
       role="dialog"
       aria-modal="true"
       aria-labelledby="version-comparison-title"
-      className="max-h-full w-full max-w-[780px] overflow-y-auto rounded-[14px] border border-hairstrong bg-card p-5 shadow-2xl"
+      className="max-h-full w-full max-w-[780px] overflow-y-auto rounded-[14px] border border-d9hair bg-d9bg p-5 shadow-2xl"
     >
       {[sideA, sideB].map(version => (
         <audio
@@ -319,25 +354,25 @@ export function VersionComparisonPanel({
 
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-brandindigo">A/B listening</p>
-          <h2 id="version-comparison-title" className="mt-1 text-[20px] font-bold text-white">Compare two takes</h2>
-          <p className="mt-1 text-[11px] leading-5 text-lavdim">One playhead, each take&apos;s own comments. Switching keeps the same elapsed moment.</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-d9mu">A/B listening</p>
+          <h2 id="version-comparison-title" className="mt-1 text-[20px] font-bold text-d9ink">Compare two takes</h2>
+          <p className="mt-1 text-[11px] leading-5 text-d9mu">One playhead, each take&apos;s own comments. Switching keeps the same elapsed moment.</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close version comparison" className="text-[16px] text-lavdim hover:text-white">✕</button>
+        <button type="button" onClick={onClose} aria-label="Close version comparison" className="text-[16px] text-d9mu hover:text-d9ink">✕</button>
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {([['a', sideA, sideB.id], ['b', sideB, sideA.id]] as const).map(([side, version, otherId]) => (
-          <div key={side} className={`rounded-[11px] border p-3 ${activeSide === side ? 'border-brandindigo bg-brandindigo/[.05]' : 'border-hair bg-card2'}`}>
+          <div key={side} className={`rounded-[11px] border p-3 ${activeSide === side ? 'border-d9ac bg-d9ac/[.05]' : 'border-d9hair bg-d9sf'}`}>
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor={`comparison-${side}`} className="text-[10px] font-semibold uppercase tracking-[.12em] text-lavdim">Side {side.toUpperCase()}</label>
-              {activeSide === side && <span className="text-[9px] font-semibold text-brandindigo">Listening</span>}
+              <label htmlFor={`comparison-${side}`} className="text-[10px] font-semibold uppercase tracking-[.12em] text-d9mu">Side {side.toUpperCase()}</label>
+              {activeSide === side && <span className="text-[9px] font-semibold text-d9ac">Listening</span>}
             </div>
             <select
               id={`comparison-${side}`}
               value={version.id}
               onChange={event => changeSide(side, event.target.value)}
-              className="mt-2 w-full rounded-[9px] border border-hairstrong bg-card px-3 py-2 text-[12px] font-semibold text-white outline-none focus:border-brandindigo"
+              className="mt-2 w-full rounded-[9px] border border-d9hair bg-d9bg px-3 py-2 text-[12px] font-semibold text-d9ink outline-none focus:border-d9ink"
             >
               {versions.map(option => (
                 <option key={option.id} value={option.id} disabled={option.id === otherId}>
@@ -349,7 +384,7 @@ export function VersionComparisonPanel({
               type="button"
               onClick={() => void setActive(side)}
               disabled={activeSide === side}
-              className="mt-2 text-[10px] font-semibold text-brandindigo hover:text-white disabled:text-lavdim"
+              className="mt-2 text-[10px] font-semibold text-d9ink hover:opacity-70 disabled:text-d9mu"
             >
               {activeSide === side ? 'Current side' : `Switch to ${version.display}`}
             </button>
@@ -361,24 +396,24 @@ export function VersionComparisonPanel({
         <button
           type="button"
           onClick={() => void togglePlayback()}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairstrong bg-card2 text-white hover:border-brandindigo"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-d9hair bg-d9sf text-d9ink hover:border-d9ac"
           aria-label={`${playing ? 'Pause' : 'Play'} ${activeVersion.display}`}
         >
           {playing ? 'Ⅱ' : '▶'}
         </button>
         <div className="min-w-0">
-          <p className="truncate text-[13px] font-semibold text-white">Listening to {activeVersion.display} · {activeVersion.description}</p>
-          <p className="text-[10px] text-lavdim">{formatTrackTimestamp(positionMs)} / {formatTrackTimestamp(activeDurationMs)}</p>
+          <p className="truncate text-[13px] font-semibold text-d9ink">Listening to {activeVersion.display} · {activeVersion.description}</p>
+          <p className="text-[10px] text-d9mu">{formatTrackTimestamp(positionMs)} / {formatTrackTimestamp(activeDurationMs)}</p>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <div className="flex items-center gap-1 rounded-full border border-hairstrong bg-card2 p-0.5 text-[9px]" role="group" aria-label="Playback speed">
+          <div className="flex items-center gap-1 rounded-full border border-d9hair bg-d9sf p-0.5 text-[9px]" role="group" aria-label="Playback speed">
             {PLAYBACK_SPEEDS.map(step => (
               <button
                 key={step}
                 type="button"
                 onClick={() => selectSpeed(step)}
                 aria-pressed={speed === step}
-                className={`rounded-full px-2 py-1 font-semibold ${speed === step ? 'bg-brandindigo text-ink font-bold' : 'text-lavdim hover:text-white'}`}
+                className={`rounded-full px-2 py-1 font-semibold ${speed === step ? 'bg-d9ac text-d9bg font-bold' : 'text-d9mu hover:text-d9ink'}`}
               >
                 {step}×
               </button>
@@ -389,13 +424,15 @@ export function VersionComparisonPanel({
             disabled={levelMatch === 'analyzing'}
             onClick={() => void toggleLevelMatch()}
             aria-pressed={levelMatch === 'on'}
-            className="shrink-0 rounded-[8px] border border-hairstrong bg-card2 px-3 py-2 text-[10px] font-semibold text-lav hover:border-brandindigo hover:text-white disabled:opacity-40"
+            className={`shrink-0 rounded-[8px] border px-3 py-2 text-[10px] font-semibold disabled:opacity-40 ${
+              levelMatch === 'on' ? 'border-d9ac bg-d9ac/10 text-d9ac' : 'border-d9hair bg-d9sf text-d9mu hover:border-d9ac hover:text-d9ink'
+            }`}
           >
             {levelMatch === 'analyzing' ? 'Analyzing levels…' : levelMatch === 'on' ? '≈ Level matched' : '≈ Level match'}
           </button>
         </div>
       </div>
-      <p className="mt-2 text-right text-[9px] text-lavdim">Listening aid only—approximately balances playback without changing either file, and the picture on-screen matches it.</p>
+      <p className="mt-2 text-right text-[9px] text-d9mu">Listening aid only—approximately balances playback without changing either file, and the picture on-screen matches it.</p>
 
       <div className="relative mt-4 h-[76px]" aria-label={`Comparison timeline for ${activeVersion.display}`}>
         <div
@@ -406,7 +443,7 @@ export function VersionComparisonPanel({
             ? drawnPeaks.map((height, index) => (
                 <span
                   key={index}
-                  className={`min-w-px flex-1 rounded-full ${index / drawnPeaks.length <= positionMs / activeDurationMs ? 'bg-brandindigo' : 'bg-lavdim/35'}`}
+                  className={`min-w-px flex-1 rounded-full ${index / drawnPeaks.length <= positionMs / activeDurationMs ? 'bg-d9ac' : 'bg-d9mu/35'}`}
                   style={{ height: `${height}%` }}
                 />
               ))
@@ -417,7 +454,7 @@ export function VersionComparisonPanel({
               Array.from({ length: PEAKS_BAR_COUNT }, (_, index) => (
                 <span
                   key={index}
-                  className="min-w-px flex-1 rounded-full bg-lavdim/20"
+                  className="min-w-px flex-1 rounded-full bg-d9mu/20"
                   style={{ height: `${REST_BAR_HEIGHT_PERCENT}%` }}
                 />
               ))}
@@ -438,24 +475,24 @@ export function VersionComparisonPanel({
             type="button"
             onClick={() => chooseMarker(comment)}
             aria-label={`${comment.resolvedAt ? 'Resolved' : 'Open'} ${activeVersion.display} comment at ${formatTrackTimestamp(comment.timestampMs)}`}
-            className={`absolute top-10 -translate-x-1/2 text-[11px] ${comment.resolvedAt ? 'text-lavdim' : 'text-brandindigo'}`}
+            className={`absolute top-10 -translate-x-1/2 text-[11px] ${comment.resolvedAt ? 'text-d9mu' : 'text-d9ac2'}`}
             style={{ left: `${Math.min(100, (comment.timestampMs / activeDurationMs) * 100)}%` }}
           >●</button>
         ))}
       </div>
 
-      <div className="mt-3 border-t border-hair pt-4">
+      <div className="mt-3 border-t border-d9hair pt-4">
         {loading ? (
-          <p className="text-[11px] text-lavdim">Loading timed comments…</p>
+          <p className="text-[11px] text-d9mu">Loading timed comments…</p>
         ) : selected && selectedVersion ? (
           <div>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[.12em] text-brandindigo">
+                <p className="text-[10px] font-semibold uppercase tracking-[.12em] text-d9mu">
                   Comment from {selectedVersion.display} at {formatTrackTimestamp(selected.timestampMs)}
                 </p>
-                <p className="mt-1 text-[12px] leading-5 text-white">{selected.body}</p>
-                <p className="mt-1 text-[9px] text-lavdim">
+                <p className="mt-1 text-[12px] leading-5 text-d9ink">{selected.body}</p>
+                <p className="mt-1 text-[9px] text-d9mu">
                   {selected.author?.name ?? 'Former room member'}{replies.length > 0 ? ` · ${replies.length} ${replies.length === 1 ? 'reply' : 'replies'}` : ''}
                 </p>
               </div>
@@ -464,22 +501,22 @@ export function VersionComparisonPanel({
                   type="button"
                   disabled={saving}
                   onClick={() => void updateResolution()}
-                  className="rounded-[9px] border border-brandindigo/40 bg-brandindigo/[.06] px-3 py-2 text-[10px] font-semibold text-brandindigo hover:text-white disabled:opacity-40"
+                  className="rounded-[9px] border border-d9hair px-3 py-2 text-[10px] font-semibold text-d9ink hover:border-d9ink disabled:opacity-40"
                 >
                   {saving ? 'Saving…' : actionLabel}
                 </button>
               )}
             </div>
             {selected.versionId !== activeVersion.id && (
-              <p className="mt-3 rounded-[9px] border border-hair bg-card2 px-3 py-2 text-[10px] text-lavdim">
+              <p className="mt-3 rounded-[4px] border border-d9hair bg-d9sf px-3 py-2 text-[10px] text-d9mu">
                 You are hearing {activeVersion.display} at the same moment while reviewing this {selectedVersion.display} comment.
               </p>
             )}
           </div>
         ) : activeRoots.length > 0 ? (
-          <p className="text-[11px] text-lavdim">Choose a {activeVersion.display} marker, then switch sides to hear whether the comment was addressed.</p>
+          <p className="text-[11px] text-d9mu">Choose a {activeVersion.display} marker, then switch sides to hear whether the comment was addressed.</p>
         ) : (
-          <p className="text-[11px] text-lavdim">{activeVersion.display} has no timed comments yet. Switch sides or return to the room to add one.</p>
+          <p className="text-[11px] text-d9mu">{activeVersion.display} has no timed comments yet. Switch sides or return to the room to add one.</p>
         )}
         {error && <p role="alert" className="mt-3 text-[11px] text-rose-300">{error}</p>}
       </div>
