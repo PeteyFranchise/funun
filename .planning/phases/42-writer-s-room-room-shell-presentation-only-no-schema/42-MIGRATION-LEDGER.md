@@ -146,3 +146,69 @@ deliberately — Codex directed that history be bannered, not rewritten.
 
 **This clears 42-08 Task 1 to resume.** It does NOT authorise applying anything: the ruling says so
 in its own words, and the apply is the owner's, at Tasks 2 and 3.
+
+---
+
+## 262 and 263 — written 2026-12-07, NOT APPLIED
+
+**Claimant scan rerun immediately before creation**, as the 256 collision ruling
+required. Not a single-name grep — the failure mode last time was stopping at the
+first claimant found:
+
+| check | result |
+|---|---|
+| highest file, this branch | 261 |
+| highest file, **all branches** (`--diff-filter=A` across history) | 261 |
+| numbered claims in `.planning/`, 255+ | nothing at 262 or above |
+| `STATE.md` | explicitly *"262 is NOT reserved; rerun the full claimant scan"* |
+| the three quick-plans using **unnumbered** migration language | all shipped/applied/superseded, citing existing low numbers — the shape that caused the 256 collision, checked rather than assumed |
+
+**262 and 263 are free.** Two migrations, not one, per the ruling: independent
+policy changes, and **if 263 fails, 262 still stands as a complete privacy
+correction.**
+
+### 262 — `share_link_opens_drop_geo`
+
+Drops `geo_country` and `geo_region`; drops and recreates
+`list_work_version_share_link_opens(UUID)` at a three-column return type —
+**`CREATE OR REPLACE` cannot change a return type**, so a replace would fail at
+apply; repairs the live table and function comments.
+
+The repaired comment removes three claims 261 still asserts: the stale *"owner to
+confirm"* retention, the never-established legitimate-interest basis, and
+*"prunable only through"* — too absolute, since the table owner retains
+UPDATE/DELETE and a parent deletion cascades.
+
+### 263 — `share_links_parent_prune`
+
+`prune_work_version_share_links(INT)`. Deletes a link only when terminal **and**
+unreferenced. **Carries no interval of its own** — the single executable retention
+period stays in `prune_work_version_share_link_opens()`, inherited as a dependency
+rather than copied where it could drift.
+
+Two things recorded in the function comment because the SQL cannot show them:
+
+1. **Termination depends on the resolver refusing dead tokens.** Verified against
+   production 2026-12-06, `distinct_payloads = 1`. Loosening it would make
+   `NOT EXISTS` unsettleable and break pruning silently.
+2. **The future mint route must insert the open BEFORE returning a signed URL**
+   and treat an FK violation as `share_link_unavailable` — a link can expire and be
+   pruned between resolution and logging.
+
+### A test of mine was wrong before it was right
+
+263's lock first asserted no `30 days` anywhere in executable SQL. It failed — on
+the `COMMENT ON FUNCTION` body, a SQL string literal that comment-stripping does
+not remove. **The migration was correct; the predicate was too broad.** Naming the
+period in documentation is right; an interval in the *logic* would be the second
+copy. Rescoped to the function body, plus a must-match arm asserting
+`expires_at <= now()` survives, so the test cannot pass by the function losing its
+terminality check.
+
+### Both are HUMAN-GATED
+
+Headers say so; footers carry owner-run probes — **A1-A5** for 262 (including a
+must-SUCCEED positive control) and **B1-B9** for 263 (three must-RETAIN arms, a
+must-DELETE control, and a composition check that the two prune functions work
+together). Apply order: **262 then 263.** Cron order, once built: **opens first,
+parents second.**
