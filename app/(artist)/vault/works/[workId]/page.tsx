@@ -806,11 +806,28 @@ export default async function WorkComposerPage({
     hasContributed: memberHasContributed(m),
   }))
 
+  // loadWorkSplits() returns null for ANY status outside LIVING_DRAFT_STATUSES
+  // ('pending_approval', 'approved', 'esign_pending', 'executed') as well as
+  // for no sheet at all — it is deliberately a living-draft-only accessor
+  // (see lib/catalogue/splits-io.ts's own doc comment), not a "this work has
+  // no split sheet" signal. `sheetParties` above is already `[]` in every one
+  // of those null cases, because the code has no authoritative party list to
+  // read — NOT because the sheet is actually empty. Comparing contributors
+  // against that invented empty list would report every contributing writer
+  // as missing from a sheet that might be fully signed (the defect this
+  // guards against — see 42-SPLIT-READ-FIX-SUMMARY.md). So `writersMissingFromSheet`
+  // is only ever computed when `splitsSheet` is non-null; a null read passes
+  // `[]` straight through, which both resolveSplitsStep() (lib/catalogue/
+  // guiding-line.ts) and the fired-cadence write in WorkPage.tsx key off of —
+  // an empty list here means the splits step can never be selected, so no
+  // false nudge is shown and no cadence state is ever consumed for it.
+  const authoritativeMissingWriters = splitsSheet ? writersMissingFromSheet(partyMembers, sheetParties) : []
+
   const guidingLineSnapshot: GuidingLineSnapshot = {
     versionCount: versions.length,
     blockCount: blocks.length,
     members: partyMembers,
-    writersMissingFromSheet: writersMissingFromSheet(partyMembers, sheetParties),
+    writersMissingFromSheet: authoritativeMissingWriters,
     unresolvedAiEntries: aiEntries.filter(e => e.mode === 'generate').length,
     dismissedStepKeys,
     splitsNudgeFiredFor,
@@ -958,12 +975,18 @@ export default async function WorkComposerPage({
 
   // loadWorkSplits() only ever returns a LIVING-DRAFT sheet (status in
   // 'draft'/'countered') — the one accessor this plan is told to use. A
-  // sheet this work's owner has since sent for approval or executed
-  // through the separate, pre-existing split-sheet flow elsewhere in the
-  // app reads here as 'none' rather than its real status. That is a known
-  // limitation of reusing the single 37.1 accessor rather than adding a
-  // second read, not an oversight — see this plan's own SUMMARY.
-  const splitsStatus = splitsSheet?.status ?? 'none'
+  // sheet this work's owner has since sent for approval, approved,
+  // e-signed, or executed through the separate, pre-existing split-sheet
+  // flow elsewhere in the app reads here as a null `splitsSheet`, not its
+  // real lifecycle status. "No open draft" is the one word true for every
+  // one of those cases AND for a work with no sheet at all — it does not
+  // claim "none" (which a SIGNED sheet is not) or pretend to summarise the
+  // full lifecycle (the Sound Vault list card already does that correctly,
+  // off a separate read). That is a known, reviewed limitation of reusing
+  // the single 37.1 living-draft accessor rather than adding a second
+  // read, not an oversight — see this plan's own SUMMARY and the
+  // 42-SPLIT-READ-FIX-SUMMARY.md closeout note.
+  const splitsStatus = splitsSheet?.status ?? 'No open draft'
 
   return (
     <>

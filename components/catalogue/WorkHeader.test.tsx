@@ -156,4 +156,43 @@ describe('WorkHeader', () => {
     expect(markup).toContain('aria-hidden="true"')
     expect(markup).not.toContain('Lead vocal set')
   })
+
+  // ─── 42-SPLIT-READ-FIX — the null living-draft read ──────────────────
+  // page.tsx now passes the literal string "No open draft" (never "none")
+  // for every status outside LIVING_DRAFT_STATUSES, including when there is
+  // no sheet at all. WorkHeader itself renders `splitsStatus` as an opaque
+  // word (doctrine: no local branching per value — see this component's own
+  // doc comment above) — these two tests pin the CONTRACT on both sides of
+  // that boundary: the raw string this component is handed, and the fact
+  // that it never substitutes "none" on its own.
+  it('renders "No open draft" verbatim when the caller passes it, never "none"', () => {
+    const markup = renderToStaticMarkup(
+      <WorkHeader
+        {...baseProps}
+        splitsStatus="No open draft"
+        vocalState="primary"
+        primaryPerformerLabel="peterzora"
+      />
+    )
+    expect(markup).toContain('Splits: No open draft')
+    expect(markup).not.toContain('Splits: none')
+  })
+
+  it('still renders a real living-draft status verbatim — "No open draft" only replaces the null case, not every status', () => {
+    const draft = renderToStaticMarkup(
+      <WorkHeader {...baseProps} splitsStatus="draft" vocalState="primary" primaryPerformerLabel="peterzora" />
+    )
+    const countered = renderToStaticMarkup(
+      <WorkHeader
+        {...baseProps}
+        splitsStatus="countered"
+        vocalState="primary"
+        primaryPerformerLabel="peterzora"
+      />
+    )
+    expect(draft).toContain('Splits: draft')
+    expect(countered).toContain('Splits: countered')
+    expect(draft).not.toContain('No open draft')
+    expect(countered).not.toContain('No open draft')
+  })
 })
