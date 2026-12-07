@@ -14,6 +14,7 @@ const PatchVersionSchema = z.union([
   z.object({ label: z.string().max(200).nullable() }).strict(),
   z.object({ working: z.literal(true) }).strict(),
   z.object({ peaks: PeaksSchema }).strict(),
+  z.object({ isKeeper: z.boolean() }).strict(),
 ])
 
 export async function PATCH(request: Request, { params }: RouteCtx) {
@@ -88,6 +89,30 @@ export async function PATCH(request: Request, { params }: RouteCtx) {
     // Already had a waveform. Nothing was overwritten and nothing is wrong --
     // the caller simply raced another client that got there first.
     if (!data) return NextResponse.json({ data: { id: versionId, alreadyComputed: true } })
+    return NextResponse.json({ data })
+  }
+
+  if ('isKeeper' in body) {
+    // D-10: the keeper flag is a shared "do not lose this" fact, independent
+    // of the working take. Deliberate difference from the `working` branch
+    // above, which returns 409 for an archived take -- that precondition
+    // does not apply here. "Do not lose this" is not the same claim as
+    // "this is the working take", and archiving is a separate axis, so
+    // starring an archived take is meaningful and must stay allowed.
+    //
+    // Deliberate difference from the archive branch below: there is no
+    // uploader-or-owner check. The keeper flag is open to any
+    // contribute-tier member (already enforced by resolveWorkAccess above)
+    // because a boolean on a shared row can express only one shared fact
+    // (D-10), not a personal gate the way archiving is.
+    const { data, error } = await supabase
+      .from('work_versions')
+      .update({ is_keeper: body.isKeeper })
+      .eq('id', versionId)
+      .eq('work_id', workId)
+      .select('id, is_keeper')
+      .single()
+    if (error) return NextResponse.json({ error: 'Request could not be completed.' }, { status: 500 })
     return NextResponse.json({ data })
   }
 
