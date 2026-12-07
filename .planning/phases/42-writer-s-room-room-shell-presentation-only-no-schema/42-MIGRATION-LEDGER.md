@@ -212,3 +212,66 @@ must-SUCCEED positive control) and **B1-B9** for 263 (three must-RETAIN arms, a
 must-DELETE control, and a composition check that the two prune functions work
 together). Apply order: **262 then 263.** Cron order, once built: **opens first,
 parents second.**
+
+### APPLIED 2026-12-07 — owner-run, both verified behaviourally
+
+`supabase db push --linked`, 262 then 263, no errors. **Production ceiling is now
+263.** Every probe run against the live database, not read off the files.
+
+**262 — A1 to A5, all pass:**
+
+| probe | result |
+|---|---|
+| A1 geo columns remaining | **0** |
+| A2 function return shape | `TABLE(id uuid, share_link_id uuid, opened_at timestamptz)` — no geo |
+| **A3 positive control** | **0 rows returned, no error — the function RUNS** |
+| A4 execute grantees | `postgres`, `service_role` only. No PUBLIC, anon or authenticated |
+| A5 live comment | **PASS repaired** — no lawful-basis claim, no "owner to confirm" |
+
+**A3 is why this is a real gate.** A1, A2 and A4 would every one of them pass if
+the function had been dropped and never recreated. Only A3 distinguishes "recreated
+correctly" from "gone".
+
+**263 — B1 to B9, all pass:**
+
+| probe | result |
+|---|---|
+| prune returned | **1** — exactly the terminal unreferenced link |
+| B1 live link, no opens | PASS retained |
+| B2 **expired** link WITH an open | PASS retained — the cascade guard |
+| B3 **revoked** link WITH an open | PASS retained |
+| **B4 terminal link, NO opens** | **PASS deleted** — the positive control |
+| **B5 that link once its last open ages out** | **PASS now collected** |
+| B6 batch size 0 / 50001 | PASS, both refused `22023` |
+| B7 batch limit of 1 | PASS deleted exactly 1 |
+| B8 execute grantees | `service_role`, `postgres` only |
+| **B9 resolver still refuses** | **PASS — `distinct_payloads = 1`** |
+
+**B1 through B3 would all pass against an empty function body.** B4 proves it
+collects at all; **B5 proves the two prune functions COMPOSE** — a link held by its
+open becomes eligible the moment that open ages out, which is the entire design.
+
+**B9 is the one nobody would think to run.** 262 touched
+`list_work_version_share_link_opens`, not the resolver, so the dependency was
+almost certainly intact — but 263 terminates only because a dead link cannot accrue
+new opens, nothing in its SQL shows that, and "almost certainly" is how the 256
+collision got through. Re-verified after the apply: revoked, expired and
+never-issued all return `[P0001] share_link_unavailable`, indistinguishable.
+
+### What is now true, and what is still not built
+
+**True:** the access log stores a timestamp and nothing else about the opener. Dead
+links are collectable without ever erasing retained audit history early. One
+executable retention period exists in this database.
+
+**Not built, and deliberately so:** no mint route, no revoke route, no retention
+cron. `prune_work_version_share_links()` and
+`prune_work_version_share_link_opens()` both exist and neither is called by
+anything. **A prune function is not an operating purge job** — the scheduled
+invocation must be implemented, deployed and observed before any writer is
+activated.
+
+**The constraint that binds the route nobody has written yet:** it must insert the
+open BEFORE minting or returning a signed URL, and treat a foreign-key violation as
+`share_link_unavailable`. A link can expire and be pruned between resolution and
+logging. A route that mints first and logs afterward is incorrect.
