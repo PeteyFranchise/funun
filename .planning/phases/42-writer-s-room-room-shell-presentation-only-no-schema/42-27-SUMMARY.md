@@ -97,3 +97,74 @@ and the two `.md` artifacts this plan specifies.
 - Bench page HTML balanced (`<div>` open/close count equal, `<table>` open/close count equal) — confirmed
 - No application code files modified — confirmed (`git status --short` shows only the two `.md` files
   under the phase directory)
+
+---
+
+## TASK 2 — CHECKPOINT VERDICT: **DEFER-LIGHT / DARK-ONLY** (2026-12-07)
+
+Owner routed the D-25 gate to Codex. Ruling archived as
+`CODEX-{PROMPT,RESPONSE}-261207-light-mode-gate.md`. **Plan 42-28 is NO-GO.**
+
+**The gate was asked which accent pair to ship and answered that neither could
+have shipped.** The accent question was never the blocker.
+
+### The repository cannot apply either light palette
+
+| system | location | nature |
+|---|---|---|
+| Tailwind tokens | `tailwind.config.ts:43-49` | **literal hex** — compiled at build time |
+| CSS custom properties | `app/globals.css:73-124` | `--d9-*`, with `.d9-room.light` at `:116` |
+
+`bg-d9sf` compiles to `background-color: #1a1815` and never reads `--d9-sf`.
+
+**Measured independently, and worse than the ruling states:**
+
+| measure | result |
+|---|---|
+| d9 Tailwind utility usages | **1,432** across **47 files** |
+| consumers of `var(--d9-*)` outside `globals.css` | **0** |
+| components applying the `.d9-room` wrapper | **0** |
+
+**The entire `--d9-*` block is dead code, dark half included.** Nothing reads the
+variables; nothing applies the wrapper. Light mode would have changed nothing at
+all — not "partially."
+
+### A fourth structurally-green check
+
+The light-mode text-lock passes **8/8** and says in its own text that it does not
+prove browser rendering. It asserts a `.light` block exists. It does. It does
+nothing. This joins migrations 227, 230 and 233 in the repository's record of
+controls that printed green while enforcing nothing.
+
+**"The mechanism is clean" was false** where it mattered, in `42-RESEARCH.md` and
+`42-28-PLAN.md`. The narrow claim — `color-scheme` switches browser-native
+controls — is true. The inference drawn from it was not.
+
+### Task 1's own correction, independently confirmed
+
+42-27 Task 1 corrected the plan's premise that the gaps "invert" on light ground:
+raw hue and luminance are properties of the hex and do not move between grounds;
+what changes is the rendered text, because the 72%-toward-ink mix flips. Codex
+reached the same correction independently.
+
+**One methodological caveat on Task 1's numbers:** they use straight-sRGB BT.709
+luma. **WCAG contrast uses relative luminance after sRGB linearization.** The
+0.3-point pass/cyan figure is a real design risk but is **not** a WCAG result.
+
+**And the "UNVERIFIABLE" translucent layers are not unverifiable** — alpha-composite
+the 10% background over its surface and the 30% border over adjacent colours, then
+compute WCAG relative luminance. Human review covers aesthetics and adjacency; it
+is not sufficient for an accessibility claim.
+
+### Carried forward, not re-derived
+
+- **When light returns, use d9's own light pair** — doing `#ff5a36`, people
+  `#3b6cff`. Do not invent a carried-dark palette to keep hexes identical.
+- **A semantic accent need not keep one hue across modes.** The constant is the
+  ROLE. WCAG requires only that colour not be the sole carrier of information.
+- **Prerequisite for any light slice:** convert d9 colours to
+  `rgb(var(--d9-ac) / <alpha-value>)` with channel-triplet custom properties, cover
+  every utility AND its slash-opacity variants, and assert that representative
+  utilities resolve **differently** under dark and light wrappers.
+- **Keep the dormant light values, relabelled reference/provisional — NOT
+  activatable** until that conversion lands.
