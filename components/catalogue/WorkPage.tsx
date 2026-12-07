@@ -210,10 +210,11 @@ export type WorkPageProps = {
   roomTasks: RoomTaskLike[]
   /** The viewer's reconciled tab order (D-22). Absent falls back to the
    * canonical default — `WriterRoomTabs` and `reconcileRoomTabOrder` both
-   * already handle that case. Typed as `string[]`, not `RoomTabKey[]`: this
-   * component's own item set is the six canonical keys plus the preserved
-   * `notes` key (see the comment above `writerRoomTabItems`), which
-   * `RoomTabKey` does not include. */
+   * already handle that case. Typed as `string[]`, matching `WriterRoomTabs`'
+   * own `order` prop (which stays `string[]` even though each item's `key`
+   * is the stricter `RoomTabKey`) and `reconcileRoomTabOrder`'s already-
+   * reconciled return value — this component applies an order, it never
+   * recomputes or re-validates one. */
   tabOrder?: string[]
 }
 
@@ -905,9 +906,11 @@ export function WorkPage({
 
   // RoomHero's two-part callback (D-08): start the tile's action and
   // light its destination tab, together, so the floor never moves under a
-  // first-time visitor. 'lyrics' has no real WriterRoomTabs entry yet —
-  // the lyric canvas still lives below the tabs (42-17-PLAN.md records
-  // this as open) — so lighting it is a no-op for now; the action itself
+  // first-time visitor. 'lyrics' has no WriterRoomTabs entry — by design,
+  // not by omission (see `RoomHero.tsx`'s header and `room-tab-order.ts`'s
+  // header, both corrected 2026-12-07): the lyric canvas is a persistent
+  // writing surface below the tab strip, never a reorderable tab — so
+  // lighting it is a permanent no-op, not a placeholder; the action itself
   // (scrollToLyrics) is what actually takes the visitor there.
   function handleRoomHeroTileActivate({ action, tabKey }: RoomHeroActivation) {
     action()
@@ -1661,24 +1664,25 @@ export function WorkPage({
   //
   // 261004-wr2 slice 2, then 42-17 (D-01): these items are whole-song
   // surfaces with no lyric-block anchor (see the deliberation cited in the
-  // LAYOUT comment above). 42-17 grows the index from three items to six,
-  // in `lib/catalogue/room-tab-order.ts`'s canonical order, minus Splits
-  // (42-19/42-20's gate) — `stream`, `takes`, `diary`, `todos`, `song`.
-  // `lyrics` is left where it already is, below the canvas: moving the
-  // whole writing surface (locks, comments, suggestions, the pad's own
-  // state) into a tab is more than a prop move, so this plan leaves it in
-  // place rather than restructuring the page — see the SUMMARY.
+  // LAYOUT comment above). This array is, as of the 2026-12-07 closeout
+  // fix, EXACTLY `lib/catalogue/room-tab-order.ts`'s `ROOM_TAB_KEYS` —
+  // `stream`, `takes`, `diary`, `notes`, `todos`, `song` — no more, no
+  // fewer, and `WriterRoomTabItem.key` is typed `RoomTabKey` so the two
+  // can't drift silently again. `lyrics` is left where it already is,
+  // below the canvas: moving the whole writing surface (locks, comments,
+  // suggestions, the pad's own state) into a tab is more than a prop move,
+  // so this stays a persistent surface below `<WriterRoomTabs>`, never a
+  // tab of its own — see `RoomHero.tsx`'s header for the same point from
+  // the hero-tile side.
   //
-  // `notes` (StudioNotes' whole-song threads) is NOT one of
-  // `ROOM_TAB_KEYS` — CONTEXT.md's seven canonical tabs never included it.
-  // This plan keeps it anyway, one slot beyond the six named above,
-  // because retiring it would silently break RoomComposer's and
-  // RoomHero's existing "Leave a note" verb (both say "Lands in Notes"
-  // and neither file is in this plan's scope to rewire) and the
-  // `highlightedStudioNoteId` notification deep link — neither of which
-  // this plan is instructed to remove. See the SUMMARY for the full
-  // reasoning; this is flagged there as an open question for the owner,
-  // not a silent call.
+  // `notes` (StudioNotes' whole-song threads) WAS missing from
+  // `ROOM_TAB_KEYS` before the fix (CONTEXT.md's original seven-tab list
+  // never named it) even though this array has always rendered it as a
+  // real tab — that mismatch is exactly what let a saved order containing
+  // `notes` silently lose it on every read. `ROOM_TAB_KEYS` now carries
+  // it. RoomComposer's and RoomHero's "Leave a note" verb and the
+  // `highlightedStudioNoteId` notification deep link are unaffected;
+  // neither ever depended on the stale list.
   //
   // The Diary and Notes items below are STILL the original statement this
   // comment used to make alone: moved verbatim out of the old roomModules

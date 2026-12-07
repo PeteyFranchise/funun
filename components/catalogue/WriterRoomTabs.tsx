@@ -13,6 +13,7 @@ import type { DragEndEvent, DraggableAttributes } from '@dnd-kit/core'
 import type { SyntheticListenerMap } from '@dnd-kit/core/dist/hooks/utilities'
 import { SortableContext, horizontalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import type { RoomTabKey } from '@/lib/catalogue/room-tab-order'
 
 // ─── Writer's Room — the whole-song tab shell ─────────────────────────
 //
@@ -76,7 +77,14 @@ import { CSS } from '@dnd-kit/utilities'
 // same `tabButton` renderer.
 
 export type WriterRoomTabItem = {
-  key: string
+  /**
+   * Checked against `lib/catalogue/room-tab-order.ts`'s `RoomTabKey`, the
+   * single source of truth for which tabs exist — not an arbitrary
+   * string. A caller passing a key `ROOM_TAB_KEYS` doesn't carry (or
+   * omitting one it does) fails to typecheck here rather than rendering a
+   * tab button nothing else recognizes.
+   */
+  key: RoomTabKey
   label: string
   description: string
   content: ReactNode
@@ -92,7 +100,11 @@ export type WriterRoomTabItem = {
 
 function orderItems(items: WriterRoomTabItem[], order: string[] | undefined): WriterRoomTabItem[] {
   if (!order || order.length === 0) return items
-  const remaining = new Map(items.map(item => [item.key, item]))
+  // Typed explicitly as `Map<string, ...>`, not inferred as
+  // `Map<RoomTabKey, ...>`: `order` is a reconciled-elsewhere `string[]`
+  // (see the prop comment below), and a plain string key must still look
+  // up a `RoomTabKey`-keyed item without a widening error.
+  const remaining = new Map<string, WriterRoomTabItem>(items.map(item => [item.key, item]))
   const ordered: WriterRoomTabItem[] = []
   for (const key of order) {
     const item = remaining.get(key)
@@ -188,7 +200,11 @@ export function WriterRoomTabs({
 
   const active = clickedKey
   const orderedItems = orderItems(items, order)
-  const orderedKeys = orderedItems.map(item => item.key)
+  // Widened to `string[]` on purpose: `onReorder` and the dnd-kit/keyboard
+  // handlers below all traffic in plain strings (matching `order`'s own
+  // prop type), while each item's own `key` field stays the stricter
+  // `RoomTabKey`.
+  const orderedKeys: string[] = orderedItems.map(item => item.key)
 
   function selectTab(key: string) {
     setClickedKey(key)
@@ -248,6 +264,7 @@ export function WriterRoomTabs({
         type="button"
         role="tab"
         aria-selected={on}
+        data-room-tab-key={item.key}
         onClick={() => selectTab(item.key)}
         onKeyDown={event => handleTabKeyDown(event, item.key)}
         className={`relative -mb-px flex flex-col items-start gap-0.5 px-4 py-2.5 text-left text-sm font-medium transition ${

@@ -71,9 +71,14 @@ describe('PUT /api/profile/writer-room-tab-order', () => {
     expect(updateSpy).not.toHaveBeenCalled()
   })
 
-  it('persists a valid order for the calling user and returns the stored value', async () => {
+  it('persists a reordered list containing notes unchanged for the calling user and returns the stored value', async () => {
     mockAuthedUser(USER_ID)
-    const reordered = ['song', 'todos', 'stream', 'takes', 'lyrics', 'diary', 'splits']
+    // Every key here is one of the current ROOM_TAB_KEYS (including
+    // `notes`, the key the closeout fix added) — reconciliation has
+    // nothing stale to drop or append, so the stored order round-trips
+    // exactly as submitted. See the compatibility test below for the case
+    // where the submitted order DOES carry stale keys.
+    const reordered = ['song', 'todos', 'stream', 'takes', 'notes', 'diary']
     const stored = { version: ROOM_TAB_ORDER_VERSION, order: reordered }
     const { updateSpy, eqSpy } = mockServiceUpdate({
       data: { writer_room_tab_order: stored },
@@ -113,5 +118,29 @@ describe('PUT /api/profile/writer-room-tab-order', () => {
 
     expect(res.status).toBe(400)
     expect(updateSpy).not.toHaveBeenCalled()
+  })
+
+  // Closeout ruling, compatibility case, exercised through the full PUT
+  // path (schema parse → reconcile → store), not just the reconciler unit
+  // test in room-tab-order.test.ts. A client submitting a pre-fix saved
+  // order (carrying the now-stale `lyrics`/`splits`, missing `notes`) gets
+  // it corrected on this one write, not rejected.
+  it('reconciles a submitted order carrying stale lyrics/splits keys before storing it: drops both, keeps survivors in position, appends notes once', async () => {
+    mockAuthedUser(USER_ID)
+    const submitted = ['song', 'lyrics', 'todos', 'stream', 'takes', 'splits', 'diary']
+    const expectedStored = { version: ROOM_TAB_ORDER_VERSION, order: ['song', 'todos', 'stream', 'takes', 'diary', 'notes'] }
+    const { updateSpy } = mockServiceUpdate({
+      data: { writer_room_tab_order: expectedStored },
+      error: null,
+    })
+
+    const res = await PUT(putRequest({ version: ROOM_TAB_ORDER_VERSION, order: submitted }))
+
+    expect(res.status).toBe(200)
+    expect(updateSpy).toHaveBeenCalledWith({
+      writer_room_tab_order: expectedStored,
+    })
+    const json = await res.json()
+    expect(json).toEqual({ data: expectedStored })
   })
 })

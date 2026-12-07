@@ -33,13 +33,19 @@ function items(): WriterRoomTabItem[] {
   ]
 }
 
-function sevenItems(): WriterRoomTabItem[] {
+// Named for the six canonical ROOM_TAB_KEYS (stream, takes, diary, notes,
+// todos, song) — renamed from `sevenItems` on 2026-12-07, when the
+// closeout ruling corrected the canonical list: `lyrics` and `splits` were
+// never backed by a real WriterRoomTabs tab (dropped), and `notes` was a
+// real tab missing from the list (added). `WriterRoomTabItem.key` is now
+// typed `RoomTabKey`, so a fixture carrying `lyrics`/`splits` would fail
+// to typecheck, not just be semantically stale.
+function sixItems(): WriterRoomTabItem[] {
   return [
     { key: 'stream', label: 'Stream', description: 'The room', content: <p>Stream content</p> },
     { key: 'takes', label: 'Takes', description: '2 active takes', content: <p>{SENTINEL}</p> },
-    { key: 'lyrics', label: 'Lyrics', description: 'The words', content: <p>Lyrics content</p> },
     { key: 'diary', label: 'Diary', description: 'Chronological song history', content: <p>Diary content</p> },
-    { key: 'splits', label: 'Splits', description: 'Who owns what', content: <p>Splits content</p> },
+    { key: 'notes', label: 'Notes', description: '1 open thread', content: <p>Notes content</p> },
     { key: 'todos', label: 'ToDos', description: 'Next actions', content: <p>ToDos content</p>, badge: 3 },
     { key: 'song', label: 'Song', description: 'Coming later', content: <p>Song content</p> },
   ]
@@ -138,16 +144,15 @@ describe('WriterRoomTabs', () => {
 
   // ── 42-09 additions ──────────────────────────────────────────────────
 
-  it('renders a seven-item fixture as seven tab buttons in both chromes, with each item mounted exactly once', () => {
-    const fixture = sevenItems()
+  it('renders a six-item fixture as six tab buttons in both chromes, with each item mounted exactly once', () => {
+    const fixture = sixItems()
     const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} />)
 
     const contentNeedles = [
-      SENTINEL,
       'Stream content',
-      'Lyrics content',
+      SENTINEL,
       'Diary content',
-      'Splits content',
+      'Notes content',
       'ToDos content',
       'Song content',
     ]
@@ -168,7 +173,7 @@ describe('WriterRoomTabs', () => {
   })
 
   it('renders tabs in the order the order prop supplies, not the items array order', () => {
-    const fixture = sevenItems()
+    const fixture = sixItems()
     const reversedKeys = fixture.map(item => item.key).reverse()
     const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} order={reversedKeys} />)
 
@@ -183,7 +188,7 @@ describe('WriterRoomTabs', () => {
   })
 
   it('falls back to the items array order when no order prop is supplied', () => {
-    const fixture = sevenItems()
+    const fixture = sixItems()
     const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} />)
     const streamIndex = markup.indexOf('Stream')
     const songIndex = markup.indexOf('Song')
@@ -193,7 +198,7 @@ describe('WriterRoomTabs', () => {
   })
 
   it('renders a badge when supplied', () => {
-    const fixture = sevenItems()
+    const fixture = sixItems()
     const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} />)
     const todosIndex = markup.indexOf('ToDos')
     const before = markup.slice(0, todosIndex)
@@ -207,6 +212,14 @@ describe('WriterRoomTabs', () => {
     const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} />)
     // None of the three-item fixture's items carry a badge field.
     expect(markup).not.toMatch(/>\d+</)
+  })
+
+  it('stamps each rendered tab button with its own key via data-room-tab-key', () => {
+    const fixture = sixItems()
+    const markup = renderToStaticMarkup(<WriterRoomTabs items={fixture} />)
+    for (const item of fixture) {
+      expect(markup).toContain(`data-room-tab-key="${item.key}"`)
+    }
   })
 
   it('applies the d9 chrome token names, not the retired bg-white/text-lavdim classes', () => {
