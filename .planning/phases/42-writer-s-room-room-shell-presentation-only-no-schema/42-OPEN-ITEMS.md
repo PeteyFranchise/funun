@@ -116,3 +116,52 @@ caught and reversed, and the audit found every commit cleanly scoped with nothin
 lost — but that was timing, not design.
 
 **From Wave 2: one isolated `git worktree` per plan.**
+
+## 6. 42-14 Task 3 is planned against a function that does not exist
+
+**Found 2026-12-06 while verifying the Codex ruling, not stated by Codex.**
+
+`42-14-PLAN.md:226` gives as a done-criterion: *"A valid request calls both prune
+functions and returns the two counts."* `:233` says the route prunes *"both the
+expired or revoked share links and the access log."*
+
+**There is no prune function for the links table.** Enumerated across every
+migration rather than grepping one name — the complete set of functions touching
+share links is:
+
+| function | migration |
+|---|---|
+| `resolve_work_version_share_link(TEXT)` | 260 |
+| `list_work_version_share_link_opens(UUID)` | 261 |
+| `prune_work_version_share_link_opens(INT)` | 261 |
+
+(`claim_idea_share_link` is unrelated — a different feature.)
+
+So 42-14 Task 3 cannot be built as written. One prune function exists, not two.
+
+**This interacts with D-37 and changes which fix is right.** Codex warned that
+hard-deleting expired parent links would cascade and erase opens before their
+30-day window. The absence *defuses* that risk today — nothing deletes parent
+links — but it means the gap must not be closed by reflexively writing the
+missing function. Writing `prune_work_version_share_links()` to hard-delete
+expired or revoked links would **create** exactly the cascade D-37 forbids.
+
+Options, in the order a planner should consider them:
+
+1. **Narrow the route to one prune call** — the access log only. Parent links
+   accumulate as rows, which costs almost nothing and keeps the audit window
+   honest. Simplest, and consistent with D-37.
+2. **Write the missing function with a delay** — delete links no earlier than 30
+   days after `revoked_at`/`expires_at`, so the cascade can never outrun the open
+   retention. More moving parts, two periods to keep in step.
+3. **Soft-prune**: null the `token_hash` of dead links and keep the row. Preserves
+   the FK parent, kills the credential. Needs the column to be nullable, which it
+   is not (`260:43` is `NOT NULL UNIQUE CHECK char_length = 64`), so this is a
+   schema change, not a route change.
+
+**Recommended: option 1**, revisited if link-row volume ever becomes real.
+
+Also note the done-criterion *"tolerates the migration not being applied yet"*
+(`:24`) is now stale in its premise — 260 and 261 **are** applied as of
+2026-12-06. The tolerance is still worth keeping for local/preview databases, but
+it is no longer describing production.
