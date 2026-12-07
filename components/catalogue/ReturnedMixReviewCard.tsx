@@ -4,14 +4,21 @@ import { useState } from 'react'
 import { returnedMixReviewAction, type ReturnedMixReviewOutcome } from '@/lib/catalogue/returned-mix-review'
 
 // d9 role mapping (42-25): follows 42-22-PLAN.md's people-and-status
-// treatment. The producer's name is a people fact and takes the people
-// accent (d9ac2); the producer's note is anchored content attached to the
+// treatment. The producer's note is anchored content attached to the
 // returned mix, so it reuses LyricCommentsPanel.tsx's anchored surface/
 // hairline/small-square-radius treatment rather than a tinted accent card.
 // "Make this the working take" is this card's primary action and takes the
 // ink-inverted primary; "Keep current working take" and "Later" stay plain
 // muted text, never a second accent fill. This card renders no playback
 // control of its own, so the doing accent does not appear here.
+//
+// The producer's name stays plain ink text rather than the people accent:
+// LyricCommentsPanel.tsx's own Author() reserves d9ac2 for an avatar/
+// initials circle and an @mention, never for a name rendered as running
+// prose, and WorkPage.test.tsx:627 asserts the exact sentence "{name}
+// brought back "{label}"" as one unbroken string — wrapping the name in
+// its own element would have split that string without changing any real
+// behaviour, so the plain-text convention is kept here deliberately.
 
 export type ReturnedMixReviewItem = {
   returnId: string
@@ -69,9 +76,7 @@ export function ReturnedMixReviewCard({ items, canCompare, hasWorkingTake, onCom
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[9px] font-semibold uppercase tracking-[.14em] text-d9mu">Producer return · {item.versionDisplay}</p>
-          <h2 id="returned-mix-review-title" className="mt-1 text-[15px] font-semibold text-d9ink">
-            <span className="text-d9ac2">{item.producerName}</span> brought back “{item.versionLabel}”
-          </h2>
+          <h2 id="returned-mix-review-title" className="mt-1 text-[15px] font-semibold text-d9ink">{item.producerName} brought back “{item.versionLabel}”</h2>
           <p className="mt-1 text-[10px] text-d9mu">{dateLabel(item.returnedAt)}{items.length - handledIds.length > 1 ? ` · ${items.length - handledIds.length} returns waiting` : ''}</p>
         </div>
         <button type="button" disabled={saving} onClick={() => setLater(true)} className="text-[10px] text-d9mu hover:text-d9ink disabled:opacity-40">Later</button>
