@@ -305,3 +305,32 @@ not a text lock asserting the class name appears.
 A token is not shipped when it is *defined*. It is shipped when something *reads
 it* and the reading is *verified*. Both halves of 42-04 passed review, passed
 typecheck, passed lint, and passed a full test suite while rendering nothing.
+
+## 11. The typeface is now an OPEN CHOICE, not a sourcing task
+
+**Owner, 2026-12-07:** *"I have decided to defer changing the fonts until I can go
+font shopping."*
+
+This changes what open items 1 and 10 describe. They record 42-04 Task 2 as blocked
+on **sourcing** Instrument Serif and Instrument Sans — the typeface being settled
+and only the woff2 files missing. **It is now blocked on a choice**, which is the
+owner's and cannot be delegated.
+
+**The mechanical work is unchanged either way** — two woff2 files into `app/fonts/`,
+a `next/font/local` block matching Inter's pattern, two CSS variables, an `OFL.txt`
+and a `PROVENANCE.md` entry, and a test that a d9 utility resolves to something
+other than the system stack. Whichever faces are chosen, that is the same work.
+
+**Do NOT close this by downloading Instrument.** That was the previous plan's
+assumption, not a current decision.
+
+**One small knock-on if the choice lands elsewhere:** the tokens are named
+`d9serif` / `d9sans`, after the design whose typography they were meant to carry.
+A different typeface makes those names describe something that is no longer true —
+the same label-drift shape this phase hit four times, at much lower stakes. Rename
+them in the same slice if the faces change.
+
+**Current state, unchanged and harmless:** `--font-d9-serif` and `--font-d9-sans`
+do not exist; `font-d9serif` is applied in exactly one place (`WorkHeader`'s title,
+by 42-24) and renders in the system stack. Nothing is broken, and nothing waits on
+it. Phase 42.1 owns the token conversion and is the natural home.
