@@ -1,7 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core'
+import type { DragEndEvent, DraggableAttributes } from '@dnd-kit/core'
+import type { SyntheticListenerMap } from '@dnd-kit/core/dist/hooks/utilities'
+import { SortableContext, horizontalListSortingStrategy, useSortable, arrayMove } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 
 // ─── Writer's Room — the whole-song tab shell ─────────────────────────
 //
@@ -17,9 +28,15 @@ import type { ReactNode } from 'react'
 // `openStudioNotes` functions. `LyricsPad.tsx` stays untouched; its now-dead
 // `roomModules` machinery is Slice 4's cleanup, not this file's concern.
 //
-// Splits, Chat, Song builder and Todos are deliberately absent — none of
-// the three items this shell carries is a placeholder (label-integrity-
-// funun is the defect shape that would create).
+// 42-09: the shell grew from three items to seven (D-01 makes the tabs the
+// index behind the feed) and the "none of these is a placeholder" rule
+// below is unchanged, not relaxed — what changed is which tabs now have
+// real content to justify their place. The stream is real (D-01/D-04),
+// ToDos is real (D-18), Splits ships behind a rights review (D-31), and
+// Song gets a real explanatory panel rather than a ghost (D-24,
+// `WriterRoomSongPanel.tsx`). A reader who finds seven tabs where this
+// comment once said three should see that the rule survived, not that it
+// was dropped.
 //
 // ── MOBILE PRESENTATION: PROVISIONAL, NOT RATIFIED ────────────────────
 // The mobile model below — one continuous lyric canvas, with Takes/Diary/
@@ -40,18 +57,58 @@ import type { ReactNode } from 'react'
 // them.
 //
 // No sheet/drawer/dialog library exists in this project (only
-// `@dnd-kit/*` is installed) and no `matchMedia`/`useMediaQuery` hook
-// exists anywhere — every responsive split in this codebase, including
-// this one, is a Tailwind breakpoint class, never JS viewport detection.
+// `@dnd-kit/*` is installed) and no JS viewport-detection hook (the kind
+// that wraps the browser's media-query API) exists anywhere — every
+// responsive split in this codebase, including this one, is a Tailwind
+// breakpoint class, never JS viewport detection.
 // The overlay chrome below re-implements `FlowOverlay`'s two classes
 // (`components/catalogue/WorkPage.tsx:271-277`) locally rather than
 // importing them — that function is private to its file.
+//
+// 42-09 reorder model: below `lg` the tab row renders inside a closed door
+// with no direct manipulation (dragging a finger across a door's contents
+// is not a gesture anyone expects to reorder anything), so drag is wired
+// ONLY on the desktop strip. The platform-modifier-plus-arrow keyboard path
+// below is therefore not an accessibility extra — it is the ONLY reorder
+// path on a phone, and it is wired identically on both the desktop strip's
+// buttons and the inside-the-door row's buttons, which already share the
+// same `tabButton` renderer.
 
 export type WriterRoomTabItem = {
   key: string
   label: string
   description: string
   content: ReactNode
+  /**
+   * Optional count the tab renders next to its label (ToDos uses this).
+   * This component only RENDERS the number — it never computes one. The
+   * standing rule, stated at `WorkPage.tsx:1513-1514`: "a tab badge must
+   * never recompute a count a surface elsewhere already owns"
+   * (label-integrity-funun).
+   */
+  badge?: number
+}
+
+function orderItems(items: WriterRoomTabItem[], order: string[] | undefined): WriterRoomTabItem[] {
+  if (!order || order.length === 0) return items
+  const remaining = new Map(items.map(item => [item.key, item]))
+  const ordered: WriterRoomTabItem[] = []
+  for (const key of order) {
+    const item = remaining.get(key)
+    if (!item) continue
+    ordered.push(item)
+    remaining.delete(key)
+  }
+  // Anything the supplied order didn't mention keeps its original relative
+  // position, appended at the end — this is a defensive fallback for a
+  // momentary items/order mismatch, never a substitute for reconciliation.
+  // `lib/catalogue/room-tab-order.ts` owns reconciling a saved order
+  // against the current tab set; this component only ever APPLIES an
+  // already-reconciled order.
+  for (const item of items) {
+    if (remaining.has(item.key)) ordered.push(item)
+  }
+  return ordered
 }
 
 export function WriterRoomTabs({
@@ -65,9 +122,25 @@ export function WriterRoomTabs({
    * made.
    */
   activeKey,
+  /**
+   * The viewer's reconciled tab order (D-22 — follows the person, not the
+   * device). Already reconciled by the caller against the current tab set;
+   * this component applies it and never recomputes it. Falls back to
+   * `items`'s own array order when absent.
+   */
+  order,
+  /**
+   * Fires with the new full key order after either reorder path completes.
+   * This component performs no fetch — every mutation is a callback prop,
+   * the same discipline `LyricsPad.tsx` states for its own reorder: "Every
+   * mutation is a callback prop — this component performs no fetch."
+   */
+  onReorder,
 }: {
   items: WriterRoomTabItem[]
   activeKey?: string | null
+  order?: string[]
+  onReorder?: (order: string[]) => void
 }) {
   const [clickedKey, setClickedKey] = useState<string | undefined>(() => activeKey ?? items[0]?.key)
   // Opens with the door already open when the FIRST render already carries
@@ -113,44 +186,124 @@ export function WriterRoomTabs({
   }
 
   const active = clickedKey
+  const orderedItems = orderItems(items, order)
+  const orderedKeys = orderedItems.map(item => item.key)
 
   function selectTab(key: string) {
     setClickedKey(key)
   }
 
-  const tabButtons = items.map(item => {
+  // Platform-modifier (Cmd on Mac, Ctrl elsewhere) plus Left/Right arrow
+  // moves the focused tab one position and reports the new order. This is
+  // the ONLY reorder path below the large breakpoint, so it is wired on
+  // every tab button this component renders — the desktop strip's and the
+  // inside-the-door row's alike, since both reuse `tabButton` below. Plain
+  // (unmodified) arrow keys are left alone; this component doesn't
+  // implement roving-tabindex tab-strip navigation, so there is nothing to
+  // collide with.
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, key: string) {
+    const modifierPressed = event.metaKey || event.ctrlKey
+    if (!modifierPressed) return
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const fromIndex = orderedKeys.indexOf(key)
+    if (fromIndex === -1) return
+    const toIndex = event.key === 'ArrowLeft' ? fromIndex - 1 : fromIndex + 1
+    if (toIndex < 0 || toIndex >= orderedKeys.length) return
+    onReorder?.(arrayMove(orderedKeys, fromIndex, toIndex))
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active: dragged, over } = event
+    if (!over || dragged.id === over.id) return
+    const fromIndex = orderedKeys.indexOf(String(dragged.id))
+    const toIndex = orderedKeys.indexOf(String(over.id))
+    if (fromIndex === -1 || toIndex === -1) return
+    onReorder?.(arrayMove(orderedKeys, fromIndex, toIndex))
+  }
+
+  // Pointer-only: the whole button is the drag handle, with no visible
+  // handle at rest (the roadmap's item 5 is explicit the strip looks
+  // unchanged until it is actually being dragged). The modifier-plus-arrow
+  // handler above covers keyboard reordering on its own, so dnd-kit's own
+  // keyboard sensor is deliberately not registered here — registering it
+  // too would give plain arrow keys a second, competing meaning.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
+
+  function tabButton(item: WriterRoomTabItem, dragProps?: {
+    setNodeRef: (node: HTMLElement | null) => void
+    style: { transform: string | undefined; transition: string | undefined }
+    attributes: DraggableAttributes
+    listeners: SyntheticListenerMap | undefined
+  }) {
     const on = active === item.key
     return (
       <button
         key={item.key}
+        ref={dragProps?.setNodeRef}
+        style={dragProps?.style}
+        {...(dragProps?.attributes ?? {})}
+        {...(dragProps?.listeners ?? {})}
         type="button"
         role="tab"
         aria-selected={on}
         onClick={() => selectTab(item.key)}
+        onKeyDown={event => handleTabKeyDown(event, item.key)}
         className={`relative -mb-px flex flex-col items-start gap-0.5 px-4 py-2.5 text-left text-sm font-medium transition ${
-          on ? 'text-white' : 'text-lavdim hover:text-lav'
+          on ? 'text-d9ink' : 'text-d9mu hover:text-d9ink'
         }`}
       >
-        <span>{item.label}</span>
-        <span className="text-[11px] text-lavdim">{item.description}</span>
-        {/* bg-white, not bg-grad — ProjectTabs' own precedent
-            (components/vault/ProjectTabs.tsx:46) for a tab-row active
-            indicator. This screen already spends its one bg-grad on
-            ComposerCard's "add" button (ComposerCard.tsx:120); a second
-            spend here would double the per-screen gradient budget now that
-            WorkPage.tsx (Slice 2) actually renders this component. */}
-        {on && <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-white" />}
+        <span className="flex items-center gap-1.5">
+          {item.label}
+          {item.badge !== undefined && (
+            <span className="rounded-full border border-d9hair px-1.5 text-[10px] font-semibold text-d9mu">
+              {item.badge}
+            </span>
+          )}
+        </span>
+        <span className="text-[11px] text-d9mu">{item.description}</span>
+        {/* The active indicator: a 2px underline in the doing accent
+            (d9ac), borrowed from d9's carousel dots (D-26). Under d9 there
+            is no gradient to budget against — Decision 3 of
+            .planning/deliberations/2026-12-05-d9-becomes-the-app-palette.md
+            removes the gradient entirely, and d9's own primary action is
+            ink inversion (`background: var(--ink); color: var(--bg)`), not
+            an accent fill. The one-emphatic-thing-per-screen rule this
+            indicator used to defend against double-spending survives as
+            the ink-inverted primary action instead, which is self-limiting
+            the same way — there is nothing left here to budget. */}
+        {on && <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-d9ac" />}
       </button>
     )
-  })
+  }
+
+  function SortableTabButton({ item }: { item: WriterRoomTabItem }) {
+    const { setNodeRef, attributes, listeners, transform, transition } = useSortable({ id: item.key })
+    return tabButton(item, {
+      setNodeRef,
+      style: { transform: CSS.Transform.toString(transform), transition },
+      attributes,
+      listeners,
+    })
+  }
+
+  const doorTabButtons = orderedItems.map(item => tabButton(item))
 
   return (
     <div>
       {/* Desktop chrome: the tab row renders inline, always visible at lg
-          and above. */}
-      <div role="tablist" className="hidden items-center gap-1 border-b border-hair lg:flex">
-        {tabButtons}
-      </div>
+          and above. Drag reorder is wired here only — the mobile door
+          below has no direct manipulation, per the comment at the top of
+          this file. */}
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={orderedKeys} strategy={horizontalListSortingStrategy}>
+          <div role="tablist" className="hidden items-center gap-1 border-b border-d9hair lg:flex">
+            {orderedItems.map(item => (
+              <SortableTabButton key={item.key} item={item} />
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
 
       {/* Mobile chrome: a single trigger door, replacing the tab strip
           below lg. Tapping it reveals the SAME panel container below,
@@ -159,10 +312,10 @@ export function WriterRoomTabs({
       <button
         type="button"
         onClick={() => setDoorOpen(true)}
-        className="flex w-full items-center justify-between rounded-[12px] border border-hair bg-card px-4 py-3 text-left text-sm font-medium text-white lg:hidden"
+        className="flex w-full items-center justify-between rounded-[12px] border border-d9hair bg-d9sf px-4 py-3 text-left text-sm font-medium text-d9ink lg:hidden"
       >
         <span>Takes, Diary &amp; Notes</span>
-        <span className="text-lavdim">→</span>
+        <span className="text-d9mu">→</span>
       </button>
 
       {/*
@@ -173,31 +326,33 @@ export function WriterRoomTabs({
         breakpoint and `doorOpen`:
           - below lg, closed: hidden entirely (`hidden`)
           - below lg, open: the FlowOverlay-style full-screen treatment
-            re-implemented locally (`fixed inset-0 z-40 ... bg-ink/80`)
+            re-implemented locally (`fixed inset-0 z-40 ... bg-d9bg/80`)
           - lg and above: always a normal, inline block, regardless of
             `doorOpen` — desktop never sees the overlay chrome.
       */}
       <div
         className={`${
-          doorOpen ? 'fixed inset-0 z-40 flex items-center justify-center bg-ink/80 px-6 py-10' : 'hidden'
+          doorOpen ? 'fixed inset-0 z-40 flex items-center justify-center bg-d9bg/80 px-6 py-10' : 'hidden'
         } lg:static lg:z-auto lg:flex lg:items-stretch lg:justify-start lg:bg-transparent lg:px-0 lg:py-0`}
       >
-        <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-card border border-hair bg-card p-5 lg:max-h-none lg:w-full lg:max-w-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:pt-6">
+        <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-card border border-d9hair bg-d9sf p-5 lg:max-h-none lg:w-full lg:max-w-none lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:pt-6">
           {/* Inside-the-door tab row: only meaningful on mobile, where the
-              desktop tablist above is hidden. Reuses the same buttons. */}
+              desktop tablist above is hidden. Reuses the same buttons, with
+              no drag wiring — the keyboard path above is reachable from
+              here too, since `tabButton`'s `onKeyDown` is shared. */}
           <div role="tablist" className="mb-4 flex items-center gap-1 lg:hidden">
-            {tabButtons}
+            {doorTabButtons}
           </div>
 
           <button
             type="button"
             onClick={() => setDoorOpen(false)}
-            className="mb-4 text-sm text-lavdim hover:text-white lg:hidden"
+            className="mb-4 text-sm text-d9mu hover:text-d9ink lg:hidden"
           >
             ✕ Close
           </button>
 
-          {items.map(item => (
+          {orderedItems.map(item => (
             <div key={item.key} className={active === item.key ? '' : 'hidden'}>
               {item.content}
             </div>
