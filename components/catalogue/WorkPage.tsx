@@ -20,7 +20,6 @@ import { AiEntryFlow, type AiEntryFlowResult } from './AiEntryFlow'
 import { WriterRoomPresence, type WriterRoomLiveHandle } from './WriterRoomPresence'
 import { SongPassportPanel } from './SongPassportPanel'
 import { SingerPicker } from './SingerPicker'
-import { TimedTrackPlayer } from './TimedTrackPlayer'
 import { ExistingTakePicker } from './ExistingTakePicker'
 import { VersionComparisonPanel, type ComparableVersion } from './VersionComparisonPanel'
 import { RecordOverBeatStudio } from './RecordOverBeatStudio'
@@ -28,6 +27,13 @@ import { ReturnedMixReviewCard, type ReturnedMixReviewItem } from './ReturnedMix
 import { ProducerHandoffTimeline, type ProducerHandoffTimelineItem } from './ProducerHandoffTimeline'
 import { LyricLiftPanel } from './LyricLiftPanel'
 import { StudioNotes } from './StudioNotes'
+import { RoomStream, type RoomStreamDisplayRow } from './RoomStream'
+import { TakeBrowser } from './TakeBrowser'
+import { RoomTodos, type RoomTodosToggleResult } from './RoomTodos'
+import { RoomDock, type RoomDockTake } from './RoomDock'
+import { WriterRoomSongPanel } from './WriterRoomSongPanel'
+import { partitionRoomTodos, type RoomTaskLike, type RoomTaskStatus } from '@/lib/catalogue/room-todos'
+import { ROOM_TAB_ORDER_VERSION } from '@/lib/catalogue/room-tab-order'
 import { pickSupportedMimeType } from '@/lib/catalogue/hum-capture'
 import { AUDIO_FILE_ACCEPT } from '@/lib/catalogue/audio-mime'
 import { uploadWorkVersion } from '@/lib/catalogue/version-upload-client'
@@ -50,6 +56,8 @@ import {
 import { AI_ENTRY_COMPONENT_LABELS, type AiEntryComponent } from '@/lib/catalogue/ai-entries'
 import { eligibleEarlierTakes } from '@/lib/catalogue/human-source-takes'
 import type { WorkTier } from '@/lib/catalogue/membership'
+// workingTakeFirst import retired with VersionsList (42-17) — see the
+// comment left in its place for why the helper itself stays untouched.
 import type {
   LyricBlock,
   LyricBlockCommentView,
@@ -63,7 +71,6 @@ import type {
 } from '@/types/catalogue'
 import type { SongPassportView } from '@/lib/song-passport/view'
 import type { SingerCandidate } from '@/lib/catalogue/singer-options'
-import { workingTakeFirst } from '@/lib/catalogue/take-workflow'
 import type { ReturnedMixReviewOutcome } from '@/lib/catalogue/returned-mix-review'
 import type { LyricLiftView } from '@/lib/catalogue/lyric-lift'
 import type { WriterRoomLayout } from '@/lib/catalogue/writer-room-layout'
@@ -124,6 +131,8 @@ export type VersionCardData = {
   isWorking?: boolean
   /** Percent-height bars (0-100), fixed cardinality 200, computed client-side at take creation; null means the player backfills it on first open. */
   peaks?: number[] | null
+  /** D-10/D-32: the shared "do not lose this" flag. UI word is "Starred" — see `TakeBrowser.tsx`. */
+  isKeeper?: boolean
 }
 
 export type WorkPageProps = {
@@ -184,6 +193,20 @@ export type WorkPageProps = {
    * where this prop, and the work_room_layouts persistence behind it,
    * actually gets removed. */
   roomLayout?: WriterRoomLayout | null
+  /** D-01: one more projection of the same diary/messages/tasks pass the
+   * page already runs. Pure presentation — this component performs no
+   * projection of its own. */
+  streamRows: RoomStreamDisplayRow[]
+  /** Room tasks plus the viewer's own personal ones (D-20), already
+   * resolved server-side by migration 259's RLS policy. */
+  roomTasks: RoomTaskLike[]
+  /** The viewer's reconciled tab order (D-22). Absent falls back to the
+   * canonical default — `WriterRoomTabs` and `reconcileRoomTabOrder` both
+   * already handle that case. Typed as `string[]`, not `RoomTabKey[]`: this
+   * component's own item set is the six canonical keys plus the preserved
+   * `notes` key (see the comment above `writerRoomTabItems`), which
+   * `RoomTabKey` does not include. */
+  tabOrder?: string[]
 }
 
 // ─── Guiding-line / hum-first cookies — the WRITE side ──────────────────
@@ -331,121 +354,13 @@ export function Toast({
   )
 }
 
-function VersionsList({
-  workId,
-  versions,
-  onActivity,
-  commentRefreshes,
-  onCommentChanged,
-  onCompare,
-  onRecordOver,
-  onPullLyrics,
-  onTakeManaged,
-  onTakeRenamed,
-  onWorkingTake,
-  draftOwnerId,
-  unresolvedAudioByVersion = {},
-}: {
-  workId: string
-  versions: VersionCardData[]
-  onActivity: (kind: RoomActivityKind, label?: string) => void
-  commentRefreshes: Record<string, number>
-  onCommentChanged: (versionId: string) => void
-  onCompare: () => void
-  onRecordOver: (version: VersionCardData & { playbackUrl: string }) => void
-  onPullLyrics: (versionId: string) => void
-  onTakeManaged: (versionId: string, archived: boolean) => Promise<void>
-  onTakeRenamed: (versionId: string, label: string) => Promise<{ ok: boolean; error?: string }>
-  onWorkingTake: (versionId: string) => Promise<{ ok: boolean; error?: string }>
-  draftOwnerId: string
-  /** Unresolved audio-comment count per version id. An archived take has no
-   * player, so this is the only place its own unresolved comments surface. */
-  unresolvedAudioByVersion?: Record<string, number>
-}) {
-  if (versions.length === 0) {
-    return <p className="text-[11px] text-lavdim">No takes yet.</p>
-  }
-  const chronologicalActiveVersions = versions.filter(version => !version.archivedAt)
-  const activeVersions = workingTakeFirst(chronologicalActiveVersions, versions.find(version => version.isWorking)?.id ?? null)
-  const latestVersionId = chronologicalActiveVersions[0]?.id ?? null
-  const archivedVersions = versions.filter(version => version.archivedAt)
-  return (
-    <div className="flex flex-col gap-2">
-      {activeVersions.filter(version => version.playbackUrl).length >= 2 && (
-        <button
-          type="button"
-          onClick={onCompare}
-          className="mb-1 rounded-[9px] border border-hairstrong bg-card2 px-3 py-2 text-[11px] font-semibold text-brandindigo hover:border-brandindigo hover:text-white"
-        >
-          ⇄ Compare two takes
-        </button>
-      )}
-      {activeVersions.map(v => v.playbackUrl ? (
-        <TimedTrackPlayer
-          key={v.id}
-          workId={workId}
-          versionId={v.id}
-          display={v.display}
-          description={v.description}
-          label={v.label ?? null}
-          playbackUrl={v.playbackUrl}
-          downloadUrl={v.downloadUrl ?? null}
-          durationSeconds={v.durationSeconds}
-          peaks={v.peaks ?? null}
-          isLatest={v.id === latestVersionId}
-          isWorking={Boolean(v.isWorking)}
-          isAiTagged={v.isAiTagged}
-          refreshToken={commentRefreshes[v.id] ?? 0}
-          onActivity={playing => onActivity(playing ? 'listening' : 'recently_active', playing ? v.display : undefined)}
-          onCommentChanged={() => onCommentChanged(v.id)}
-          onRecordOver={() => onRecordOver({ ...v, playbackUrl: v.playbackUrl! })}
-          onPullLyrics={v.source === 'upload' ? () => onPullLyrics(v.id) : undefined}
-          onArchive={v.canManage ? () => onTakeManaged(v.id, true) : undefined}
-          onRename={label => onTakeRenamed(v.id, label)}
-          onMakeWorking={() => onWorkingTake(v.id)}
-          recordOverLabel={v.recordingSessionStatus === 'draft'
-            ? '↻ Resume vocal draft'
-            : v.recordingSessionStatus === 'saved'
-              ? '✎ Edit vocal session'
-              : '● Record over this beat'}
-          draftOwnerId={draftOwnerId}
-        />
-      ) : (
-        <div key={v.id} className="rounded-[10px] border border-hair bg-card px-3 py-2.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <b className="text-[12px] text-white">{v.display} {v.description}</b>
-            {v.isAiTagged && <span className="text-[11px] text-blue-400">AI</span>}
-          </div>
-          <p className="mt-1 text-[10px] text-lavdim">Playback is unavailable for this take.</p>
-        </div>
-      ))}
-      {archivedVersions.length > 0 && (
-        <details className="mt-2 rounded-[10px] border border-hair bg-card/60 px-3 py-2">
-          <summary className="cursor-pointer text-[10px] font-semibold text-lavdim">Archived takes ({archivedVersions.length})</summary>
-          <div className="mt-2 space-y-2 border-t border-hair pt-2">
-            {archivedVersions.map(version => {
-              const unresolvedCount = unresolvedAudioByVersion[version.id] ?? 0
-              return (
-                <div key={version.id} className="flex items-center justify-between gap-3 rounded-[8px] bg-card2 px-3 py-2">
-                  <span className="min-w-0 truncate text-[10px] text-lav"><b className="text-white">{version.display}</b> {version.description}</span>
-                  <span className="flex shrink-0 items-center gap-3">
-                    {unresolvedCount > 0 && (
-                      <span className="text-[10px] text-brandindigo" title="Restore this take to open its comments">
-                        {unresolvedCount} unresolved {unresolvedCount === 1 ? 'comment' : 'comments'}
-                      </span>
-                    )}
-                    {version.downloadUrl && <a href={version.downloadUrl} download aria-label={`Download archived ${version.display} ${version.description}`} className="text-[10px] text-lavdim hover:text-white">Download</a>}
-                    {version.canManage && <button type="button" onClick={() => void onTakeManaged(version.id, false)} className="text-[10px] font-semibold text-brandindigo hover:text-white">Restore</button>}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        </details>
-      )}
-    </div>
-  )
-}
+// VersionsList was retired by 42-17: TakeBrowser (D-09 through D-12, D-16)
+// replaces it as the Takes tab's content. `workingTakeFirst`
+// (`lib/catalogue/take-workflow.ts:40`) is deliberately left in place and
+// untouched, along with its three tests — it is still correct for the old
+// flat list this function rendered, and this phase retires the list, not
+// the helper. It now has no production caller in this file; a later
+// cleanup pass can decide its fate deliberately rather than by discovery.
 
 function AiInvolvedPrompt({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
   return (
@@ -500,6 +415,9 @@ export function WorkPage({
   hasHumFirstFired,
   songPassport,
   lyricLift = null,
+  streamRows,
+  roomTasks = [],
+  tabOrder,
 }: WorkPageProps) {
   const router = useRouter()
 
@@ -531,6 +449,14 @@ export function WorkPage({
   const [activeLyricLift, setActiveLyricLift] = useState<LyricLiftView | null>(lyricLift)
   const [lyricLiftStartError, setLyricLiftStartError] = useState<string | null>(null)
   const [lyricLiftStartingVersionId, setLyricLiftStartingVersionId] = useState<string | null>(null)
+  // D-22: the viewer's reconciled tab order. Optimistically updated on a
+  // drag/keyboard reorder, reverted on a non-OK PUT response — the same
+  // pattern LyricsPad's own `onReorder` establishes (awaiting the call so
+  // a rejected order can be rolled back rather than leaving the UI
+  // showing a sequence the server never accepted).
+  const [tabOrderState, setTabOrderState] = useState<string[] | undefined>(tabOrder)
+  const [tabOrderError, setTabOrderError] = useState<string | null>(null)
+  const [roomTaskRows, setRoomTaskRows] = useState<RoomTaskLike[]>(roomTasks)
   const handleLyricLiftChange = useCallback((next: LyricLiftView) => {
     setActiveLyricLift(next)
   }, [])
@@ -546,6 +472,14 @@ export function WorkPage({
   useEffect(() => {
     setActiveLyricLift(lyricLift)
   }, [lyricLift])
+
+  useEffect(() => {
+    setRoomTaskRows(roomTasks)
+  }, [roomTasks])
+
+  useEffect(() => {
+    setTabOrderState(tabOrder)
+  }, [tabOrder])
 
   const lockSessionId = useCallback(() => {
     lockSessionRef.current ??= createLockSessionId()
@@ -659,7 +593,10 @@ export function WorkPage({
   }, [fetchLyricSuggestions])
 
   const handleLiveHint = useCallback(
-    (kind: 'lock_changed' | 'lyric_saved' | 'comment_changed' | 'suggestion_changed' | 'track_comment_changed', payload: unknown) => {
+    (
+      kind: 'lock_changed' | 'lyric_saved' | 'comment_changed' | 'suggestion_changed' | 'track_comment_changed' | 'message_posted',
+      payload: unknown
+    ) => {
       const hint = normalizeCollaborationHint(kind, payload)
       if (!hint) return
       if (hint.kind === 'lock_changed') void refreshSectionLocks()
@@ -676,6 +613,11 @@ export function WorkPage({
           ...current,
           [hint.versionId]: (current[hint.versionId] ?? 0) + 1,
         }))
+      } else if (hint.kind === 'message_posted') {
+        // The payload is a hint, never the record (42-17's amendment): the
+        // message id only tells us to re-pull the server-projected stream,
+        // which is what actually supplies the room's trusted content.
+        router.refresh()
       }
     },
     [refreshLyricBlock, refreshLyricComments, refreshLyricSuggestions, refreshSectionLocks, router]
@@ -892,11 +834,14 @@ export function WorkPage({
   }
 
   // The fifth way in, unique to RoomComposer: typing straight into the
-  // room. No realtime broadcast here by design — the message_posted event
-  // (producer, transport, consumer, together) is 42-17's, per the
-  // cross-plan handoff rule this phase earned the hard way (42-OPEN-ITEMS
-  // item 7). This function only POSTs and refreshes the posting browser's
-  // own view; a second browser catching up is out of this plan's scope.
+  // room. 42-17 owns both ends of this event end to end (42-OPEN-ITEMS
+  // item 7's cross-plan handoff rule): after a successful POST, this
+  // function broadcasts `message_posted` carrying the returned message id
+  // (never the body — the payload is a hint, not the record), AND refreshes
+  // the posting browser's own stream directly. The broadcast is for every
+  // OTHER open browser — the channel is configured `self: false`
+  // (WriterRoomPresence.tsx), so this browser would never hear its own
+  // send, which is why the refresh below does not depend on it.
   async function postRoomMessage(text: string) {
     setMessagePostError(null)
     try {
@@ -909,6 +854,10 @@ export function WorkPage({
         const body = (await response.json().catch(() => ({}))) as { error?: string }
         setMessagePostError(body.error ?? 'Could not post that message.')
         return
+      }
+      const body = (await response.json().catch(() => ({}))) as { data?: { id?: string } }
+      if (body.data?.id) {
+        void liveRoomRef.current?.broadcast('message_posted', { messageId: body.data.id })
       }
       router.refresh()
     } catch {
@@ -1016,6 +965,70 @@ export function WorkPage({
     showToast('Working take updated — this is a creative choice, not a master approval')
     router.refresh()
     return { ok: true }
+  }
+
+  // D-10: the keeper flag is a shared "do not lose this" fact, open to any
+  // contribute-tier member — wired straight to the version route's
+  // dedicated PATCH branch (`{ isKeeper }`, never combined with another key).
+  async function handleKeeperToggle(versionId: string, isKeeper: boolean): Promise<{ ok: boolean; error?: string }> {
+    const response = await fetch(`/api/works/${workId}/versions/${versionId}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isKeeper }),
+    })
+    const body = (await response.json().catch(() => ({}))) as { error?: string }
+    if (!response.ok) return { ok: false, error: body.error ?? 'Could not update the star.' }
+    router.refresh()
+    return { ok: true }
+  }
+
+  // The stream's own delete affordance — the viewer's own message only,
+  // same category as the Diary's note-remove control (direct manipulation
+  // of the viewer's own content, never a nudge).
+  async function handleDeleteRoomMessage(messageId: string) {
+    const res = await fetch(`/api/works/${workId}/messages/${messageId}`, { method: 'DELETE' })
+    if (res.ok) router.refresh()
+  }
+
+  // D-18: completing a ToDo is the one mutation this component performs
+  // for RoomTodos — it owns no decision about whether the flip is
+  // allowed, only reports what the route decided. Optimistic flip,
+  // reverted below (in RoomTodos itself) on a non-OK result.
+  async function handleRoomTaskToggle(task: RoomTaskLike, nextStatus: RoomTaskStatus): Promise<RoomTodosToggleResult> {
+    const response = await fetch(`/api/works/${workId}/tasks/${task.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: nextStatus }),
+    })
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { error?: string }
+      return { ok: false, error: body.error ?? 'Could not update that task.' }
+    }
+    setRoomTaskRows(current => current.map(row => (row.id === task.id ? { ...row, status: nextStatus } : row)))
+    router.refresh()
+    return { ok: true }
+  }
+
+  // D-22: the viewer's tab order follows them, not the room — PUT, then
+  // optimistic-update-and-revert, same shape LyricsPad's own `onReorder`
+  // establishes for exactly this reason (a rejected order must never leave
+  // the UI showing a sequence the server never accepted).
+  async function handleTabReorder(nextOrder: string[]) {
+    const snapshot = tabOrderState
+    setTabOrderState(nextOrder)
+    setTabOrderError(null)
+    try {
+      const response = await fetch('/api/profile/writer-room-tab-order', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version: ROOM_TAB_ORDER_VERSION, order: nextOrder }),
+      })
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string }
+        throw new Error(body.error ?? "Couldn't save the new tab order — try again.")
+      }
+    } catch (err) {
+      setTabOrderState(snapshot)
+      setTabOrderError(err instanceof Error ? err.message : "Couldn't save the new tab order — try again.")
+    }
   }
 
   async function handleReturnedMixReview(
@@ -1542,8 +1555,14 @@ export function WorkPage({
   // lyric-block counts, which still need all three kinds.
   const songStudioNotes = useMemo(() => selectSongStudioNotes(studioNotes), [studioNotes])
   const openStudioNoteCount = songStudioNotes.filter(note => note.resolvedAt === null).length
-  // The allowlist is every take VersionsList renders — active AND archived —
-  // because archived rows now display their own number too (D-SNK-03).
+  // The allowlist is every take rendered, active AND archived — because
+  // archived rows display their own number too (D-SNK-03). 42-17 checked
+  // this against TakeBrowser (which replaces VersionsList as the Takes
+  // tab's content): TakeBrowser's own `rows` prop is this same `versions`
+  // array, and its ArchivedSection renders every archived row from it
+  // unfiltered (`TakeBrowser.tsx:481,575`) — the same set VersionsList
+  // rendered. `allRenderedVersionIds` below stays `versions.map(...)`
+  // unmodified; the sets agree.
   const allRenderedVersionIds = useMemo(() => versions.map(version => version.id), [versions])
   const unresolvedAudioByVersion = useMemo(
     () => countUnresolvedAudioNotesByVersion(studioNotes, allRenderedVersionIds),
@@ -1556,22 +1575,83 @@ export function WorkPage({
   const unresolvedLyricByBlock = useMemo(() => countUnresolvedLyricNotesByBlock(studioNotes), [studioNotes])
   const versionsDescription = `${activeVersionCount} active ${activeVersionCount === 1 ? 'take' : 'takes'}`
     + (unresolvedAudioTotal > 0 ? ` · ${unresolvedAudioTotal} unresolved ${unresolvedAudioTotal === 1 ? 'comment' : 'comments'}` : '')
-  // 261004-wr2 slice 2: these three are whole-song surfaces with no lyric-
-  // block anchor (see the deliberation cited in the LAYOUT comment above) —
-  // moved verbatim out of the old roomModules array into WriterRoomTabs'
-  // own item shape. Same JSX, same derived descriptions/counts, reused
-  // unmodified (label-integrity-funun: a tab badge must never recompute a
-  // count a surface elsewhere already owns).
+  const workingVersionId = versions.find(version => version.isWorking && !version.archivedAt)?.id ?? null
+  const workingVersion = workingVersionId ? versions.find(version => version.id === workingVersionId) ?? null : null
+  // RoomDockTake is a `Pick<WorkVersion, ...>` (snake_case, the server
+  // row's own shape) — VersionCardData is this component's own camelCase
+  // presentation type. Adapted here rather than widening RoomDock.tsx's
+  // prop, which this plan does not otherwise touch.
+  const dockTake: RoomDockTake | null = workingVersion
+    ? {
+        id: workingVersion.id,
+        label: workingVersion.label ?? null,
+        source: workingVersion.source ?? 'upload',
+        duration_seconds: workingVersion.durationSeconds,
+      }
+    : null
+  // D-18/D-21: the ToDos tab's own count comes from `partitionRoomTodos`,
+  // the one call that produces both the sections and the badge, so the
+  // badge can never drift from what the tab itself renders
+  // (label-integrity-funun — the standing rule, below).
+  const roomTodosPartition = useMemo(
+    () => partitionRoomTodos(roomTaskRows, presence.viewer.userId),
+    [roomTaskRows, presence.viewer.userId]
+  )
+  // ─── THE STANDING RULE (label-integrity-funun) ─────────────────────────
+  // A tab badge must never recompute a count a surface elsewhere already
+  // owns. The ToDos tab owns `roomTodosPartition.badge`; this file's own
+  // job is only ever to read it, never to re-derive it.
+  //
+  // 261004-wr2 slice 2, then 42-17 (D-01): these items are whole-song
+  // surfaces with no lyric-block anchor (see the deliberation cited in the
+  // LAYOUT comment above). 42-17 grows the index from three items to six,
+  // in `lib/catalogue/room-tab-order.ts`'s canonical order, minus Splits
+  // (42-19/42-20's gate) — `stream`, `takes`, `diary`, `todos`, `song`.
+  // `lyrics` is left where it already is, below the canvas: moving the
+  // whole writing surface (locks, comments, suggestions, the pad's own
+  // state) into a tab is more than a prop move, so this plan leaves it in
+  // place rather than restructuring the page — see the SUMMARY.
+  //
+  // `notes` (StudioNotes' whole-song threads) is NOT one of
+  // `ROOM_TAB_KEYS` — CONTEXT.md's seven canonical tabs never included it.
+  // This plan keeps it anyway, one slot beyond the six named above,
+  // because retiring it would silently break RoomComposer's and
+  // RoomHero's existing "Leave a note" verb (both say "Lands in Notes"
+  // and neither file is in this plan's scope to rewire) and the
+  // `highlightedStudioNoteId` notification deep link — neither of which
+  // this plan is instructed to remove. See the SUMMARY for the full
+  // reasoning; this is flagged there as an open question for the owner,
+  // not a silent call.
+  //
+  // The Diary and Notes items below are STILL the original statement this
+  // comment used to make alone: moved verbatim out of the old roomModules
+  // array into WriterRoomTabs' own item shape, same JSX, same derived
+  // descriptions/counts, reused unmodified. Only Takes (now TakeBrowser,
+  // not VersionsList) and the three genuinely new items (stream, todos,
+  // song) are new content; the standing badge rule above binds every item
+  // in this array, old and new alike.
   const writerRoomTabItems: WriterRoomTabItem[] = [
+    {
+      key: 'stream',
+      label: 'Room',
+      description: 'The conversation — chat, takes, tasks, as they happen',
+      content: (
+        <RoomStream
+          rows={streamRows}
+          onDeleteMessage={messageId => void handleDeleteRoomMessage(messageId)}
+        />
+      ),
+    },
     {
       key: 'takes',
       label: 'Takes',
       description: versionsDescription,
       content: (
-        <VersionsList
+        <TakeBrowser
           workId={workId}
-          versions={versions}
-          onActivity={announceRoomActivity}
+          rows={versions}
+          workingVersionId={workingVersionId}
+          onActivity={(playing, label) => announceRoomActivity(playing ? 'listening' : 'recently_active', label)}
           commentRefreshes={trackCommentRefreshes}
           onCommentChanged={announceTrackCommentChanged}
           onCompare={() => setFlow({ kind: 'compare-versions' })}
@@ -1580,6 +1660,7 @@ export function WorkPage({
           onTakeManaged={handleTakeManaged}
           onTakeRenamed={handleTakeRenamed}
           onWorkingTake={handleWorkingTake}
+          onKeeperToggle={handleKeeperToggle}
           draftOwnerId={presence.viewer.userId}
           unresolvedAudioByVersion={unresolvedAudioByVersion}
         />
@@ -1628,6 +1709,25 @@ export function WorkPage({
           }}
         />
       ),
+    },
+    {
+      key: 'todos',
+      label: 'ToDos',
+      description: `${roomTodosPartition.room.length + roomTodosPartition.personal.length} total`,
+      badge: roomTodosPartition.badge,
+      content: (
+        <RoomTodos
+          tasks={roomTaskRows}
+          viewerUserId={presence.viewer.userId}
+          onToggle={handleRoomTaskToggle}
+        />
+      ),
+    },
+    {
+      key: 'song',
+      label: 'Song',
+      description: 'The whole song, coming together',
+      content: <WriterRoomSongPanel />,
     },
   ]
 
@@ -1769,7 +1869,31 @@ export function WorkPage({
           with no lyric-block anchor — get their own tab strip here, above
           the canvas, instead of being interleaved between lyric blocks. */}
       <div ref={writerRoomTabsRef} className="mt-6">
-        <WriterRoomTabs items={writerRoomTabItems} activeKey={writerRoomActiveTab} />
+        <WriterRoomTabs
+          items={writerRoomTabItems}
+          activeKey={writerRoomActiveTab}
+          order={tabOrderState}
+          onReorder={nextOrder => void handleTabReorder(nextOrder)}
+        />
+        {tabOrderError && (
+          <p role="alert" className="mt-2 text-[11px] text-red-300">
+            {tabOrderError}
+          </p>
+        )}
+      </div>
+
+      {/* Roadmap item 6: ONE RoomDock, rendered here — below the panel
+          container, outside writerRoomTabItems — so the transport is
+          present and reachable regardless of which tab is active, same
+          reasoning as the composer immediately below it. 'take' is this
+          phase's only legal mode (RoomDock.tsx); the room's current
+          working take, outside the archived axis, is what it reads. */}
+      <div className="mt-4">
+        <RoomDock
+          mode="take"
+          take={dockTake}
+          onTogglePlay={() => announceRoomActivity('listening', workingVersion?.display)}
+        />
       </div>
 
       {/* D-06: ONE RoomComposer, rendered here — below the panel

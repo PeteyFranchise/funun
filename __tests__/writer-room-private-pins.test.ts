@@ -68,12 +68,18 @@ describe('a pin never speaks to the room (D-11 doctrine gate)', () => {
     // grow silently; it can never prove an event is live. The allowed-event
     // list says which events may speak, which is the thing this guard is
     // actually responsible for.
+    // 42-17 re-adds the sixth registration (`message_posted`), in the SAME
+    // change that ships a real sender (WorkPage's postRoomMessage
+    // broadcasting after a successful POST) and a real consumer
+    // (WorkPage's handleLiveHint refreshing the stream) — never before,
+    // per the lesson this guard's own header records.
     const ALLOWED_BROADCAST_EVENTS = [
       'lock_changed',
       'lyric_saved',
       'comment_changed',
       'suggestion_changed',
       'track_comment_changed',
+      'message_posted',
     ]
 
     it('registers only the allowed broadcast events, none of them pin-shaped', () => {

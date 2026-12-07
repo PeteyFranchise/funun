@@ -322,9 +322,14 @@ function DayGroupSection({
 
 function ArchivedSection({
   rows,
+  unresolvedAudioByVersion,
   onRestore,
 }: {
   rows: TakeBrowserRow[]
+  /** Per-version unresolved audio-comment count — an archived take has no
+   * player, so this section is the only place its own unresolved comments
+   * surface (matches the retired VersionsList's own behaviour). */
+  unresolvedAudioByVersion: Record<string, number>
   onRestore: (versionId: string) => void
 }) {
   if (rows.length === 0) return null
@@ -334,22 +339,32 @@ function ArchivedSection({
         Archived takes ({rows.length})
       </summary>
       <div className="mt-[8px] space-y-[8px] border-t border-d9hair pt-[8px]">
-        {rows.map(row => (
-          <div key={row.id} className="flex items-center justify-between gap-[10px] rounded-[8px] bg-d9bg/40 px-[10px] py-[7px]">
-            <span className="min-w-0 truncate text-[10px] text-d9ink">
-              <b>{row.display}</b> {row.description}
-            </span>
-            {row.canManage && (
-              <button
-                type="button"
-                onClick={() => onRestore(row.id)}
-                className="shrink-0 text-[10px] font-semibold text-d9ac hover:text-d9ink"
-              >
-                Restore
-              </button>
-            )}
-          </div>
-        ))}
+        {rows.map(row => {
+          const unresolvedCount = unresolvedAudioByVersion[row.id] ?? 0
+          return (
+            <div key={row.id} className="flex items-center justify-between gap-[10px] rounded-[8px] bg-d9bg/40 px-[10px] py-[7px]">
+              <span className="min-w-0 truncate text-[10px] text-d9ink">
+                <b>{row.display}</b> {row.description}
+              </span>
+              <span className="flex shrink-0 items-center gap-[10px]">
+                {unresolvedCount > 0 && (
+                  <span className="text-[10px] text-d9ac" title="Restore this take to open its comments">
+                    {unresolvedCount} unresolved {unresolvedCount === 1 ? 'comment' : 'comments'}
+                  </span>
+                )}
+                {row.canManage && (
+                  <button
+                    type="button"
+                    onClick={() => onRestore(row.id)}
+                    className="shrink-0 text-[10px] font-semibold text-d9ac hover:text-d9ink"
+                  >
+                    Restore
+                  </button>
+                )}
+              </span>
+            </div>
+          )
+        })}
       </div>
     </details>
   )
@@ -463,6 +478,7 @@ export function TakeBrowser({
   onWorkingTake,
   onKeeperToggle,
   draftOwnerId,
+  unresolvedAudioByVersion = {},
   liveLinks = [],
   onRevokeLiveLink,
 }: TakeBrowserProps) {
@@ -572,7 +588,7 @@ export function TakeBrowser({
         ))
       )}
 
-      <ArchivedSection rows={archived} onRestore={handleRestore} />
+      <ArchivedSection rows={archived} unresolvedAudioByVersion={unresolvedAudioByVersion} onRestore={handleRestore} />
       <LiveLinksSection links={liveLinks} onRevoke={onRevokeLiveLink ? id => void onRevokeLiveLink(id) : undefined} />
     </div>
   )
