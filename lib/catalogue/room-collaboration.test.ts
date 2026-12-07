@@ -71,4 +71,16 @@ describe("Writer's Room section collaboration", () => {
       blockId,
     })
   })
+
+  // 42-17: the message_posted hint — a message id, never the message body.
+  // The database-backed refresh supplies the authoritative row; this
+  // validator's only job is to prove the id is shaped like one.
+  it('accepts a message-posted invalidation id without accepting remote message text', () => {
+    expect(normalizeCollaborationHint('message_posted', { messageId: blockId, text: 'untrusted chat body' })).toEqual({
+      kind: 'message_posted',
+      messageId: blockId,
+    })
+    expect(normalizeCollaborationHint('message_posted', { messageId: 'bad' })).toBeNull()
+    expect(normalizeCollaborationHint('message_posted', {})).toBeNull()
+  })
 })

@@ -20,11 +20,12 @@ type LiveEvent =
   | 'comment_changed'
   | 'suggestion_changed'
   | 'track_comment_changed'
+  | 'message_posted'
 
 export type WriterRoomLiveHandle = {
   broadcast: (
     event: LiveEvent,
-    payload: { blockId: string } | { versionId: string }
+    payload: { blockId: string } | { versionId: string } | { messageId: string }
   ) => Promise<boolean>
 }
 
@@ -147,6 +148,9 @@ export const WriterRoomPresence = forwardRef<WriterRoomLiveHandle, {
     })
     channel.on('broadcast', { event: 'suggestion_changed' }, ({ payload }) => {
       liveHintRef.current?.('suggestion_changed', payload)
+    })
+    channel.on('broadcast', { event: 'message_posted' }, ({ payload }) => {
+      liveHintRef.current?.('message_posted', payload)
     })
 
     void supabase.auth.getSession().then(async ({ data }) => {
