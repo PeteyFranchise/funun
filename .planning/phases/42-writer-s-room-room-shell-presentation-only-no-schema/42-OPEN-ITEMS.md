@@ -219,3 +219,52 @@ regex and decide whether `GuidingLine`'s wash survives Palette Decision 3; or ru
 that a wash is not a gradient and write that down. Do not silently widen the regex
 without deciding the wash question, because the fixtures would keep it green either
 way and the next reader would inherit a check that still proves nothing about it.
+
+## 9. Three unclaimed room components — and open item 8, precisely
+
+**2026-12-07, from 42-26's closing enumeration, verified independently.**
+
+### Open item 8 is CLOSED in the re-skinned set, not everywhere
+
+42-26 reported *"zero `bg-grad` and zero `bg-gradient-*` anywhere in the room's
+reachable set."* Re-running the enumeration from `WorkPage.tsx`'s import graph
+(36 files) finds:
+
+| spelling | count | where |
+|---|---|---|
+| `bg-gradient-*` | **0** | — (42-24 retired `GuidingLine`'s wash) |
+| `bg-grad` | **1** | `components/catalogue/CopyLyricMenu.tsx` |
+
+So the precise statement is: **zero in every file a plan in this phase re-skinned;
+one survives in a file no plan claimed.** The original question open item 8 raised —
+whether the guard's regex was narrower than its name — is now moot for the
+re-skinned surfaces, because both spellings are gone from them. It is not yet moot
+for `CopyLyricMenu.tsx`.
+
+The summary sentence was wider than its evidence, which is the same shape as the
+defect it was reporting. Recorded rather than restated.
+
+### Three components are rendered in the room and claimed by no plan
+
+All three confirmed reachable from `WorkPage.tsx` by import graph, not by grep:
+
+| file | old-token matches | reached via |
+|---|---|---|
+| `CopyLyricMenu.tsx` | 11 (+ the one `bg-grad`) | `LyricsPad.tsx` |
+| `MicroReactionBar.tsx` | 9 | `LyricCommentsPanel`, `StudioNotes`, `TimedTrackPlayer` |
+| `TakeMarkerExport.tsx` | 10 | `TimedTrackPlayer.tsx` |
+
+**`TakeMarkerExport.tsx` was found only by 42-26.** 42-25's shallower pass missed
+it. That is the "enumerate from the import graph, do not grep the directory" rule
+paying for itself — a grep of `components/catalogue/` would have swept in
+`ProducerInbox.tsx` (103 usages, NOT reachable) and buried a real finding in a
+false one.
+
+**Not a Phase 42 defect** — no plan claimed them, so no plan failed. They are a
+scope gap: the room renders surfaces this phase never enumerated until its last
+plan. Route them to Phase 42.1 (the app-wide re-skin) or a short follow-on, and
+decide deliberately rather than by omission.
+
+Two further files — `LearnWhy.tsx` and `CollaboratorPicker.tsx` — are reachable but
+shared app-wide, and 42-26 categorised them as Phase 42.1's job rather than
+silently dropping them. That categorisation is correct and should be preserved.
