@@ -315,3 +315,30 @@ So comments are noisy in **both** places and the honest statement is that
 neither tab is currently their right home. Resolving it means either a
 digest/collapse treatment in the Room or narrowing what 146 emits — both out of
 scope for this phase. Carried, not closed.
+
+## D-35 — 30-day retention CONFIRMED, by the owner (2026-12-06)
+
+**Answers the second open question.** `261:131` shipped the period marked
+*"30 days (proposed default, owner to confirm)"* and the confirmation sat in an
+ordinary task, where an agent would have ticked it.
+
+> *"30 days is fine, and yes I'll sign off"*
+
+**Both halves are the decision.** The period is 30 days, unchanged. And the
+sign-off is the OWNER'S, recorded here with a date and their own words —
+Splits (D-31) and light mode both got owner checkpoints for smaller calls than
+a retention period on personal data in a public repository.
+
+`prune_work_version_share_link_opens()` (`261:139-158`) already deletes at
+`opened_at < now() - interval '30 days'`, so nothing in the SQL changes. What
+changes is that the number is now ruled rather than proposed.
+
+**Binding on 42-14 Task 3** (`app/api/cron/share-link-retention/route.ts`): the
+combined retention cron inherits 30 days from the migration and must not
+introduce a second, independently-editable copy of the period. One authority,
+and it is the prune function.
+
+**Also update `261`'s own text** when a migration in this phase next touches it
+— the file still says "owner to confirm", which is now a stale claim of exactly
+the kind the label-integrity rule exists to catch. Do NOT edit 261 in place: it
+is applied. Repair it forward, the way 256 repaired 239.
