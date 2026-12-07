@@ -143,3 +143,39 @@ All five CI `validate` steps run clean on this change:
 - Commit `cf3953c7` — FOUND in `git log`
 
 ## Self-Check: PASSED
+
+---
+
+## The residual gap in this fix's coverage, stated plainly
+
+**The fix is two lines in `page.tsx` and neither is reachable by any test.**
+
+- `:824` — `const authoritativeMissingWriters = splitsSheet ? writersMissingFromSheet(partyMembers, sheetParties) : []`
+- `:989` — `const splitsStatus = splitsSheet?.status ?? 'No open draft'`
+
+`lib/catalogue/split-read-fix.test.ts` imports and exercises the **real**
+`writersMissingFromSheet()` and `resolveGuidingLine()` — not stubs — through the
+same decision the page makes. So the *logic* is genuinely proven. What is **not**
+proven is that `page.tsx` still makes that decision.
+
+**Enumerated rather than assumed:** the repository contains **148** `app/**/page.tsx`
+files and **0** page test files. Pages here are Supabase/cookies/headers integration
+glue and nothing unit-tests them. This is a harness limitation, not an oversight in
+this fix, and no cheaper correct option exists today.
+
+**The concrete risk:** someone edits `:824` back to
+`writersMissingFromSheet(partyMembers, sheetParties)` unconditionally, every test
+still passes, and the false-nudge defect returns silently. The same applies to `:989`
+reverting to `?? 'none'`.
+
+**Deliberately NOT mitigated with a text lock.** A test asserting the ternary's
+source text would pass whether or not the page still behaves — this repository has
+shipped four structurally-green checks that enforced nothing, and adding a fifth to
+cover a two-line regression risk trades a known gap for a false sense of coverage.
+
+**The real mitigation is architectural and belongs to the later full-lifecycle
+accessor work:** move the authoritative-or-not decision out of the page and into a
+pure module that returns a discriminated result — *"living draft with authoritative
+parties"* versus *"party knowledge unavailable"* — so the page cannot express the
+wrong one. That accessor was specified by the Splits ruling and is already scoped as
+separate work. This note is its first concrete requirement.
