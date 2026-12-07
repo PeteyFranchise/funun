@@ -360,7 +360,13 @@ describe('WorkPage — Studio Notes scoped by kind', () => {
       />
     )
     expect(markup).toContain('SONG_NOTE_BODY_UNIQUE')
-    expect(markup).not.toContain(`border-brandindigo ring-2 ring-brandindigo/20`)
+    // RENAMED (42-26): was asserting absence of `border-brandindigo ring-2
+    // ring-brandindigo/20`, a string StudioNotes.tsx stopped rendering
+    // before this plan — the assertion was passing vacuously, proving
+    // nothing about whether highlighting actually fired. StudioNotes.tsx's
+    // real highlight ring is `border-amber-400/60 ring-2 ring-amber-400/30`
+    // (SOLID amber, D-26..29's owner rule); assert absence of THAT instead.
+    expect(markup).not.toContain('border-amber-400/60 ring-2 ring-amber-400/30')
   })
 })
 
@@ -754,11 +760,16 @@ describe('WorkPage', () => {
     // palette decision (Decision 3, 2026-12-05) says the gradient goes and
     // Gate 0.1 closes by deletion rather than staying open.
     //
-    // NOT a claim that the room is gradient-free. WorkPage.tsx:461 still has
-    // one, in the "Was AI involved in that add?" prompt, which renders only in
-    // a flow state and is 42-26's to re-skin. This test covers the DEFAULT
-    // render and nothing more. Word-boundary match so "bg-gradient-to-r" is
-    // never mistaken for "bg-grad".
+    // UPDATED (42-26): the "Was AI involved in that add?" prompt's gradient
+    // (AiInvolvedPrompt's "Yes" button) is now gone too — ink inversion,
+    // same as WorkRoster's. That flow state is reached only through
+    // `setFlow`, which `renderToStaticMarkup` never runs (no effects, no
+    // handlers), so this harness cannot render it directly to assert
+    // against it here; confirmed instead by `git diff` (class strings and
+    // comments only) and the file-level grep in 42-26-SUMMARY.md's
+    // enumeration. This test still covers only the DEFAULT render — it is
+    // not, by itself, the room-wide claim. Word-boundary match so
+    // "bg-gradient-to-r" is never mistaken for "bg-grad".
     const markup = renderToStaticMarkup(<WorkPage {...makeProps()} />)
     const matches = markup.match(/\bbg-grad\b(?!ient)/g) ?? []
     expect(matches).toHaveLength(0)

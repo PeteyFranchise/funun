@@ -61,9 +61,10 @@ import { CSS } from '@dnd-kit/utilities'
 // that wraps the browser's media-query API) exists anywhere — every
 // responsive split in this codebase, including this one, is a Tailwind
 // breakpoint class, never JS viewport detection.
-// The overlay chrome below re-implements `FlowOverlay`'s two classes
-// (`components/catalogue/WorkPage.tsx:271-277`) locally rather than
-// importing them — that function is private to its file.
+// The overlay chrome below re-implements `FlowOverlay`'s backdrop class
+// (`components/catalogue/WorkPage.tsx:317-328`, which points back here)
+// locally rather than importing it — that function is private to its file.
+// Both now read `bg-d9bg/80` exactly (42-26); if one moves, move the other.
 //
 // 42-09 reorder model: below `lg` the tab row renders inside a closed door
 // with no direct manipulation (dragging a finger across a door's contents

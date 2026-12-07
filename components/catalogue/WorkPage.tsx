@@ -314,9 +314,14 @@ type LyricSuggestionsState = {
   error: string | null
 }
 
+// The overlay backdrop class below is re-implemented (not imported — this
+// function is private to this file) by `components/catalogue/
+// WriterRoomTabs.tsx`'s mobile door-open wrapper, which points back at this
+// comment. Both copies move together or the room has two overlay
+// treatments (42-26, T-42-131).
 function FlowOverlay({ children }: { children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/80 px-6 py-10">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-d9bg/80 px-6 py-10">
       {children}
     </div>
   )
@@ -339,13 +344,13 @@ export function Toast({
     <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
       <div
         role="status"
-        className="flex items-center gap-3 rounded-[11px] border border-hairstrong bg-card2 px-4 py-2.5 shadow-2xl"
+        className="flex items-center gap-3 rounded-[11px] border border-d9hair bg-d9sf px-4 py-2.5 shadow-2xl"
       >
-        <span className="text-[12px] text-white">{message}</span>
+        <span className="text-[12px] text-d9ink">{message}</span>
         <button
           type="button"
           onClick={onView}
-          className="text-[12px] font-semibold text-brandindigo hover:text-white"
+          className="text-[12px] font-semibold text-d9ink hover:text-d9mu"
         >
           View ↓
         </button>
@@ -353,7 +358,7 @@ export function Toast({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss"
-          className="text-[13px] leading-none text-lavdim hover:text-lav"
+          className="text-[13px] leading-none text-d9mu hover:text-d9ink"
         >
           ✕
         </button>
@@ -373,23 +378,27 @@ export function Toast({
 function AiInvolvedPrompt({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
   return (
     <FlowOverlay>
-      <div className="w-full max-w-[380px] rounded-[12px] border border-hair bg-card px-6 py-6 text-center">
-        <p className="mb-1 text-[13px] font-semibold text-white">Was AI involved in that add?</p>
-        <p className="mb-4 text-[11px] text-lavdim">
+      <div className="w-full max-w-[380px] rounded-[12px] border border-d9hair bg-d9bg px-6 py-6 text-center">
+        <p className="mb-1 text-[13px] font-semibold text-d9ink">Was AI involved in that add?</p>
+        <p className="mb-4 text-[11px] text-d9mu">
           Asked here, once, as part of adding — never a separate chore.
         </p>
         <div className="flex items-center justify-center gap-2">
+          {/* The one gradient usage in this file. Primary action becomes ink
+              inversion, matching 42-25's accept/dismiss pairing
+              (bg-d9ink/text-d9bg for accept, plain muted outline for
+              dismiss) rather than a second accent fill. */}
           <button
             type="button"
             onClick={onYes}
-            className="rounded-[9px] bg-grad px-[13px] py-[7px] text-[12px] font-semibold text-white shadow-cta"
+            className="rounded-[9px] bg-d9ink px-[13px] py-[7px] text-[12px] font-semibold text-d9bg"
           >
             Yes
           </button>
           <button
             type="button"
             onClick={onNo}
-            className="rounded-[9px] border border-hairstrong bg-lav/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-lav hover:text-white"
+            className="rounded-[9px] border border-d9hair px-[13px] py-[7px] text-[12px] font-semibold text-d9mu hover:text-d9ink"
           >
             No
           </button>
@@ -1860,7 +1869,7 @@ export function WorkPage({
           />
         )}
         {audioUploadPhase && (
-          <p role="status" className="mt-2 text-[11px] text-lavdim">
+          <p role="status" className="mt-2 text-[11px] text-d9mu">
             {audioUploadPhase === 'preparing'
               ? 'Preparing your upload…'
               : audioUploadPhase === 'uploading'
@@ -1974,7 +1983,7 @@ export function WorkPage({
           reorder RPC); Diary chronology and Takes order are unaffected by
           anything presentation-only here. */}
       <div ref={lyricsRef} className="mt-6">
-        <p className="mb-2 text-[13px] font-semibold text-white">Writing surface</p>
+        <p className="mb-2 text-[13px] font-semibold text-d9ink">Writing surface</p>
         <LyricsPad
           blocks={liveLyricsBlocks}
           draftOwnerId={presence.viewer.userId}
@@ -2014,8 +2023,8 @@ export function WorkPage({
 
       {flow?.kind === 'hum' && (
         <FlowOverlay>
-          <div className="w-full max-w-[380px] rounded-[12px] border border-hair bg-card px-6 py-6 text-center">
-            <p className="mb-4 text-[13px] font-semibold text-white">Hum it in</p>
+          <div className="w-full max-w-[380px] rounded-[12px] border border-d9hair bg-d9bg px-6 py-6 text-center">
+            <p className="mb-4 text-[13px] font-semibold text-d9ink">Hum it in</p>
             <HumCaptureButton
               workId={workId}
               onCaptured={version => {
@@ -2026,7 +2035,7 @@ export function WorkPage({
             <button
               type="button"
               onClick={() => setFlow(null)}
-              className="mt-4 border-0 bg-transparent p-0 text-[11px] text-lavdim hover:text-white"
+              className="mt-4 border-0 bg-transparent p-0 text-[11px] text-d9mu hover:text-d9ink"
             >
               Cancel
             </button>
@@ -2036,10 +2045,10 @@ export function WorkPage({
 
       {flow?.kind === 'lyric-lift-offer' && (
         <FlowOverlay>
-          <div className="w-full max-w-[430px] rounded-[12px] border border-hair bg-card px-6 py-6">
-            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-brandindigo">Lyric Lift</p>
-            <p className="mt-2 text-[14px] font-semibold text-white">Use Lyric Lift to pull lyrics from this recording?</p>
-            <p className="mt-2 text-[11px] leading-5 text-lavdim">
+          <div className="w-full max-w-[430px] rounded-[12px] border border-d9hair bg-d9bg px-6 py-6">
+            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-d9mu">Lyric Lift</p>
+            <p className="mt-2 text-[14px] font-semibold text-d9ink">Use Lyric Lift to pull lyrics from this recording?</p>
+            <p className="mt-2 text-[11px] leading-5 text-d9mu">
               Lyric Lift will transcribe them, organize the likely sections, and place a draft beside your Lyric Blocks for you to review. Nothing is added or credited until you approve it.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -2050,11 +2059,11 @@ export function WorkPage({
                   await startLyricLift(flow.versionId)
                   requestAiQuestion(flow.versionId)
                 })()}
-                className="rounded-[9px] border border-brandindigo/60 bg-brandindigo/15 px-4 py-2 text-[11px] font-semibold text-white hover:bg-brandindigo/25 disabled:opacity-40"
+                className="rounded-[9px] bg-d9ink px-4 py-2 text-[11px] font-semibold text-d9bg disabled:opacity-40"
               >
                 {lyricLiftStartingVersionId === flow.versionId ? 'Starting Lyric Lift…' : 'Start Lyric Lift'}
               </button>
-              <button type="button" onClick={() => requestAiQuestion(flow.versionId)} className="text-[11px] text-lavdim hover:text-white">
+              <button type="button" onClick={() => requestAiQuestion(flow.versionId)} className="text-[11px] text-d9mu hover:text-d9ink">
                 Not now
               </button>
             </div>
