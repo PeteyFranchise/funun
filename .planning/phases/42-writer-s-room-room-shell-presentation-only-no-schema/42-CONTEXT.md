@@ -275,3 +275,43 @@ Requirements of the choice, not arguments against it:
 
 *Phase: 42-writer-s-room-room-shell*
 *Context gathered: 2026-12-05*
+
+---
+
+## D-34 — both tabs ship, and what each one is FOR (owner, 2026-12-06)
+
+**Answers the first of the three questions the handoff left open.** Research
+raised Room-vs-Diary redundancy; no decision had dispositioned it.
+
+> *"Yes we need both tabs. Room tab also has random messages back and forth
+> between writers (similar to a slack thread) whereas the diary is intended to
+> record important changes or updates"*
+
+**The rule: the Room is conversation, the Diary is the record of consequence.**
+
+That is a product distinction, not a data one, and it is sharper than what the
+code currently encodes. The two tabs are not two views of one table:
+
+| tab | sources | what it is |
+|---|---|---|
+| **Room** | diary (minus `kind='comment'`) + `work_room_messages` + `work_room_tasks` | the live thread — chatter, announcements, tasks as they happen |
+| **Diary** | `work_diary_events` only, comments included | the song's history — what changed and why |
+
+Shipping both is now a decision, not a default.
+
+### The tension this creates — OPEN, do not silently resolve it
+
+D-02/D-33 exclude `kind='comment'` diary rows from the Room and leave them in
+the Diary. **Under D-34 that is backwards**: a lyric comment is chatter, which
+is the Room's job, and it is not an "important change or update", which is the
+Diary's.
+
+It does not flip, because the reason for the exclusion is unchanged and real:
+migration 146 (`146:240-290`) emits a diary event on every lyric-comment open,
+resolve and reopen, and `describeDiaryEvent()` renders all three. Routing them
+into the Room floods it on the first commented song.
+
+So comments are noisy in **both** places and the honest statement is that
+neither tab is currently their right home. Resolving it means either a
+digest/collapse treatment in the Room or narrowing what 146 emits — both out of
+scope for this phase. Carried, not closed.
