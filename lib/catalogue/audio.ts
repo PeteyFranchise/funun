@@ -26,7 +26,10 @@ export {
 
 // ─── I/O — the one thin function in this module ────────────────────
 
-const DEFAULT_SIGNED_URL_TTL_SECONDS = 60 * 60 * 2 // two hours — matches app/(artist)/vault/[projectId]/page.tsx's pattern
+// Exported so lib/catalogue/share-link.ts can assert its own share-playback
+// TTL is strictly shorter than this one — a relationship, not a copied
+// literal, so the assertion survives either number changing (42-14).
+export const DEFAULT_SIGNED_URL_TTL_SECONDS = 60 * 60 * 2 // two hours — matches app/(artist)/vault/[projectId]/page.tsx's pattern
 
 /**
  * Batch-mints signed URLs for a set of `track-audio` storage paths, one

@@ -7,6 +7,7 @@
     { "path": "/api/cron/cleanup-rate-limits", "schedule": "0 4 * * *" },
     { "path": "/api/cron/auth-diagnostics-retention", "schedule": "30 4 * * *" },
     { "path": "/api/cron/storage-usage-check", "schedule": "0 5 * * *" },
+    { "path": "/api/cron/share-link-retention", "schedule": "0 2 * * *" },
     { "path": "/api/cron/process-jobs", "schedule": "* * * * *" }
   ]
 }
