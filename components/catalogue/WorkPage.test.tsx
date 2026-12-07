@@ -642,18 +642,13 @@ describe('WorkPage', () => {
 
   // 261004-wr2 slice 2: Takes/Diary/Notes left the canvas and became real
   // tabs (WriterRoomTabs) — this replaces the retired hybrid-grid
-  // assertion above. The hybrid grid itself (data-writer-room-grid,
-  // per-module drag handles, "Snap lyrics together") only ever renders
-  // from LyricsPad's `hybridEnabled` branch (`roomModules.length > 0`),
-  // which WorkPage now permanently keeps off by passing it no roomModules
-  // — dead code until Slice 4 retires it, unreachable from here either way.
-  // 42-17 grows the index from three items to six (D-01), in
-  // `lib/catalogue/room-tab-order.ts`'s canonical order, minus Splits
-  // (42-19/42-20's gate — not wired here, and asserted absent below).
-  // `Notes` is kept one slot beyond the canonical six (see the comment
-  // above `writerRoomTabItems` for why); `Lyrics` stays below the canvas,
-  // per this plan's own escape clause for a move that is more than a
-  // prop move.
+  // assertion above. 42-17 grows the index from three items to six
+  // (D-01), in `lib/catalogue/room-tab-order.ts`'s canonical order, minus
+  // Splits (42-19/42-20's gate — not wired here, and asserted absent
+  // below). `Notes` is kept one slot beyond the canonical six (see the
+  // comment above `writerRoomTabItems` for why); `Lyrics` stays below the
+  // canvas, per this plan's own escape clause for a move that is more
+  // than a prop move.
   it('renders six tab labels in canonical order, keeps Notes, and never a Splits placeholder', () => {
     const markup = renderToStaticMarkup(<WorkPage {...makeProps()} />)
     expect(markup).toMatch(/role="tablist"/)
@@ -664,7 +659,30 @@ describe('WorkPage', () => {
     expect(markup).toContain('>ToDos<')
     expect(markup).toContain('>Song<')
     expect(markup).not.toContain('>Splits<')
-    expect(markup).not.toContain('data-writer-room-grid')
+  })
+
+  // ORIGINAL (261004-wr2 slice 2/4): the hybrid grid itself
+  // (data-writer-room-grid, per-module drag handles, "Snap lyrics
+  // together") only ever rendered from LyricsPad's `hybridEnabled` branch
+  // (`roomModules.length > 0`), which WorkPage permanently kept off by
+  // passing it no roomModules — dead code until Slice 4 retired it,
+  // unreachable from here either way. This test proved the hybrid grid
+  // was gone by asserting all four of: the grid wrapper, the snap
+  // control, and both per-module drag handles were absent.
+  //
+  // SUPERSEDED (42-18, D-30, owner 2026-12-05, taken after being told
+  // this was a rebuild and not a wiring job — `42-RESEARCH.md` §C-1):
+  // per-lyric-block WIDTH came back, and its container (the same
+  // `data-writer-room-grid` attribute this test once asserted absent) is
+  // what two-up placement needs. Module interleaving did NOT come back —
+  // no modules prop exists, no per-module drag handle, no "Snap lyrics
+  // together" control. So the grid-wrapper assertion flips from absence
+  // to presence; the other three stay absent. This test now proves the
+  // exact boundary of the reversal, not that the whole hybrid grid is
+  // gone — renamed accordingly.
+  it('brings back the width-placement grid wrapper but keeps module interleaving retired', () => {
+    const markup = renderToStaticMarkup(<WorkPage {...makeProps()} />)
+    expect(markup).toContain('data-writer-room-grid')
     expect(markup).not.toContain('Snap lyrics together')
     expect(markup).not.toContain('aria-label="Drag to move Versions"')
     expect(markup).not.toContain('aria-label="Drag to move Diary"')

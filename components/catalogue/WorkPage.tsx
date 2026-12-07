@@ -73,7 +73,13 @@ import type { SongPassportView } from '@/lib/song-passport/view'
 import type { SingerCandidate } from '@/lib/catalogue/singer-options'
 import type { ReturnedMixReviewOutcome } from '@/lib/catalogue/returned-mix-review'
 import type { LyricLiftView } from '@/lib/catalogue/lyric-lift'
-import type { WriterRoomLayout } from '@/lib/catalogue/writer-room-layout'
+import {
+  lyricIdFromLayoutKey,
+  reconcileWriterRoomLayout,
+  setWriterRoomItemWidth,
+  type WriterRoomLayout,
+  type WriterRoomLayoutWidth,
+} from '@/lib/catalogue/writer-room-layout'
 
 // ─── WorkPage — the composer room, assembled (37-12) ───────────────────
 // The client shell every plan-08-through-11 component mounts into, and
@@ -87,17 +93,21 @@ import type { WriterRoomLayout } from '@/lib/catalogue/writer-room-layout'
 // fetch boundary, which is about READS.
 //
 // LAYOUT (261004-wr2 slice 2 — supersedes the 2026-09-04 hybrid-grid note
-// this replaced): Takes, Diary, and Notes are whole-song surfaces with no
-// lyric-block anchor (see `.planning/deliberations/
-// writers-room-canvas-vs-tabs.md`) and now render through WriterRoomTabs,
-// above the lyric canvas. The canvas itself holds lyric blocks ONLY — no
-// module is interleaved between them anymore. LyricsPad's own
-// roomModules/roomLayout/onRoomLayoutChange/expandedRoomModuleKey props are
-// deliberately NOT passed from here, which keeps its hybridEnabled branch
-// (`roomModules.length > 0`) permanently off and falls it back to its own
-// already-tested plain sortable list. That branch, and the private
-// per-viewer `work_room_layouts` persistence behind it, are untouched dead
-// code until slice 4 retires them — not this component's job to remove.
+// this replaced; PARTIALLY REVERSED by 42-18/D-30, see below): Takes,
+// Diary, and Notes are whole-song surfaces with no lyric-block anchor
+// (see `.planning/deliberations/writers-room-canvas-vs-tabs.md`) and now
+// render through WriterRoomTabs, above the lyric canvas. The canvas
+// itself holds lyric blocks ONLY — no module is interleaved between them,
+// and that part of slice 2/4's decision is NOT reversed.
+//
+// 42-18/D-30 revives one narrow piece of what slice 4 removed:
+// per-lyric-block WIDTH, via the same private per-viewer
+// `work_room_layouts` row LyricsPad's now-deleted modules branch used to
+// write, re-scoped by `lib/catalogue/writer-room-layout.ts` to lyric
+// widths only. `roomLayout` below is read and reconciled against the
+// live block list, and `onWidthChange` persists a width change through
+// the existing `app/api/works/[workId]/layout` PUT — unmodified by this
+// plan. Nothing about module placement comes back; only width does.
 //
 // ORDER (005-C's rule, structural): WorkHeader, presence + compact people
 // controls, then the composer, then AT MOST one GuidingLine, then the
@@ -186,12 +196,10 @@ export type WorkPageProps = {
   songPassport?: SongPassportView | null
   /** Latest queued, review-ready, or failed transcription draft for this room. */
   lyricLift?: LyricLiftView | null
-  /** Private per-viewer presentation state for LyricsPad's hybrid grid —
-   * permanently disabled as of 261004-wr2 slice 2 (see the LAYOUT comment
-   * above). Accepted here only so the server page's existing prop keeps
-   * type-checking; WorkPage no longer reads or forwards it. Slice 4 is
-   * where this prop, and the work_room_layouts persistence behind it,
-   * actually gets removed. */
+  /** Private per-viewer lyric-block width preference (42-18/D-30; see the
+   * LAYOUT comment above). Reconciled against the live block list and
+   * forwarded to LyricsPad as `widthByBlockId`; a width change persists
+   * through `onWidthChange`'s PUT to `work_room_layouts`. */
   roomLayout?: WriterRoomLayout | null
   /** D-01: one more projection of the same diary/messages/tasks pass the
    * page already runs. Pure presentation — this component performs no
@@ -418,6 +426,7 @@ export function WorkPage({
   streamRows,
   roomTasks = [],
   tabOrder,
+  roomLayout = null,
 }: WorkPageProps) {
   const router = useRouter()
 
@@ -457,6 +466,13 @@ export function WorkPage({
   const [tabOrderState, setTabOrderState] = useState<string[] | undefined>(tabOrder)
   const [tabOrderError, setTabOrderError] = useState<string | null>(null)
   const [roomTaskRows, setRoomTaskRows] = useState<RoomTaskLike[]>(roomTasks)
+  // 42-18/D-30: the viewer's reconciled per-block width layout. Reconciled
+  // on mount and whenever the live block set changes (add/delete) — never
+  // on every render, same resync discipline LyricsPad's own `order` state
+  // uses for the same reason (blocks is a new array reference each time).
+  const [roomLayoutState, setRoomLayoutState] = useState<WriterRoomLayout>(() =>
+    reconcileWriterRoomLayout(roomLayout, lyricsBlocks.map(block => block.id))
+  )
   const handleLyricLiftChange = useCallback((next: LyricLiftView) => {
     setActiveLyricLift(next)
   }, [])
@@ -464,6 +480,19 @@ export function WorkPage({
   useEffect(() => {
     setLiveLyricsBlocks(lyricsBlocks)
   }, [lyricsBlocks])
+
+  useEffect(() => {
+    setRoomLayoutState(prev => reconcileWriterRoomLayout(prev, liveLyricsBlocks.map(block => block.id)))
+  }, [liveLyricsBlocks])
+
+  const widthByBlockId = useMemo(() => {
+    const map: Record<string, WriterRoomLayoutWidth> = {}
+    for (const item of roomLayoutState.items) {
+      const blockId = lyricIdFromLayoutKey(item.key)
+      if (blockId) map[blockId] = item.width
+    }
+    return map
+  }, [roomLayoutState])
 
   useEffect(() => {
     setLiveSuggestionCounts(suggestionCounts)
@@ -1490,6 +1519,25 @@ export function WorkPage({
     }))
   }
 
+  // 42-18/D-30: persists one block's width through the existing layout
+  // PUT, unmodified by this plan. Mirrors `handleReorder`'s shape —
+  // LyricsPad holds the optimistic update and reverts it on a thrown
+  // error; this function only needs to fetch and, on success, commit the
+  // new layout into state so `widthByBlockId` catches up.
+  async function handleWidthChange(blockId: string, width: WriterRoomLayoutWidth) {
+    const nextLayout = setWriterRoomItemWidth(roomLayoutState, blockId, width)
+    const res = await fetch(`/api/works/${workId}/layout`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nextLayout),
+    })
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string }
+      throw new Error(body.error ?? "Couldn't save the new width — try again.")
+    }
+    setRoomLayoutState(nextLayout)
+  }
+
   async function patchVocalPlan(blockId: string, patch: { performers?: PerformerRef[]; vocal_direction?: string | null }) {
     const res = await fetch(`/api/works/${workId}/blocks/${blockId}`, {
       method: 'PATCH',
@@ -1948,6 +1996,8 @@ export function WorkPage({
           onInsertRepeat={handleInsertRepeat}
           onReorder={handleReorder}
           onPasteImport={handlePasteImport}
+          widthByBlockId={widthByBlockId}
+          onWidthChange={handleWidthChange}
         />
       </div>
 

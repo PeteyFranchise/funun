@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { ClipboardEvent } from 'react'
 import {
   DndContext,
@@ -21,6 +21,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { BLOCK_TYPE_LABELS, BLOCK_TYPE_VALUES, deriveBlockNumerals, resolveRepeat } from '@/lib/catalogue/blocks'
 import type { SectionLockView } from '@/lib/catalogue/room-collaboration'
+import type { WriterRoomLayoutWidth } from '@/lib/catalogue/writer-room-layout'
 import type { LyricBlock, LyricBlockType, WorkVocalState } from '@/types/catalogue'
 import {
   LyricBlockCard,
@@ -46,15 +47,26 @@ import { clearTextDraft, readTextDraft, writeTextDraft } from '@/lib/catalogue/l
 // shared pad under concurrent editing) can revert the optimistic order
 // rather than leave the pad showing a sequence the server never accepted.
 //
-// MODULES (261004-wr2 slice 4): this component used to also interleave
-// whole-song "room modules" (Versions/Diary/Studio Notes) between lyric
-// blocks via a `roomModules` prop and a private per-viewer
-// `work_room_layouts` layout — the "hybrid grid." Slice 2 moved those
-// three surfaces to WriterRoomTabs (see WorkPage.tsx's LAYOUT comment)
-// and stopped supplying `roomModules`, which left that branch permanently
-// unreachable; slice 4 removed it for good. This component now renders
-// lyric blocks ONLY — no module is, or can be, placed between them. See
+// MODULES (261004-wr2 slice 4) — REVERSED IN PART (42-18, D-30, owner
+// 2026-12-05): this component used to also interleave whole-song "room
+// modules" (Versions/Diary/Studio Notes) between lyric blocks via a
+// now-deleted modules prop and a private per-viewer `work_room_layouts`
+// layout — the "hybrid grid." Slice 2 moved those three surfaces to
+// WriterRoomTabs (see WorkPage.tsx's LAYOUT comment) and stopped
+// supplying that prop, which left the interleaving branch permanently
+// unreachable; slice 4 removed it for good. That half stays true: the
+// modules prop is gone, module interleaving is NOT restored, and the
+// whole-song surfaces remain tabs. See
 // `.planning/deliberations/writers-room-canvas-vs-tabs.md`.
+//
+// What 42-18 restores is narrower than the old hybrid grid: PER-LYRIC-
+// BLOCK WIDTH only (`onWidthChange`/`widthByBlockId` below), persisted
+// through the same `work_room_layouts` row and the same PUT route the
+// hybrid grid used, now re-scoped by `lib/catalogue/writer-room-layout.ts`
+// to lyric widths alone (its own header has the module-key retirement
+// reasoning). A block still renders exactly where its position puts it
+// among the other lyric blocks — width changes how wide it draws, never
+// what sits next to it or in what order.
 
 export type LyricsPadBlock = LyricBlock & {
   /** The ✍ writer badge's display info. Null when unresolved or (per LyricBlockCard) suppressed on a repeat. Resolved upstream — this component does no user-id lookup of its own. */
@@ -90,6 +102,10 @@ export type LyricsPadProps = {
   onReorder: (order: { id: string; position: number }[]) => Promise<void>
   /** Bulk paste on an empty pad — plan 07's `paste` creation shape, never one giant block. */
   onPasteImport: (text: string) => void
+  /** D-30: per-block width preference, keyed by block id. A missing entry means full width — the familiar default. */
+  widthByBlockId?: Record<string, WriterRoomLayoutWidth>
+  /** Should reject (throw) on failure — same optimistic-update-and-revert contract as `onReorder`. */
+  onWidthChange: (blockId: string, width: WriterRoomLayoutWidth) => Promise<void>
 }
 
 // Migration 138's edit trigger fires once per SAVE, not per keystroke —
@@ -132,7 +148,7 @@ function AddSectionChips({
                     value={customLabel}
                     onChange={event => setCustomLabel(event.target.value)}
                     placeholder="Section name"
-                    className="w-28 rounded-full border border-hairstrong bg-transparent px-[10px] py-[5px] text-[12px] text-white outline-none"
+                    className="w-28 rounded-full border border-d9hair bg-transparent px-[10px] py-[5px] text-[12px] text-d9ink outline-none"
                   />
                   <button
                     type="button"
@@ -143,7 +159,7 @@ function AddSectionChips({
                       setCustomLabel('')
                       setCustomOpen(false)
                     }}
-                    className="rounded-full border border-hairstrong px-[10px] py-[5px] text-[12px] font-semibold text-lav hover:text-white"
+                    className="rounded-full border border-d9hair px-[10px] py-[5px] text-[12px] font-semibold text-d9mu hover:text-d9ink"
                   >
                     Add
                   </button>
@@ -152,7 +168,7 @@ function AddSectionChips({
                 <button
                   type="button"
                   onClick={() => setCustomOpen(true)}
-                  className="rounded-full border border-hairstrong px-[13px] py-[6px] text-[12px] font-semibold text-lavdim hover:text-lav"
+                  className="rounded-full border border-d9hair px-[13px] py-[6px] text-[12px] font-semibold text-d9mu hover:text-d9ink"
                 >
                   ＋ Custom…
                 </button>
@@ -165,7 +181,7 @@ function AddSectionChips({
             key={blockType}
             type="button"
             onClick={() => onPick(blockType)}
-            className="rounded-full border border-hairstrong px-[13px] py-[6px] text-[12px] font-semibold text-lav hover:border-brandindigo hover:text-white"
+            className="rounded-full border border-d9hair px-[13px] py-[6px] text-[12px] font-semibold text-d9mu hover:border-d9ac hover:text-d9ink"
           >
             ＋ {BLOCK_TYPE_LABELS[blockType]}
           </button>
@@ -205,17 +221,17 @@ function InsertDivider({
         type="button"
         onClick={onToggle}
         aria-label={`Insert a section here (position ${index + 1})`}
-        className="z-10 flex h-5 w-5 items-center justify-center rounded-full border border-hairstrong bg-card text-[12px] leading-none text-lavdim opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100 hover:text-white"
+        className="z-10 flex h-5 w-5 items-center justify-center rounded-full border border-d9hair bg-d9sf text-[12px] leading-none text-d9mu opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100 hover:text-d9ink"
       >
         +
       </button>
       {isOpen && (
-        <div className="absolute top-full z-20 mt-1 flex flex-wrap items-center gap-[7px] rounded-[10px] border border-hair bg-card p-2 shadow-2xl">
+        <div className="absolute top-full z-20 mt-1 flex flex-wrap items-center gap-[7px] rounded-[10px] border border-d9hair bg-d9sf p-2 shadow-2xl">
           {hasChorus && (
             <button
               type="button"
               onClick={onInsertRepeat}
-              className="rounded-full border border-brandindigo/50 px-[13px] py-[6px] text-[12px] font-semibold text-brandindigo hover:text-white"
+              className="rounded-full border border-d9ac/50 px-[13px] py-[6px] text-[12px] font-semibold text-d9ac hover:text-d9ink"
             >
               ↺ Chorus repeat
             </button>
@@ -224,6 +240,27 @@ function InsertDivider({
         </div>
       )}
     </div>
+  )
+}
+
+// ─── Width affordance (D-30) ────────────────────────────────────────────
+// Full or half, per lyric block. The active state is the plain ink token,
+// not an accent fill — this is a presentation toggle, not a doing or
+// people fact.
+
+function WidthToggle({ width, onToggle }: { width: WriterRoomLayoutWidth; onToggle: () => void }) {
+  const isHalf = width === 'half'
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={isHalf ? 'Make this section full width' : 'Make this section half width'}
+      className={`rounded-full border px-[10px] py-[3px] text-[10px] font-semibold ${
+        isHalf ? 'border-d9ink text-d9ink' : 'border-d9hair text-d9mu hover:text-d9ink'
+      }`}
+    >
+      {isHalf ? '½ width' : 'Full width'}
+    </button>
   )
 }
 
@@ -335,6 +372,8 @@ export function LyricsPad({
   onInsertRepeat,
   onReorder,
   onPasteImport,
+  widthByBlockId = {},
+  onWidthChange,
 }: LyricsPadProps) {
   const labeled = deriveBlockNumerals(blocks)
   const byId = new Map(blocks.map(block => [block.id, block]))
@@ -342,6 +381,8 @@ export function LyricsPad({
   const [order, setOrder] = useState<string[]>(() => labeled.map(block => block.id))
   const [reorderError, setReorderError] = useState<string | null>(null)
   const [openDivider, setOpenDivider] = useState<number | null>(null)
+  const [widthOverride, setWidthOverride] = useState<Record<string, WriterRoomLayoutWidth>>({})
+  const [widthError, setWidthError] = useState<string | null>(null)
   const [pendingText, setPendingText] = useState<Record<string, string>>({})
   const [acquiringBlockId, setAcquiringBlockId] = useState<string | null>(null)
   const [saveErrors, setSaveErrors] = useState<Record<string, string>>({})
@@ -401,6 +442,44 @@ export function LyricsPad({
       Object.values(timers).forEach(clearTimeout)
     }
   }, [])
+
+  // Drop a width override once the caller's own `widthByBlockId` prop
+  // catches up to it — same shape as the pending-text drop above, kept
+  // separate because width and text are independent save paths.
+  useEffect(() => {
+    setWidthOverride(prev => {
+      let changed = false
+      const next = { ...prev }
+      for (const [blockId, width] of Object.entries(prev)) {
+        if (widthByBlockId[blockId] === width) {
+          delete next[blockId]
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [widthByBlockId])
+
+  const widthFor = useCallback(
+    (blockId: string): WriterRoomLayoutWidth => widthOverride[blockId] ?? widthByBlockId[blockId] ?? 'full',
+    [widthByBlockId, widthOverride]
+  )
+
+  const handleWidthToggle = useCallback(
+    async (blockId: string) => {
+      const current = widthOverride[blockId] ?? widthByBlockId[blockId] ?? 'full'
+      const next: WriterRoomLayoutWidth = current === 'half' ? 'full' : 'half'
+      setWidthOverride(prevState => ({ ...prevState, [blockId]: next }))
+      setWidthError(null)
+      try {
+        await onWidthChange(blockId, next)
+      } catch (err) {
+        setWidthOverride(prevState => ({ ...prevState, [blockId]: current }))
+        setWidthError(err instanceof Error ? err.message : "Couldn't save the new width — try again.")
+      }
+    },
+    [onWidthChange, widthByBlockId, widthOverride]
+  )
 
   const saveBlockText = useCallback(
     async (blockId: string, text: string): Promise<boolean> => {
@@ -621,49 +700,60 @@ export function LyricsPad({
     const resolved = resolveRepeat(block, byId)
     const dividerChips = addSectionAt(canonicalIndex)
     const text = resolved.isRepeat ? resolved.text : (pendingText[block.id] ?? resolved.text)
+    const width = widthFor(block.id)
 
     return (
-      <div key={sortableId}>
-        <InsertDivider
-          index={canonicalIndex}
-          hasChorus={hasChorus}
-          isOpen={openDivider === canonicalIndex}
-          onToggle={() => setOpenDivider(current => (current === canonicalIndex ? null : canonicalIndex))}
-          onInsertRepeat={() => {
-            if (latestChorusId) onInsertRepeat(latestChorusId, canonicalIndex)
-            setOpenDivider(null)
-          }}
-          onInsertSingle={dividerChips.onPick}
-          onInsertCustom={dividerChips.onPickCustom}
-        />
-        <SortableLyricBlock
-          sortableId={sortableId}
-          label={block.label}
-          text={text}
-          isRepeat={resolved.isRepeat}
-          author={block.authorDisplay}
-          vocalState={vocalState}
-          singers={block.singerDisplays}
-          vocalDirection={block.vocal_direction ?? null}
-          lockState={
-            acquiringBlockId === block.id
-              ? { state: 'acquiring' }
-              : (sectionLocks[block.id] ?? { state: 'available' })
-          }
-          onTextChange={value => handleBlockTextChange(block.id, value)}
-          onBeginEdit={() => void handleBeginEditing(block.id)}
-          onTakeOver={() => void handleBeginEditing(block.id, true)}
-          onEndEdit={() => void handleEndEditing(block.id)}
-          onOpenHistory={() => void handleOpenBlockHistory(block.id, block.label, text)}
-          onOpenComments={onOpenComments ? () => void handleOpenBlockComments(block.id, block.label) : undefined}
-          onOpenSuggestions={onOpenSuggestions ? () => void handleOpenBlockSuggestions(block.id, block.label, text) : undefined}
-          suggestionCount={suggestionCounts[block.id] ?? 0}
-          unresolvedCommentCount={unresolvedCommentCounts[block.id] ?? 0}
-          onAddSinger={() => onAddSinger(block.id)}
-          onDetach={() => onDetach(block.id)}
-          onRemove={() => onRemoveBlock(block.id)}
-        />
-      </div>
+      <Fragment key={sortableId}>
+        <div className="w-full">
+          <InsertDivider
+            index={canonicalIndex}
+            hasChorus={hasChorus}
+            isOpen={openDivider === canonicalIndex}
+            onToggle={() => setOpenDivider(current => (current === canonicalIndex ? null : canonicalIndex))}
+            onInsertRepeat={() => {
+              if (latestChorusId) onInsertRepeat(latestChorusId, canonicalIndex)
+              setOpenDivider(null)
+            }}
+            onInsertSingle={dividerChips.onPick}
+            onInsertCustom={dividerChips.onPickCustom}
+          />
+        </div>
+        {/* D-30: the mobile override (`w-full`) is present on every block,
+            full or half — a half-width lyric block on a phone is
+            unreadable, so the two-up split only applies from `lg:` up. */}
+        <div data-writer-room-item className={`w-full ${width === 'half' ? 'lg:w-[calc(50%-6px)]' : 'lg:w-full'}`}>
+          <div className="mb-1 flex justify-end">
+            <WidthToggle width={width} onToggle={() => void handleWidthToggle(block.id)} />
+          </div>
+          <SortableLyricBlock
+            sortableId={sortableId}
+            label={block.label}
+            text={text}
+            isRepeat={resolved.isRepeat}
+            author={block.authorDisplay}
+            vocalState={vocalState}
+            singers={block.singerDisplays}
+            vocalDirection={block.vocal_direction ?? null}
+            lockState={
+              acquiringBlockId === block.id
+                ? { state: 'acquiring' }
+                : (sectionLocks[block.id] ?? { state: 'available' })
+            }
+            onTextChange={value => handleBlockTextChange(block.id, value)}
+            onBeginEdit={() => void handleBeginEditing(block.id)}
+            onTakeOver={() => void handleBeginEditing(block.id, true)}
+            onEndEdit={() => void handleEndEditing(block.id)}
+            onOpenHistory={() => void handleOpenBlockHistory(block.id, block.label, text)}
+            onOpenComments={onOpenComments ? () => void handleOpenBlockComments(block.id, block.label) : undefined}
+            onOpenSuggestions={onOpenSuggestions ? () => void handleOpenBlockSuggestions(block.id, block.label, text) : undefined}
+            suggestionCount={suggestionCounts[block.id] ?? 0}
+            unresolvedCommentCount={unresolvedCommentCounts[block.id] ?? 0}
+            onAddSinger={() => onAddSinger(block.id)}
+            onDetach={() => onDetach(block.id)}
+            onRemove={() => onRemoveBlock(block.id)}
+          />
+        </div>
+      </Fragment>
     )
   }
 
@@ -673,9 +763,9 @@ export function LyricsPad({
           input is deliberately NOT here: it lives once, in plan 11's
           WorkHeader, so a live rename input never exists twice on the
           same page. */}
-      <div className="mb-[10px] flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-hair bg-card px-4 py-[14px]">
+      <div className="mb-[10px] flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-d9hair bg-d9sf px-4 py-[14px]">
         <div>
-          <p className="text-[11px] text-lavdim">lyrics saving automatically · every edit timestamped</p>
+          <p className="text-[11px] text-d9mu">lyrics saving automatically · every edit timestamped</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <CopyLyricMenu blocks={blocks} />
@@ -684,7 +774,7 @@ export function LyricsPad({
           <button
             type="button"
             onClick={onHum}
-            className="whitespace-nowrap rounded-[9px] border border-hairstrong bg-lav/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-lav hover:text-white"
+            className="whitespace-nowrap rounded-[9px] border border-d9ac/40 bg-d9ac/10 px-[13px] py-[7px] text-[12px] font-semibold text-d9ac hover:text-d9ink"
           >
             🎙 Add the melody — hum it
           </button>
@@ -697,6 +787,12 @@ export function LyricsPad({
         </p>
       )}
 
+      {widthError && (
+        <p role="alert" className="mb-[8px] text-[11px] text-rose-400">
+          {widthError}
+        </p>
+      )}
+
       {Object.entries(saveErrors).map(([blockId, message]) => (
         <p key={blockId} role="alert" className="mb-[8px] text-[11px] text-rose-300">
           {message}
@@ -704,21 +800,25 @@ export function LyricsPad({
       ))}
 
       {orderedBlocks.length === 0 ? (
-        <div className="mb-[9px] rounded-[12px] border border-hair bg-card px-4 py-4">
+        <div className="mb-[9px] rounded-[12px] border border-d9hair bg-d9sf px-4 py-4">
           <textarea
             onPaste={handlePaste}
             placeholder="Paste a full lyric here to auto-split it into sections, or add one below —"
             rows={3}
-            className="mb-3 w-full resize-none rounded-[10px] border border-hair bg-transparent px-3 py-2 text-[13px] text-white/95 outline-none placeholder:text-lavdim"
+            className="mb-3 w-full resize-none rounded-[10px] border border-d9hair bg-transparent px-3 py-2 text-[13px] text-d9ink outline-none placeholder:text-d9mu"
           />
-          <p className="mb-[7px] text-[11px] text-lavdim">Add a section —</p>
+          <p className="mb-[7px] text-[11px] text-d9mu">Add a section —</p>
           <AddSectionChips onPick={bottomChips.onPick} onPickCustom={bottomChips.onPickCustom} />
         </div>
       ) : (
         <>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={order} strategy={rectSortingStrategy}>
-              <div>
+              {/* D-30's grid wrapper — the data attribute the superseded
+                  WorkPage.test.tsx absence assertion once named, now a
+                  presence: two-up width placement needs a container,
+                  which the pre-42-18 plain sortable list did not have. */}
+              <div data-writer-room-grid className="flex flex-wrap gap-3">
                 {orderedBlocks.map((block, index) => renderLyricItem({
                   block,
                   canonicalIndex: index,
@@ -728,7 +828,7 @@ export function LyricsPad({
             </SortableContext>
           </DndContext>
 
-          <p className="mb-[7px] mt-1 text-[11px] text-lavdim">Add a section —</p>
+          <p className="mb-[7px] mt-1 text-[11px] text-d9mu">Add a section —</p>
           <AddSectionChips onPick={bottomChips.onPick} onPickCustom={bottomChips.onPickCustom} />
         </>
       )}

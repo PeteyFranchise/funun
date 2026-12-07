@@ -2,11 +2,9 @@ import {
   WRITER_ROOM_LAYOUT_VERSION,
   WriterRoomLayoutSchema,
   lyricLayoutKey,
-  lyricOrderFromWriterRoomLayout,
   parseWriterRoomLayout,
   reconcileWriterRoomLayout,
   setWriterRoomItemWidth,
-  snapWriterRoomLyrics,
   type WriterRoomLayout,
 } from './writer-room-layout'
 
@@ -21,89 +19,93 @@ describe('writer-room-layout', () => {
       items: [
         { key: lyricLayoutKey(B1), width: 'full' },
         { key: lyricLayoutKey(B2), width: 'full' },
-        { key: 'module:versions', width: 'full' },
-        { key: 'module:diary', width: 'full' },
-        { key: 'module:notes', width: 'full' },
       ],
     })
   })
 
-  it('preserves module placement and item widths while restoring current canonical lyric order', () => {
+  it('reconciles a saved layout of lyric keys only to canonical order with saved widths preserved', () => {
     const saved: WriterRoomLayout = {
       version: 1,
       items: [
         { key: lyricLayoutKey(B2), width: 'half' },
-        { key: 'module:versions', width: 'half' },
         { key: lyricLayoutKey(B1), width: 'full' },
-        { key: 'module:diary', width: 'half' },
-        { key: 'module:notes', width: 'full' },
       ],
     }
 
+    // Canonical order is [B1, B2] — reconcile reorders to that, not to
+    // the saved array's own order, which is never the authority here.
     expect(reconcileWriterRoomLayout(saved, [B1, B2])).toEqual({
       version: 1,
       items: [
         { key: lyricLayoutKey(B1), width: 'full' },
-        { key: 'module:versions', width: 'half' },
         { key: lyricLayoutKey(B2), width: 'half' },
-        { key: 'module:diary', width: 'half' },
-        { key: 'module:notes', width: 'full' },
       ],
     })
   })
 
-  it('drops deleted ids, restores missing modules, and inserts new lyric blocks', () => {
+  it('reconciles a saved layout carrying a retired module key without error and without inventing a replacement', () => {
     const saved = parseWriterRoomLayout({
       version: 1,
       items: [
         { key: lyricLayoutKey(B1), width: 'half' },
-        { key: `lyric:${B3}`, width: 'half' },
-        { key: 'module:diary', width: 'half' },
+        { key: 'module:versions', width: 'half' },
+        { key: 'module:diary', width: 'full' },
       ],
     })
+    expect(saved).not.toBeNull()
 
+    const reconciled = reconcileWriterRoomLayout(saved, [B1, B2])
+    expect(reconciled).toEqual({
+      version: 1,
+      items: [
+        { key: lyricLayoutKey(B1), width: 'half' },
+        { key: lyricLayoutKey(B2), width: 'full' },
+      ],
+    })
+    // No module key, retired or otherwise, survives into the reconciled result.
+    expect(reconciled.items.some(item => item.key.startsWith('module:'))).toBe(false)
+  })
+
+  it('drops a deleted lyric block and inserts a newly created one in canonical order at full width', () => {
+    const saved: WriterRoomLayout = {
+      version: 1,
+      items: [
+        { key: lyricLayoutKey(B1), width: 'half' },
+        { key: lyricLayoutKey(B3), width: 'half' },
+      ],
+    }
+
+    // B3 was deleted; B2 is new. Canonical order is [B1, B2].
     expect(reconcileWriterRoomLayout(saved, [B1, B2])).toEqual({
       version: 1,
       items: [
         { key: lyricLayoutKey(B1), width: 'half' },
         { key: lyricLayoutKey(B2), width: 'full' },
-        { key: 'module:diary', width: 'half' },
-        { key: 'module:versions', width: 'full' },
-        { key: 'module:notes', width: 'full' },
       ],
     })
   })
 
-  it('snaps lyrics together in canonical order and makes them full width', () => {
-    const layout: WriterRoomLayout = {
-      version: 1,
-      items: [
-        { key: 'module:versions', width: 'half' },
-        { key: lyricLayoutKey(B2), width: 'half' },
-        { key: 'module:diary', width: 'full' },
-        { key: lyricLayoutKey(B1), width: 'half' },
-      ],
-    }
-
-    const snapped = snapWriterRoomLyrics(layout, [B1, B2])
-    expect(snapped.items).toEqual([
-      { key: lyricLayoutKey(B1), width: 'full' },
+  it('changes one block width without touching any other block', () => {
+    const layout = reconcileWriterRoomLayout(null, [B1, B2])
+    const updated = setWriterRoomItemWidth(layout, B1, 'half')
+    expect(updated.items).toEqual([
+      { key: lyricLayoutKey(B1), width: 'half' },
       { key: lyricLayoutKey(B2), width: 'full' },
-      { key: 'module:versions', width: 'half' },
-      { key: 'module:diary', width: 'full' },
-      { key: 'module:notes', width: 'full' },
     ])
-    expect(lyricOrderFromWriterRoomLayout(snapped)).toEqual([B1, B2])
+
+    // The other block's width is untouched by reference and by value.
+    expect(updated.items[1]).toEqual(layout.items[1])
   })
 
-  it('changes presentation width without touching item order', () => {
-    const layout = reconcileWriterRoomLayout(null, [B1])
-    expect(setWriterRoomItemWidth(layout, lyricLayoutKey(B1), 'half').items).toEqual([
-      { key: lyricLayoutKey(B1), width: 'half' },
-      { key: 'module:versions', width: 'full' },
-      { key: 'module:diary', width: 'full' },
-      { key: 'module:notes', width: 'full' },
-    ])
+  it('accepts a retired module key at parse time, so an old saved blob does not fail outright', () => {
+    const parsed = parseWriterRoomLayout({
+      version: 1,
+      items: [
+        { key: lyricLayoutKey(B1), width: 'full' },
+        { key: 'module:notes', width: 'full' },
+      ],
+    })
+    expect(parsed).not.toBeNull()
   })
 
   it('rejects duplicate, forged, oversized, and future-version payloads', () => {
@@ -114,6 +116,8 @@ describe('writer-room-layout', () => {
         { key: lyricLayoutKey(B1), width: 'half' },
       ],
     }).success).toBe(false)
+    // 'module:members' was never a real module (the retired three are
+    // versions/diary/notes) — a forged key, still rejected outright.
     expect(parseWriterRoomLayout({ version: 1, items: [{ key: 'module:members', width: 'full' }] })).toBeNull()
     expect(parseWriterRoomLayout({ version: 2, items: [] })).toBeNull()
     expect(parseWriterRoomLayout({
