@@ -268,3 +268,40 @@ decide deliberately rather than by omission.
 Two further files — `LearnWhy.tsx` and `CollaboratorPicker.tsx` — are reachable but
 shared app-wide, and 42-26 categorised them as Phase 42.1's job rather than
 silently dropping them. That categorisation is correct and should be preserved.
+
+## 10. BOTH halves of 42-04 are inert, and nothing said so until now
+
+**Found 2026-12-07 while auditing what remains.** 42-04 was the foundational token
+plan for the whole re-skin. It shipped two things. **Neither is live.**
+
+| what 42-04 shipped | state |
+|---|---|
+| the `--d9-*` block in `app/globals.css` (`860a4454`) | **dead code** — 0 consumers of `var(--d9-*)`, 0 components applying `.d9-room`. Found by the D-25 light gate; routed to Phase 42.1 |
+| `d9serif` / `d9sans` in `tailwind.config.ts` (`5362a012`) | **silently falling back** — they point at `--font-d9-serif` / `--font-d9-sans`, which **do not exist anywhere** in `globals.css` or `layout.tsx` |
+
+The font half is open item 1: Task 2 was deferred because self-hosting Instrument
+Serif and Instrument Sans needs the woff2 files vendored, and the plan's premise
+about `next/font/google` was false (commit `5698c8af` self-hosted Inter precisely
+because build-time fetches broke two unrelated PRs).
+
+**42-24 has since applied `font-d9serif` to `WorkHeader`'s title** — the first and
+only use in the codebase. It renders in the system stack. The executor noted the
+fallback at the time; what nobody noticed is that this made 42-04 **zero-for-two**.
+
+**Why this matters beyond bookkeeping:** 42-04 is the plan every re-skin built on,
+and its two outputs failed in the same way — a token defined in one system,
+consumed by another that never reads it. The light gate found one half. The other
+was sitting in open item 1 the whole time, described as a deferred task rather than
+as the same defect.
+
+**Both are now Phase 42.1's**, which already owns the variable-backed token
+conversion. The font work should land in the same slice: a `next/font/local` block
+matching Inter's pattern, the two CSS variables wired, a `PROVENANCE.md` entry, and
+**a test that a d9 utility resolves to something other than the system stack** —
+not a text lock asserting the class name appears.
+
+## What 42-04 should have had, and the rule it suggests
+
+A token is not shipped when it is *defined*. It is shipped when something *reads
+it* and the reading is *verified*. Both halves of 42-04 passed review, passed
+typecheck, passed lint, and passed a full test suite while rendering nothing.
