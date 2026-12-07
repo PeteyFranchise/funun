@@ -60,14 +60,17 @@ describe('a pin never speaks to the room (D-11 doctrine gate)', () => {
   })
 
   describe('Group two — the presence channel is untouched', () => {
-    it('registers exactly five broadcast events, none of them pin-shaped', () => {
+    // 42-13 added a sixth registration (`message_posted`, the stream's live
+    // hint) on the SAME topic string — still no pin-shaped event. The count
+    // moved from 5 to 6 deliberately; a pin event would move it to 7.
+    it('registers exactly six broadcast events, none of them pin-shaped', () => {
       const registrations = presenceSource.match(/channel\.on\('broadcast',/g) ?? []
-      expect(registrations).toHaveLength(5)
+      expect(registrations).toHaveLength(6)
 
       const eventNames = [
         ...presenceSource.matchAll(/channel\.on\('broadcast',\s*\{\s*event:\s*'([^']+)'/g),
       ].map(match => match[1])
-      expect(eventNames).toHaveLength(5)
+      expect(eventNames).toHaveLength(6)
       eventNames.forEach(eventName => {
         expect(eventName.toLowerCase()).not.toContain('pin')
       })
