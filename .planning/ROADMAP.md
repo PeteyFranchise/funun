@@ -2995,6 +2995,109 @@ reaches for constantly reachable from anywhere in it.
 
 ---
 
+### Phase 42.1: The app-wide d9 palette port — and the token architecture it needs first
+
+**Created on this branch 2026-12-07.** Phase 42.1 was agreed during Phase 42's design work but its
+ROADMAP entry was written on `phase46-finding-handoff`, 913 lines divergent from main, and never came
+across. Eight Phase 42 documents reference "Phase 42.1" against no entry on this branch. This is that
+entry, plus the architectural prerequisite Phase 42's light-mode gate uncovered.
+
+**Goal:** Carry d9's palette from the Writer's Room to the rest of the app — and make the tokens
+themable first, because today they cannot be.
+
+---
+
+#### THE PREREQUISITE, and it blocks the rest: d9 tokens are not themable
+
+Found by the D-25 light-mode gate on 2026-12-07 (`CODEX-RESPONSE-261207-light-mode-gate.md`), which
+was asked which light accent pair to ship and answered that **neither could ship**.
+
+The app carries two parallel colour systems that were never connected:
+
+| system | location | nature |
+|---|---|---|
+| Tailwind tokens | `tailwind.config.ts:43-49` | **literal hex** — `d9bg: '#0e0d0b'`, `d9ac: '#ff9a3c'`, compiled at build time |
+| CSS custom properties | `app/globals.css:73-124` | `--d9-*`, including a `.d9-room.light` override at `:116` |
+
+`bg-d9sf` compiles to `background-color: #1a1815`. It never reads `--d9-sf`.
+
+**Measured 2026-12-07:**
+
+| measure | result |
+|---|---|
+| d9 Tailwind utility usages | **1,432** across **47 files** |
+| consumers of `var(--d9-*)` outside `globals.css` | **0** |
+| components applying the `.d9-room` wrapper class | **0** |
+
+**The entire `--d9-*` block is dead code, the dark half included.** Nothing reads the variables and
+nothing applies the wrapper. A light toggle would have changed nothing at all — not "partially."
+
+A text-lock test passes **8/8** over this. It asserts a `.light` block exists; it does; it does
+nothing. That is the fourth structurally-green check in this repository after migrations 227, 230 and
+233, and it is why "the mechanism is clean" reached two planning documents unchallenged.
+
+**The work:**
+
+- Convert the d9 colours to an opacity-compatible variable form —
+  `d9ac: 'rgb(var(--d9-ac) / <alpha-value>)'` — backed by **channel-triplet** custom properties
+  (`--d9-ac: 255 154 60`), not hex-valued ones. Hex in a custom property cannot carry Tailwind's
+  slash-opacity syntax.
+- Cover **every** d9 utility and **every** slash-opacity variant. The research counted **356**
+  slash-opacity usages; each is a hardcoded tint that will not follow a theme.
+- Decide and apply the `.d9-room` wrapper deliberately, or delete it. Shipping a scoping class nothing
+  applies is what produced this finding.
+- **Verify generated CSS and rendered browser output, never source-text presence.** A text lock over a
+  dead block is the defect, not the check.
+- Add an assertion proving representative utilities resolve **differently** under dark and light
+  wrappers — a must-succeed arm, not a refusal.
+
+**Until this lands:** the dormant light values stay, relabelled **reference/provisional, not
+activatable**. Phase 42's light mode (42-28) is deferred behind it.
+
+---
+
+#### The palette port itself
+
+The app-wide carry of d9's warm dark palette, which Phase 42 applied to the Writer's Room only.
+Palette decisions already locked and **not reopened here**: warn amber `#fbbf24`; earnings teal
+`#2dd4bf` for **figures, never chips**; gradients retired; `money`/`money2` retired; SOLID amber is a
+condition the song found, DASHED amber is a mode you turned on.
+
+**When light mode eventually returns, use d9's own light pair** — doing `#ff5a36`, people `#3b6cff`.
+Do not invent a carried-dark light palette to keep hex values identical across themes. A semantic
+accent does not need one hue across modes; the constant is the **role**. WCAG requires only that
+colour never be the sole carrier of information.
+
+#### Carried in from Phase 42's closing enumeration
+
+Three components render inside the Writer's Room and were claimed by **no** Phase 42 plan. Found by
+enumerating `WorkPage.tsx`'s import graph rather than grepping the directory — a directory grep would
+have swept in `ProducerInbox.tsx` (103 usages, **not** reachable from the room) and buried these:
+
+| file | old-token matches | reached via |
+|---|---|---|
+| `components/catalogue/CopyLyricMenu.tsx` | 11, plus the room's one surviving `bg-grad` | `LyricsPad.tsx` |
+| `components/catalogue/MicroReactionBar.tsx` | 9 | `LyricCommentsPanel`, `StudioNotes`, `TimedTrackPlayer` |
+| `components/catalogue/TakeMarkerExport.tsx` | 10 | `TimedTrackPlayer.tsx` |
+
+`TakeMarkerExport.tsx` was found only by Phase 42's final plan; an earlier, shallower pass missed it.
+
+Two further files — `LearnWhy.tsx` and `CollaboratorPicker.tsx` — are reachable from the room but
+shared app-wide, and were deliberately categorised as this phase's job rather than silently dropped.
+
+#### Accessibility work this phase owns
+
+- **Composited contrast is calculable, not unverifiable.** Alpha-composite the chip recipe's 10%
+  background over its real surface and the 30% border over adjacent colours, then compute WCAG
+  relative luminance from the resulting RGB. Human review covers aesthetics and adjacency; it is not
+  sufficient evidence for an accessibility claim.
+- **Use WCAG relative luminance (sRGB linearized), not straight-sRGB BT.709 luma.** Phase 42's chip
+  tests used the latter; their separations are real design signals but are **not** WCAG results.
+- **The people/pass pair needs a non-colour cue.** `#3cc8ff` sits ~0.3 luminance points from pass
+  `#34d399` — pre-existing in shipped dark mode, not introduced by any Phase 42 work. It is a blocker
+  only where colour is the sole distinguishing signal, so confirm pass chips carry text or another
+  cue, and that text meets 4.5:1 (3:1 for qualifying large text) with 3:1 for state boundaries.
+
 ### Phase 43: Writer's Room — the musical grid
 
 **Goal:** Let a writer talk in bars instead of timecodes. "The bass drops at bar 17" is what people
