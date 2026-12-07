@@ -47,6 +47,7 @@ const baseProps = {
   onInsertRepeat: noop,
   onReorder: noopAsync,
   onPasteImport: noop,
+  onWidthChange: noopAsync,
 }
 
 describe('LyricsPad', () => {
@@ -134,4 +135,50 @@ describe('LyricsPad', () => {
     expect(markup).toContain('↶ History')
   })
 
+  // D-30 — the hybrid grid's module interleaving stays retired (slice 4);
+  // only per-lyric-block width comes back. The grid wrapper itself (now a
+  // PRESENCE, not the absence WorkPage.test.tsx used to assert) lives
+  // here so this file proves the full boundary of the reversal.
+  it('renders a half-width block inside the grid wrapper with a half-width class, and a full-width block without it', () => {
+    const blocks = [
+      block({ id: 'b1', position: 0 }),
+      block({ id: 'b2', position: 1, text: 'Second verse line' }),
+    ]
+    const markup = renderToStaticMarkup(
+      <LyricsPad {...baseProps} blocks={blocks} widthByBlockId={{ b1: 'half' }} />
+    )
+    expect(markup).toContain('data-writer-room-grid')
+    // Exactly one of the two blocks carries the half-width class.
+    expect((markup.match(/lg:w-\[calc\(50%-6px\)\]/g) ?? []).length).toBe(1)
+    expect((markup.match(/lg:w-full/g) ?? []).length).toBe(1)
+  })
+
+  it('carries the mobile-override class on every block, half or full width', () => {
+    const blocks = [
+      block({ id: 'b1', position: 0 }),
+      block({ id: 'b2', position: 1, text: 'Second verse line' }),
+    ]
+    const markup = renderToStaticMarkup(
+      <LyricsPad {...baseProps} blocks={blocks} widthByBlockId={{ b1: 'half' }} />
+    )
+    expect((markup.match(/data-writer-room-item/g) ?? []).length).toBe(2)
+    expect((markup.match(/data-writer-room-item="true" class="w-full/g) ?? []).length).toBe(2)
+  })
+
+  it('renders the width affordance on every block', () => {
+    const blocks = [
+      block({ id: 'b1', position: 0 }),
+      block({ id: 'b2', position: 1, text: 'Second verse line' }),
+    ]
+    const markup = renderToStaticMarkup(<LyricsPad {...baseProps} blocks={blocks} />)
+    expect((markup.match(/Make this section half width|Make this section full width/g) ?? []).length).toBe(2)
+    expect(markup).toContain('Full width')
+  })
+
+  it('renders no module placement of any kind — slice 4 stays retired, only width came back', () => {
+    const markup = renderToStaticMarkup(<LyricsPad {...baseProps} blocks={[block()]} />)
+    expect(markup).not.toContain('module:')
+    expect(markup).not.toContain('Snap lyrics together')
+    expect(markup).not.toMatch(/aria-label="Drag to move/)
+  })
 })
