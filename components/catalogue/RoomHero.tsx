@@ -1,5 +1,7 @@
 'use client'
 
+import type { RoomTabKey } from '@/lib/catalogue/room-tab-order'
+
 // ─── RoomHero — first visit, tiles that name their destination (D-08) ──
 //
 // Replaces ComposerCardEmptyState.tsx:100-154 for a work with no versions
@@ -42,8 +44,28 @@
 // a fill. This hero carries NO gradient, unlike the component it replaces.
 //
 // No fetch. Every action is a callback prop.
+//
+// ── 2026-12-07 closeout fix: a checkable destination union ─────────────
+// This type used to be a hand-written union (`'takes' | 'lyrics' | 'notes'`)
+// with no link to `lib/catalogue/room-tab-order.ts`'s `ROOM_TAB_KEYS` — the
+// single source of truth for which tabs exist. That drift is exactly what
+// let `ROOM_TAB_KEYS` lose `lyrics` (correctly — it is a canvas, not a
+// tab, see `WorkPage.tsx`'s `writerRoomTabItems` comment) without this
+// file's tile ever failing to typecheck, even though it still named
+// `lyrics` as a tab destination.
+//
+// `RoomHeroTabDestination` is `Extract<RoomTabKey, 'takes' | 'notes'>`
+// instead of a second hand-typed union: if `takes` or `notes` is ever
+// renamed or removed from `ROOM_TAB_KEYS`, this narrows and the tile below
+// that still names the dropped literal fails to typecheck, instead of
+// silently pointing at a tab that no longer exists. `lyrics` stays a
+// hand-added member for exactly the one destination that is deliberately
+// NOT a `RoomTabKey` — the persistent lyric canvas below the tab strip
+// (`WorkPage.tsx`'s `<LyricsPad>` mount, after `<WriterRoomTabs>`, outside
+// the panel container).
+type RoomHeroTabDestination = Extract<RoomTabKey, 'takes' | 'notes'>
 
-export type RoomHeroDestinationTab = 'takes' | 'lyrics' | 'notes'
+export type RoomHeroDestinationTab = RoomHeroTabDestination | 'lyrics'
 
 export type RoomHeroActivation = {
   action: () => void
@@ -86,7 +108,7 @@ export function RoomHero({
     supportsCapture
       ? { key: 'hum', glyph: '🎙', label: 'Hum it', destinationLabel: 'Lands in Takes', tabKey: 'takes', action: onHumYourIdea }
       : { key: 'hum', glyph: '⬆', label: 'Upload it', destinationLabel: 'Lands in Takes', tabKey: 'takes', action: onAddAudio },
-    { key: 'lyrics', glyph: '✎', label: 'Write a line', destinationLabel: 'Lands in Lyrics', tabKey: 'lyrics', action: onStartWithLyrics },
+    { key: 'lyrics', glyph: '✎', label: 'Write a line', destinationLabel: 'Opens the lyric canvas', tabKey: 'lyrics', action: onStartWithLyrics },
     { key: 'note', glyph: '💬', label: 'Leave a note', destinationLabel: 'Lands in Notes', tabKey: 'notes', action: onNote },
   ]
 

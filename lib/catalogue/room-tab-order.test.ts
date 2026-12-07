@@ -6,9 +6,23 @@ import {
   reconcileRoomTabOrder,
 } from './room-tab-order'
 
+describe('room-tab-order ROOM_TAB_KEYS', () => {
+  // The closeout ruling's exact assertion: this is the one place the
+  // canonical list is allowed to live, and it must name exactly the six
+  // tabs WriterRoomTabs renders — no more, no fewer, in this order.
+  it('is exactly the six tabs WorkPage renders, in canonical order', () => {
+    expect(ROOM_TAB_KEYS).toEqual(['stream', 'takes', 'diary', 'notes', 'todos', 'song'])
+  })
+
+  it('never carries lyrics (a persistent canvas below the tab strip, not a tab) or splits (deferred)', () => {
+    expect(ROOM_TAB_KEYS).not.toContain('lyrics')
+    expect(ROOM_TAB_KEYS).not.toContain('splits')
+  })
+})
+
 describe('room-tab-order parseSavedRoomTabOrder', () => {
   it('round-trips a valid saved order through parse and reconcile unchanged', () => {
-    const saved = { version: ROOM_TAB_ORDER_VERSION, order: ['song', 'todos', 'stream', 'takes', 'lyrics', 'diary', 'splits'] }
+    const saved = { version: ROOM_TAB_ORDER_VERSION, order: ['song', 'todos', 'stream', 'takes', 'notes', 'diary'] }
     const parsed = parseSavedRoomTabOrder(saved)
     expect(parsed).toEqual(saved)
     expect(reconcileRoomTabOrder(parsed)).toEqual(saved.order)
@@ -41,14 +55,14 @@ describe('room-tab-order parseSavedRoomTabOrder', () => {
 })
 
 describe('room-tab-order reconcileRoomTabOrder (D-22)', () => {
-  it('drops an unrecognized key and keeps every recognized key in its saved position, with all seven present', () => {
+  it('drops an unrecognized key and keeps every recognized key in its saved position, with all six present', () => {
     const parsed = parseSavedRoomTabOrder({
       version: ROOM_TAB_ORDER_VERSION,
-      order: ['song', 'mystery-future-tab', 'todos', 'stream', 'takes', 'lyrics', 'diary', 'splits'],
+      order: ['song', 'mystery-future-tab', 'todos', 'stream', 'takes', 'notes', 'diary'],
     })
     const result = reconcileRoomTabOrder(parsed)
     expect(result).not.toContain('mystery-future-tab')
-    expect(result).toEqual(['song', 'todos', 'stream', 'takes', 'lyrics', 'diary', 'splits'])
+    expect(result).toEqual(['song', 'todos', 'stream', 'takes', 'notes', 'diary'])
     expect(result).toHaveLength(ROOM_TAB_KEYS.length)
     for (const key of ROOM_TAB_KEYS) expect(result).toContain(key)
   })
@@ -56,10 +70,10 @@ describe('room-tab-order reconcileRoomTabOrder (D-22)', () => {
   it('appends a tab missing from the saved order rather than hiding it', () => {
     const parsed = parseSavedRoomTabOrder({
       version: ROOM_TAB_ORDER_VERSION,
-      order: ['song', 'todos', 'stream', 'takes', 'lyrics', 'diary'],
+      order: ['song', 'todos', 'stream', 'takes', 'diary'],
     })
     const result = reconcileRoomTabOrder(parsed)
-    expect(result).toContain('splits')
+    expect(result).toContain('notes')
     expect(result).toHaveLength(ROOM_TAB_KEYS.length)
   })
 
@@ -72,5 +86,35 @@ describe('room-tab-order reconcileRoomTabOrder (D-22)', () => {
     expect(() => reconcileRoomTabOrder(parseSavedRoomTabOrder('not an object'))).not.toThrow()
     expect(reconcileRoomTabOrder(parseSavedRoomTabOrder('not an object'))).toEqual(DEFAULT_ROOM_TAB_ORDER.order)
     expect(reconcileRoomTabOrder(parseSavedRoomTabOrder({ version: 1, order: ['stream', 'stream'] }))).toEqual(DEFAULT_ROOM_TAB_ORDER.order)
+  })
+
+  // Closeout ruling, compatibility case: a real pre-fix saved order. Before
+  // 2026-12-07, ROOM_TAB_KEYS carried `lyrics` and `splits` (neither backed
+  // by a real tab) and never carried `notes` (a real tab WorkPage has
+  // always rendered). This is the exact migration a user's saved
+  // preference undergoes on the first read after the fix ships — no
+  // database migration, no backfill, just this function.
+  it('migrates a pre-fix saved order: drops lyrics and splits, keeps every surviving key in its saved position, appends notes exactly once', () => {
+    const parsed = parseSavedRoomTabOrder({
+      version: ROOM_TAB_ORDER_VERSION,
+      order: ['song', 'lyrics', 'todos', 'stream', 'takes', 'splits', 'diary'],
+    })
+    const result = reconcileRoomTabOrder(parsed)
+
+    expect(result).not.toContain('lyrics')
+    expect(result).not.toContain('splits')
+
+    // Every surviving key keeps its saved relative position.
+    expect(result).toEqual(['song', 'todos', 'stream', 'takes', 'diary', 'notes'])
+
+    // notes appears exactly once, appended (it was never in the saved
+    // order to begin with).
+    expect(result.filter(key => key === 'notes')).toHaveLength(1)
+
+    // And the result is still exactly the six canonical keys, no more, no
+    // fewer, no duplicates.
+    expect(result).toHaveLength(ROOM_TAB_KEYS.length)
+    expect(new Set(result).size).toBe(ROOM_TAB_KEYS.length)
+    for (const key of ROOM_TAB_KEYS) expect(result).toContain(key)
   })
 })

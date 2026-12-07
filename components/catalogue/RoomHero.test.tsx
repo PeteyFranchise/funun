@@ -23,12 +23,12 @@ describe('RoomHero', () => {
     expect(markup).toContain('Leave a note')
   })
 
-  it("names every tile's destination tab in its own copy", () => {
+  it("names every tile's destination in its own copy — the two real tabs say \"Lands in\", the lyric canvas (not a tab) says \"Opens\"", () => {
     const markup = renderToStaticMarkup(
       <RoomHero onHumYourIdea={noop} onStartWithLyrics={noop} onNote={noop} onAddAudio={noop} supportsCapture onTileActivate={noopActivate} />
     )
     expect(markup).toContain('Lands in Takes')
-    expect(markup).toContain('Lands in Lyrics')
+    expect(markup).toContain('Opens the lyric canvas')
     expect(markup).toContain('Lands in Notes')
   })
 
@@ -37,7 +37,7 @@ describe('RoomHero', () => {
       <RoomHero onHumYourIdea={noop} onStartWithLyrics={noop} onNote={noop} onAddAudio={noop} supportsCapture onTileActivate={noopActivate} />
     )
     const tileCount = (markup.match(/<button\b/g) ?? []).length
-    const destinations = new Set(markup.match(/Lands in \w+/g) ?? [])
+    const destinations = new Set(markup.match(/Lands in \w+|Opens the lyric canvas/g) ?? [])
     expect(tileCount).toBe(3)
     expect(destinations.size).toBe(tileCount)
   })

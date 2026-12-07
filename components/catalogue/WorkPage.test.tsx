@@ -6,6 +6,7 @@ import type { DiaryFeedEntry } from './DiaryFeed'
 import type { StudioNoteThreadView } from '@/types/catalogue'
 import type { RoomStreamDisplayRow } from './RoomStream'
 import type { RoomTaskLike } from '@/lib/catalogue/room-todos'
+import { ROOM_TAB_KEYS } from '@/lib/catalogue/room-tab-order'
 
 // No jsdom in this repo (testEnvironment: 'node') — asserted as static
 // markup, same treatment as every other components/catalogue/*.test.tsx
@@ -665,6 +666,31 @@ describe('WorkPage', () => {
     expect(markup).toContain('>ToDos<')
     expect(markup).toContain('>Song<')
     expect(markup).not.toContain('>Splits<')
+  })
+
+  // Closeout ruling's required contract test: extract every rendered tab
+  // button's `data-room-tab-key` and assert exact equality with
+  // `ROOM_TAB_KEYS`, INCLUDING order — not a looser subset/superset check,
+  // and not satisfied merely by the label assertions above (a label string
+  // match says nothing about whether the key backing it is the canonical
+  // one, or about render order). Non-vacuous by construction: the
+  // `toHaveLength` check below fails loudly if the selector below ever
+  // matches nothing (this repo has a documented trap where a selector
+  // silently matches zero elements and the suite still prints green).
+  it('renders tab buttons whose data-room-tab-key values are exactly ROOM_TAB_KEYS, in order', () => {
+    const markup = renderToStaticMarkup(<WorkPage {...makeProps()} />)
+    const keys = [...markup.matchAll(/data-room-tab-key="([^"]+)"/g)].map(match => match[1])
+
+    // Non-vacuous: a selector that matches nothing must fail here, not
+    // pass by vacuous `toEqual([])` against an empty expectation.
+    expect(keys.length).toBeGreaterThan(0)
+
+    // WriterRoomTabs renders every item's button twice — once in the
+    // desktop tablist, once inside the mobile door — so the extracted list
+    // is the canonical order repeated twice, not the canonical list itself.
+    expect(keys).toHaveLength(ROOM_TAB_KEYS.length * 2)
+    expect(keys.slice(0, ROOM_TAB_KEYS.length)).toEqual([...ROOM_TAB_KEYS])
+    expect(keys.slice(ROOM_TAB_KEYS.length)).toEqual([...ROOM_TAB_KEYS])
   })
 
   // ORIGINAL (261004-wr2 slice 2/4): the hybrid grid itself

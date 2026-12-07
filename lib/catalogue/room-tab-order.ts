@@ -10,11 +10,34 @@ import { z } from 'zod'
 // not the device or the room, which is why it cannot live in
 // `work_room_layouts` (keyed per work AND per user).
 //
-// The seven current tabs, in default order, are the index CONTEXT.md
-// names: the stream, Takes, Lyrics, Diary, Splits, ToDos, Song. Declared
-// once as `ROOM_TAB_KEYS`; the enum and the default order both derive from
-// it, so Phase 43 or 44 adding a tab is a one-line change in one place —
-// the tab-key list is load-bearing precisely because it changes.
+// The six current tabs, in default order, are exactly the six
+// `WriterRoomTabs` renders in `WorkPage.tsx`'s `writerRoomTabItems`: the
+// stream, Takes, Diary, Notes, ToDos, Song. Declared once as
+// `ROOM_TAB_KEYS`; the enum and the default order both derive from it, so
+// Phase 43 or 44 adding a tab is a one-line change in one place — the
+// tab-key list is load-bearing precisely because it changes.
+//
+// Two keys this list deliberately does NOT carry, corrected 2026-12-07
+// after a closeout review found a three-way mismatch between this file,
+// `WorkPage.tsx`'s render, and `RoomHero.tsx`'s tile union:
+//   - `lyrics` is a persistent writing canvas rendered BELOW
+//     `WriterRoomTabs` in `WorkPage.tsx` (the `<LyricsPad>` mount, after
+//     the tab strip, outside the panel container) — a valid destination,
+//     but never a reorderable tab. It was never one of this list's
+//     entries before the regression either; the bug was that it got
+//     added to the list without a tab to back it, so every reconciled
+//     order appended it as a phantom nothing renders.
+//   - `splits` was once a planned tab, deferred (42-19/42-20's gate)
+//     before this list's last edit forgot to drop it — same phantom
+//     symptom as `lyrics`.
+// Both are gone. `notes` (StudioNotes' whole-song threads) is added: it
+// was always one of the six tabs WorkPage renders, but had never been
+// added here, so every saved order containing it silently lost it on
+// every read (`reconcileRoomTabOrder` drops any key not in this list).
+// `ROOM_TAB_ORDER_VERSION` stays at 1 — this is a reconciliation fix, not
+// a schema change; bumping it would fail every existing saved preference
+// to parse and reset it wholesale, which is strictly worse than letting
+// reconciliation (below) correct it on next read.
 //
 // Two deliberate differences from `writer-room-layout.ts`'s schema
 // (`lib/catalogue/writer-room-layout.ts:55-73`):
@@ -38,9 +61,8 @@ export const ROOM_TAB_ORDER_VERSION = 1 as const
 export const ROOM_TAB_KEYS = [
   'stream',
   'takes',
-  'lyrics',
   'diary',
-  'splits',
+  'notes',
   'todos',
   'song',
 ] as const
