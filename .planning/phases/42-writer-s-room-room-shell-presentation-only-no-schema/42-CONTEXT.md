@@ -342,3 +342,84 @@ and it is the prune function.
 — the file still says "owner to confirm", which is now a stale claim of exactly
 the kind the label-integrity rule exists to catch. Do NOT edit 261 in place: it
 is applied. Repair it forward, the way 256 repaired 239.
+
+## D-36 — geo collection is NO-GO; D-37 — 30 days runs from `opened_at`
+
+**Codex ruling, 2026-12-06.** Full pair in
+`.planning/reviews/CODEX-{PROMPT,RESPONSE}-261206-access-log-retention-and-lawful-basis.md`.
+
+**The recommendation that went in was OVERTURNED.** The prompt argued for
+legitimate interest with coarse geo retained; Codex ruled geo must not be
+collected at all yet. It overturned it on the missing-reader point the prompt
+had itself flagged UNVERIFIED — which is the argument for flagging those rather
+than quietly leaving them out.
+
+### D-36 — do not collect country or region
+
+`geo_country` and `geo_region` are **NO-GO** until all four exist: a defined
+reader, a documented purpose, a completed legitimate-interests assessment, and a
+privacy notice. The reasoning, which is stronger than "be cautious":
+
+- **Two different purposes were in play and nobody noticed.** `261:173-174`
+  states the basis as *"legitimate interest in protecting unreleased material"*;
+  the product justification discussed with the owner was *showing artists where a
+  song was opened*. Those are not the same purpose, and a lawful basis is tied to
+  a purpose. Verified against the live comment text.
+- **No reader exists**, so geo advances no interest today. That fails the
+  necessity limb — a future idea is not a present necessity.
+- *"It might be NULL anyway"* (the unverified Vercel headers) **is not a lawful
+  basis.** Data being absent sometimes does not license collecting it when
+  present.
+
+**Consent was also rejected**, and not as second-best: gating playback on a geo
+prompt makes the consent unfree, and it adds withdrawal and record-keeping duties.
+
+### D-37 — retention is 30 days after `opened_at`, and that is a MAXIMUM
+
+Revocation and expiry are **access-control states, not log-erasure events**. Four
+separate concepts, which the planning had been blurring into one:
+
+| concept | meaning |
+|---|---|
+| link lifetime | when playback is allowed |
+| open-event retention | at most 30 days after `opened_at` |
+| parent deletion | may erase children early through the FK cascade |
+| account/work deletion | may justify early erasure |
+
+The hazard Codex names: `ON DELETE CASCADE` fires only on **physical** deletion
+of the parent row, never when `revoked_at` or `expires_at` is merely set. So a
+future parent-link cleanup that hard-deletes expired links would silently turn a
+30-day audit window into "history vanishes the moment the link expires."
+
+**One EXECUTABLE authority** for the period: `prune_work_version_share_link_opens()`.
+The cron must call it without supplying or reimplementing a cutoff. The period
+must still be *stated* in the retention schedule, the privacy notice and the LIA —
+those are disclosures, not competing authorities. **This supersedes nothing in
+D-35; it sharpens it.** 30 days stands, owner-signed.
+
+### Two corrections to our own wording, both earned
+
+1. **"Structurally incapable of member attribution" is too strong** and must be
+   narrowed wherever it appears (D-17 obligation 5, `42-15-PLAN.md:88-91`, and the
+   42-08 summary). The schema stores no *direct* identity — but `share_link_id` +
+   an exact `opened_at`, combined with the sender's own knowledge of who received
+   a one-to-one link, can still imply the recipient. The honest claim is: **stores
+   no direct member identity, and must never be joined to member identity for
+   presence or productivity monitoring.** This applies to the base row, not just
+   the geo columns.
+2. **"Append-only" means direct application access is insert-only.** The table is
+   not immutable. This matches what the 42-08 gate record already said.
+
+### The live table comment is now wrong in three ways
+
+`261:173-177` still asserts retention is "proposed, owner to confirm" (stale after
+D-35), legitimate interest as the basis (never established, now refused by D-36),
+and that rows are "prunable only through" the prune function (too absolute —
+owner can mutate, and parent deletion cascades). **Do not edit 261; it is applied.**
+Repair forward, bundled with the geo removal.
+
+### Not "migration 262"
+
+Codex flags, and the 256 collision proved, that **262 is not reserved**. Call it
+*the next free forward migration* and rerun the full claimant scan immediately
+before creating it.
