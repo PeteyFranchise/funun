@@ -3040,9 +3040,9 @@ entry, plus the architectural prerequisite Phase 42's light-mode gate uncovered.
 **Goal:** Carry d9's palette from the Writer's Room to the rest of the app — and make the tokens
 themable first, because today they cannot be.
 
-**Plans: PLANNED IN CHUNKS. 2 of 4 chunks written (waves 0 and 1).** A single-shot pass over the
-whole phase stalled, so scope is deliberately tight per chunk. Later chunks cover the d9 wiring, the
-proof and inventory gate, and cleanup.
+**Plans: PLANNED IN CHUNKS. 3 of 4 chunks written (waves 0, 1 and 2).** A single-shot pass over the
+whole phase stalled, so scope is deliberately tight per chunk. The remaining chunk covers the proof
+and inventory gate, and cleanup.
 
 Plans:
 
@@ -3054,6 +3054,12 @@ Plans:
   as channel triplets plus derived whole colours, the namespaced `theme-*` Tailwind bridge with the
   legacy `ink` key frozen at black, and the per-token declare-versus-consume table across seven
   scoped policies. No consumers migrated, no rendered colour changed.
+- [ ] 42.1-03-PLAN.md — wave 2. Point the seven d9 Tailwind colour keys at the canonical channel
+  triplets, so `bg-d9sf` resolves through a variable instead of a literal hex. A committed
+  pre-change colour baseline over the full d9 class census, then a paired proof that every colour is
+  identical and every compiled expression changed. The `color-mix` hairline becomes parseable, so a
+  slash modifier on it emits a rule for the first time. No colour value written, no key renamed, no
+  root declaration repointed.
 
 ---
 
