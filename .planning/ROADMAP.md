@@ -3006,6 +3006,32 @@ are an owner design choice and a completed plan whose summary was written late.
 
 ### Phase 42.1: The app-wide d9 palette port — and the token architecture it needs first
 
+> ## SUPERSEDED 2026-12-08 — this entry's framing was wrong, see `42.1-CONTEXT.md`
+>
+> This entry says the app needs a token architecture built. **It does not.** The app
+> already has a working, production-proven variable system, and the correction came
+> out of the discussion itself:
+>
+> | what the entry assumed | what is actually true |
+> |---|---|
+> | no theme mechanism exists | **two** ship — buyer `.fnbl` (**light by default**) and admin `.fncon` |
+> | the variable architecture must be built | `var(--border)` alone has **506 consumers**; `var(--d9-*)` has 0 |
+> | light mode is unshipped | **buyer light mode is in production today**; only artist surfaces lack it |
+>
+> **d9 alone bypassed the architecture and became a literal Tailwind island.** The
+> defect is fragmentation, not absence.
+>
+> **The programme is now three phases:** 42.1 token-contract reconciliation and d9
+> wiring · 42.2 artist dark port by route-level wave, with legacy deletion as its
+> closure gate · 42.3 artist light activation.
+>
+> **The constraint that governs all of it:** `.fnbl` dark and `.fncon` both read the
+> root variables, so a root-token edit is a **three-surface change** and two of those
+> surfaces ship light modes to real users.
+>
+> The counts below and in the original entry are superseded by a committed inventory
+> script. Do not copy them into acceptance criteria.
+
 **Created on this branch 2026-12-07.** Phase 42.1 was agreed during Phase 42's design work but its
 ROADMAP entry was written on `phase46-finding-handoff`, 913 lines divergent from main, and never came
 across. Eight Phase 42 documents reference "Phase 42.1" against no entry on this branch. This is that
