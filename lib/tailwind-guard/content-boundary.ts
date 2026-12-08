@@ -105,10 +105,19 @@ export const KNOWN_EXEMPTIONS: Readonly<Record<string, string>> = {
   'lib/profile/settings-form.ts':
     'Pre-existing: inputClass/labelClass are Tailwind class-builder string ' +
     'constants exported from lib/ and consumed as classNames by Settings ' +
-    'form components, but lib/ is outside the content glob, so these never ' +
-    'compile either. Discovered 2026-12-08 while fixing the Playbook ' +
-    'markdown-components defect; out of scope for that fix (different file, ' +
-    'different owning surface). Tracked as a deferred item, not resolved here.',
+    'form components, and lib/ is outside the content glob. CORRECTED ' +
+    '2026-12-08: an earlier version of this note said the classes "never ' +
+    'compile either" -- that is FALSE at the class level and the settings ' +
+    'form renders correctly today. Every class in these two constants IS ' +
+    'emitted, because in-glob files happen to write the identical strings ' +
+    '(bg-white/5 appears in 53 files under app/ and components/, ' +
+    'focus:border-white/30 in 25, placeholder-white/30 in 11). They are ' +
+    'emitted INCIDENTALLY -- one deletion away from vanishing, with nothing ' +
+    'to report it. A file-level guard can only see "outside the glob", which ' +
+    'is true; only a per-class axis can see the incidental emission, which is ' +
+    'the real hazard. Phase 42.1 wave 4 flags these rows ' +
+    'emitted-only-via-duplicate so they are never counted plainly effective. ' +
+    'Tracked as a deferred item, not resolved here.',
 }
 
 export type ContentBoundaryViolation = {
