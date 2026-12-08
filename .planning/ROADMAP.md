@@ -3040,9 +3040,10 @@ entry, plus the architectural prerequisite Phase 42's light-mode gate uncovered.
 **Goal:** Carry d9's palette from the Writer's Room to the rest of the app — and make the tokens
 themable first, because today they cannot be.
 
-**Plans: PLANNED IN CHUNKS. 3 of 4 chunks written (waves 0, 1 and 2).** A single-shot pass over the
-whole phase stalled, so scope is deliberately tight per chunk. The remaining chunk covers the proof
-and inventory gate, and cleanup.
+**Plans: PLANNED IN CHUNKS. 5 plans written across 3 of 4 chunks (waves 0 through 4).** A
+single-shot pass over the whole phase stalled, so scope is deliberately tight per chunk. The
+remaining chunk covers cleanup: the `.d9-room` deletion, D-11's waveform reconciliation, and the
+three unclaimed room components.
 
 Plans:
 
@@ -3060,6 +3061,22 @@ Plans:
   identical and every compiled expression changed. The `color-mix` hairline becomes parseable, so a
   slash modifier on it emits a rule for the first time. No colour value written, no key renamed, no
   root declaration repointed.
+- [ ] 42.1-04-PLAN.md — wave 3. Finish D-9's proof: the provisional artist-light seam as a test
+  fixture rather than a toggle, with its values recorded in a module that survives the cleanup
+  chunk; five route policies — artist dark, buyer light, buyer dark, admin dark, admin light —
+  each resolved in its own document with a ten-pair inequality matrix and a root sentinel proving
+  neither shipped light default moves; and status values measured after compositing over their
+  resolved panels in WCAG relative luminance over linearised sRGB, with Phase 42's BT.709 luma
+  kept only as a discriminator. The people accent sits at a 1.002:1 ratio against pass green, so
+  every production pairing of them must carry a non-colour cue. Touches no file under `app/` or
+  `components/`.
+- [ ] 42.1-05-PLAN.md — wave 4. The token inventory on the ruling's model: Source, Reachability and
+  Compilation recorded as separate axes with Effectiveness derived, so a rendered component whose
+  CSS is absent reads as a broken rendered consumer. Production-reachable and not emitted FAILS;
+  an unknown production candidate fails closed. Built on the shipped content-boundary and
+  compiled-output guards, with the gate proved by two reconstructions of real defects from real
+  files. Every historical count is reproducible from a committed named filter — no count enters an
+  acceptance criterion.
 
 ---
 
