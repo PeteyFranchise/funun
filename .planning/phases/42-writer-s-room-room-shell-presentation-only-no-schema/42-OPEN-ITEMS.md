@@ -334,3 +334,29 @@ them in the same slice if the faces change.
 do not exist; `font-d9serif` is applied in exactly one place (`WorkHeader`'s title,
 by 42-24) and renders in the system stack. Nothing is broken, and nothing waits on
 it. Phase 42.1 owns the token conversion and is the natural home.
+
+## 12. CORRECTION to item 9 — the gradient retirement held completely
+
+**2026-12-08.** Item 9 records *"one `bg-grad` survives, in `CopyLyricMenu.tsx`."*
+**That is wrong, and it was my error.**
+
+`components/catalogue/CopyLyricMenu.tsx:22` is a **comment** — it explains that the
+control deliberately does **not** spend the pad's gradient budget:
+
+> *"Reserves NO gradient here — this pad's single `bg-grad` budget … is not spent on
+> this control; it stays a plain bordered button."*
+
+`CopyLyricMenu.test.tsx:60` already asserts the rendered markup contains none.
+
+**The enumeration that produced item 9 counted comment text as a usage.** It used a
+raw-text match over whole files. That is the same mistake item 9 itself criticised
+42-26 for making at the directory level, repeated an hour later at the comment
+level — by the person writing the criticism.
+
+**So open item 8's question is fully closed, not partly:** zero `bg-grad` and zero
+`bg-gradient-*` in the room's reachable set, in code. The gradient retirement held.
+
+**The method correction worth keeping:** strip comments before counting, or the
+count measures documentation. Phase 42's own `migration-261` text lock already does
+this — `stripComments()` exists precisely so *"explanatory prose can't produce a
+false pass or a false fail."* The tool was in the repository and went unused.
