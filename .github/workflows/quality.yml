@@ -20,7 +20,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # 22, not 20. Node 20 is EOL, and Phase 42.1's sentinel proof needs
+          # jsdom 31 to substitute var() inside getComputedStyle -- jsdom 26
+          # through 30 return the unsubstituted string, which would make that
+          # test pass while proving nothing. jsdom 31 declares Node >= 22.22.2.
+          # Bumping here settles it rather than relying on the undeclared
+          # behaviour of jsdom 31 on Node 20.
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Verify security migration package

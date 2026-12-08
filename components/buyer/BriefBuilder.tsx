@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { FNBL_CSS } from '@/components/buyer/fnbl-theme'
 import {
   BRIEF_MOODS as MOODS,
   BRIEF_GENRES as GENRES,
@@ -138,9 +137,14 @@ export function BriefBuilder({ onClose, canSend = false }: { onClose?: () => voi
     }
   }
 
+  // `bb` only -- NOT `fnbl`. This renders solely from app/sync/brief/page.tsx,
+  // inside app/sync/layout.tsx's themed `.fnbl` wrapper. Declaring `.fnbl` again
+  // opened a nested scope with no data-theme, resetting it to the light defaults
+  // and producing a white island for a dark-mode buyer. The layout injects
+  // FNBL_CSS; BB_CSS is this component's own and stays.
   return (
-    <div className="fnbl bb">
-      <style>{`${FNBL_CSS}${BB_CSS}`}</style>
+    <div className="bb">
+      <style>{BB_CSS}</style>
 
       <div className="bb-head">
         <div>
