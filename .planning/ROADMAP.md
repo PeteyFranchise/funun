@@ -3040,6 +3040,21 @@ entry, plus the architectural prerequisite Phase 42's light-mode gate uncovered.
 **Goal:** Carry d9's palette from the Writer's Room to the rest of the app — and make the tokens
 themable first, because today they cannot be.
 
+**Plans: PLANNED IN CHUNKS. 2 of 4 chunks written (waves 0 and 1).** A single-shot pass over the
+whole phase stalled, so scope is deliberately tight per chunk. Later chunks cover the d9 wiring, the
+proof and inventory gate, and cleanup.
+
+Plans:
+
+- [ ] 42.1-01-PLAN.md — wave 0. Settle the verification mechanism: jsdom 31, the runtime floor guard
+  read from jsdom's own engines range, the capability probe that catches a silent downgrade, the real
+  compiled stylesheet, and D-9's sentinel demonstrated failing for the right reason. Writes no token
+  and changes no colour.
+- [ ] 42.1-02-PLAN.md — wave 1. Define the canonical contract: `.fncon`'s role vocabulary at `:root`
+  as channel triplets plus derived whole colours, the namespaced `theme-*` Tailwind bridge with the
+  legacy `ink` key frozen at black, and the per-token declare-versus-consume table across seven
+  scoped policies. No consumers migrated, no rendered colour changed.
+
 ---
 
 #### THE PREREQUISITE, and it blocks the rest: d9 tokens are not themable
