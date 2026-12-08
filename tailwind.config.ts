@@ -32,8 +32,14 @@ const config: Config = {
         //    are new names rather than an override of the existing keys.
         // 3. Phase 42.1 converts the theme to the `rgb(var(--x) /
         //    <alpha-value>)` channel-triplet form, because 356 existing
-        //    slash-opacity usages across app/, components/ and lib/
-        //    depend on it; these d9 literals are not yet in that form.
+        //    slash-opacity usages across app/ and components/ depend on
+        //    it; these d9 literals are not yet in that form. `lib/` is
+        //    outside this config's `content` glob below, so any
+        //    slash-opacity (or other Tailwind) class literal written in
+        //    `lib/` never compiles regardless of this conversion — see
+        //    the 2026-12-08 Playbook markdown-components fix, which moved
+        //    the one `lib/` file that rendered JSX with Tailwind classes
+        //    into `components/` rather than widening this glob.
         // 4. Accepted consequence (see
         //    .planning/deliberations/2026-12-05-d9-becomes-the-app-palette.md):
         //    between 42 and 42.1 the Writer's Room looks like d9 and the
