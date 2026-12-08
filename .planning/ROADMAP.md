@@ -3040,10 +3040,11 @@ entry, plus the architectural prerequisite Phase 42's light-mode gate uncovered.
 **Goal:** Carry d9's palette from the Writer's Room to the rest of the app — and make the tokens
 themable first, because today they cannot be.
 
-**Plans: PLANNED IN CHUNKS. 5 plans written across 3 of 4 chunks (waves 0 through 4).** A
-single-shot pass over the whole phase stalled, so scope is deliberately tight per chunk. The
-remaining chunk covers cleanup: the `.d9-room` deletion, D-11's waveform reconciliation, and the
-three unclaimed room components.
+**Plans: 7 plans across 7 waves, written in 4 chunks. Planning COMPLETE.** A single-shot pass
+over the whole phase stalled, so scope was deliberately tight per chunk. The cleanup chunk split
+into two plans because the deletion and D-11's visible colour change overlap on
+`tailwind.config.ts` and must not share a wave — and because a PR that deletes dead CSS and
+changes a rendered colour in one breath makes the colour change unreviewable.
 
 Plans:
 
@@ -3077,6 +3078,25 @@ Plans:
   compiled-output guards, with the gate proved by two reconstructions of real defects from real
   files. Every historical count is reproducible from a committed named filter — no count enters an
   acceptance criterion.
+- [ ] 42.1-06-PLAN.md — wave 5. Delete the dead d9 ownership per D-8: the room wrapper, both its
+  rules, all eleven zero-consumer custom properties and the two zero-consumer radius keys. Pure
+  subtraction, so the proof is the burden — the absence enumerator is shown returning non-empty for
+  a name that does have consumers, the compiled artifact is diffed before against after for a
+  one-rule delta with layer siblings as positive controls, and every class in the Wave 2 colour
+  baseline is re-resolved identical. The provisional light values move into the contract document
+  before the deletion. The source-text lock that asserted the block is deleted and its one
+  surviving claim — the legacy `:root` declarations are frozen until 42.2 repoints them — is
+  relocated under a true name with drift and truncation must-fail partners. Closes the room's two
+  scope questions in writing: the three unclaimed components stay for 42.2 under D-7, and the two
+  shared components get a mechanism decision routed rather than a recolour.
+- [ ] 42.1-07-PLAN.md — wave 6. D-11's waveform, the phase's one deliberate visible change. The
+  unreached part of a waveform becomes a named role over the canonical ink step at the owner's
+  decided alpha, with no new custom property because it would have zero consumers. **Four
+  implementations, not three** — `VersionComparisonPanel.tsx:446` is a fourth site absent from
+  D-11's corrected table, found by enumerating rather than by listing — so two sites move to the
+  decision and the one that already agreed is proved measurably unmoved against the committed
+  baseline. The flat rest-state bars stay untouched at their own value. A committed consumer
+  allowlist with a must-fail partner means a fifth divergence fails a test.
 
 ---
 
