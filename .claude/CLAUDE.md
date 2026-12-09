@@ -465,6 +465,7 @@ runs** (`.github/workflows/quality.yml`). Anything less is not a green build:
 
 ```bash
 npm run security:migrations:verify
+npm run verify:token-contract # standalone Node program (D-9 sentinel proof), runs outside Jest
 npm run typecheck:strict     # not just `tsc --noEmit` — adds noUnusedLocals/noUnusedParameters
 npm run lint                 # --max-warnings=0, so ANY warning fails the build
 npm test -- --runInBand

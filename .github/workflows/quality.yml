@@ -31,6 +31,15 @@ jobs:
       - run: npm ci
       - name: Verify security migration package
         run: npm run security:migrations:verify
+      # Standalone Node verification program for D-9's sentinel proof
+      # (42.1-01, AMENDED 2026-12-08). Runs through Node's normal module
+      # loader, never through Jest -- jsdom 31's ESM dependency graph
+      # cannot load under Jest's CJS transform without destabilizing
+      # unrelated suites (CODEX-RESPONSE-261208-harness-blocker.md). Placed
+      # here: after the first security verification step, before the main
+      # Jest run, per that ruling.
+      - name: Verify token contract (D-9 sentinel proof, standalone Node)
+        run: npm run verify:token-contract
       - run: npm run typecheck:strict
       - run: npm run lint
       - run: npm test -- --runInBand
