@@ -80,7 +80,8 @@ async function main() {
     computedProperty,
   } = computedStyleModule
 
-  const { compileRealStylesheet, compileSlashOpacityTruthTable, cssClassSelector, assertNonEmptyCompiledOutput } = compiledSelectorsModule
+  const { compileRealStylesheet, compileSlashOpacityTruthTable, cssClassSelector, assertNonEmptyCompiledOutput, compileStylesheet, emitsSlashVariant } =
+    compiledSelectorsModule
 
   console.log('── Group A: runtime floor guard ──────────────────────────────')
 
@@ -211,56 +212,214 @@ async function main() {
     assert.deepStrictEqual(offenders, [], `the .d9-room wrapper is applied somewhere it should not be (D-8 expects zero): ${offenders.join(', ')}`)
   })
 
-  console.log('\n── Group D: the sentinel seam (D-9), against the real compiled stylesheet ──')
+  console.log('\n── Group D: the sentinel seam (D-9) — WIRED (42.1-03), against the real compiled stylesheet ──')
+  // FLIPPED by 42.1-03 (Task 3) from Wave 0's island characterization. Wave
+  // 0 committed this group's header naming the plan that flips it; this is
+  // that plan. Each arm below is named for its OWN predicate, not for "the
+  // seam is wired" — the research pitfall this plan's header warns about
+  // by name.
 
-  const sentinelHtml = '<div style="--d9-sf: 1 2 3"><div class="bg-d9sf" id="sentinel"></div></div>'
-  const badNameHtml = '<div style="--not-a-real-token-name: 9 9 9"><div class="bg-d9sf" id="badname"></div></div>'
-  const unrelatedHtml = '<div id="unrelated" class="bg-d9ac"></div>'
+  const panelSentinelHtml = '<div style="--panel-rgb: 1 2 3"><div class="bg-d9sf" id="sentinel"></div></div>'
+  const legacyNameHtml = '<div style="--d9-sf: 9 9 9"><div class="bg-d9sf" id="legacyname"></div></div>'
+  const hexSentinelHtml = '<div style="--panel-rgb: #010203"><div class="bg-d9sf" id="hexsentinel"></div></div>'
+  const noSentinelHtml = '<div class="bg-d9sf" id="plain"></div>'
+  const unrelatedUnderSentinelHtml = '<div style="--panel-rgb: 1 2 3"><div class="bg-d9ac" id="unrelated"></div></div>'
 
-  await check('RED ARM EVIDENCE — run once in its POSITIVE form: an ancestor sentinel on --d9-sf must NOT yet reach bg-d9sf (captured verbatim for the summary)', () => {
-    const window = createStyleDocument(realCss, sentinelHtml)
+  await check('a canonical --panel-rgb sentinel on an ancestor NOW reaches bg-d9sf\'s computed background (this is the seam D-9 exists to prove; impossible before this wave)', () => {
+    const window = createStyleDocument(realCss, panelSentinelHtml)
     const computed = computedProperty(window, '#sentinel', 'backgroundColor')
-    try {
-      assert.strictEqual(computed, 'rgb(1, 2, 3)', 'D-9 sentinel arm, run positive: this is expected to throw today')
-      throw new Error('UNEXPECTED: the sentinel arm already passes. The d9 tokens are no longer literal hex — re-check tailwind.config.ts before trusting this verifier.')
-    } catch (err) {
-      if (err instanceof assert.AssertionError) {
-        console.log('         Captured RED (expected, today\'s true state):')
-        console.log(`         ${String(err).split('\n').join('\n         ')}`)
-        return // this IS the expected outcome — the check passes by observing the red arm
-      }
-      throw err
-    }
+    assert.strictEqual(computed, 'rgb(1, 2, 3)')
   })
 
-  await check('CHARACTERIZATION (committed, true today): bg-d9sf computed value IS the literal palette colour, unmoved by an ancestor sentinel on --d9-sf — flips when a future plan wires d9sf to a canonical variable', () => {
-    const window = createStyleDocument(realCss, sentinelHtml)
-    const computed = computedProperty(window, '#sentinel', 'backgroundColor')
+  await check('bg-d9sf\'s computed background with no sentinel still equals the pre-edit palette colour — the colour did not move, it now arrives through --panel-rgb', () => {
+    const window = createStyleDocument(realCss, noSentinelHtml)
+    const computed = computedProperty(window, '#plain', 'backgroundColor')
     assert.strictEqual(computed, 'rgb(26, 24, 21)')
   })
 
-  await check('bad-name control: overriding an undeclared plausible variable name does not move bg-d9sf\'s computed value', () => {
-    const window = createStyleDocument(realCss, badNameHtml)
-    const computed = computedProperty(window, '#badname', 'backgroundColor')
+  await check('legacy-name control: overriding the RETIRED .d9-room variable name --d9-sf does not move bg-d9sf — it is genuinely no longer consumed, not merely absent by coincidence', () => {
+    const window = createStyleDocument(realCss, legacyNameHtml)
+    const computed = computedProperty(window, '#legacyname', 'backgroundColor')
     assert.strictEqual(computed, 'rgb(26, 24, 21)')
   })
 
-  await check('an unrelated token (bg-d9ac) in the same document is unaffected — proves the harness did not collapse everything to one value', () => {
-    const window = createStyleDocument(realCss, unrelatedHtml)
+  await check('a hex sentinel where --panel-rgb needs a channel triplet is silently invalid, not a near-miss pass (the trap D-9 names: an absence-of-old-hex check alone would be satisfied by this too)', () => {
+    const window = createStyleDocument(realCss, hexSentinelHtml)
+    const computed = computedProperty(window, '#hexsentinel', 'backgroundColor')
+    assert.strictEqual(computed, 'rgba(0, 0, 0, 0)')
+  })
+
+  await check('an unrelated canonical triplet (bg-d9ac / --doing-rgb) under the SAME panel sentinel is unaffected — proves the harness did not collapse everything to one value', () => {
+    const window = createStyleDocument(realCss, unrelatedUnderSentinelHtml)
     const computed = computedProperty(window, '#unrelated', 'backgroundColor')
     assert.strictEqual(computed, 'rgb(255, 154, 60)')
   })
 
-  await check('permanent must-fail partner: with the .bg-d9sf rule stripped from the stylesheet, the characterization check itself fails', () => {
+  await check('permanent must-fail partner: with the .bg-d9sf rule stripped from the stylesheet, the no-sentinel characterization check itself fails', () => {
     const brokenCss = realCss.replace(/\.bg-d9sf\s*\{[^}]*\}/, '')
     assert.notStrictEqual(brokenCss, realCss, 'sanity: the removal must actually change the stylesheet')
-    const window = createStyleDocument(brokenCss, sentinelHtml)
-    const computed = computedProperty(window, '#sentinel', 'backgroundColor')
+    const window = createStyleDocument(brokenCss, noSentinelHtml)
+    const computed = computedProperty(window, '#plain', 'backgroundColor')
     assert.throws(
       () => assert.strictEqual(computed, 'rgb(26, 24, 21)'),
       assert.AssertionError,
       'the characterization check must be able to fail when the rule it depends on is gone — a check that has only ever passed is not proof of anything'
     )
+  })
+
+  await check('the d9hair slash modifier now emits a rule where it previously emitted none, AND zero tracked files under app/ or components/ write that form — a prospective hazard closed with no rendered change', async () => {
+    const d9HairValue = 'rgb(var(--ink-rgb) / 0.11)'
+    const result = await emitsSlashVariant(d9HairValue, 'd9hair')
+    assert.strictEqual(result.baseEmits, true)
+    assert.strictEqual(result.slashEmits, true, 'd9hair must now be able to take a /NN modifier — it could not under the pre-edit color-mix() form')
+    const legacyResult = await emitsSlashVariant('color-mix(in srgb, #ece6da 11%, transparent)', 'd9hair_legacy_form')
+    assert.strictEqual(legacyResult.slashEmits, false, 'sanity: the PRE-edit color-mix() form must still be unable to take a slash modifier, or this is not actually closing a hazard')
+    const offenders: string[] = []
+    const searchRoots = ['app', 'components']
+    const walk = (dir: string) => {
+      let entries: string[]
+      try {
+        entries = readdirSync(dir)
+      } catch {
+        return
+      }
+      for (const entry of entries) {
+        if (entry === 'node_modules' || entry === '.next') continue
+        const full = path.join(dir, entry)
+        const st = statSync(full)
+        if (st.isDirectory()) walk(full)
+        else if (st.isFile() && /\.(ts|tsx)$/.test(full)) {
+          const content = stripComments(readFileSync(full, 'utf8'))
+          if (/d9hair\/(?:\[[0-9.]+\]|[0-9.]+)/.test(content)) offenders.push(full)
+        }
+      }
+    }
+    for (const root of searchRoots) walk(path.join(process.cwd(), root))
+    assert.deepStrictEqual(offenders, [], `zero source files are expected to write a d9hair slash modifier today (search space: tracked .ts/.tsx under app/, components/): ${offenders.join(', ')}`)
+  })
+
+  console.log('\n── Group F: the d9 census, resolved through the real post-edit cascade (42.1-03) ──')
+
+  const { enumerateD9Classes, syntheticRawHtmlFor } = await import('../lib/tailwind-guard/d9-census')
+  const { resolveCensusColours, tuplesEqual, extractColourExpression } = await import(
+    '../lib/tailwind-guard/d9-colour-resolve'
+  )
+  const realTailwindConfig = (await import('../tailwind.config')).default
+  const globalsCssPath = path.join(process.cwd(), 'app/globals.css')
+  const globalsCssSource = readFileSync(globalsCssPath, 'utf8')
+
+  const census = enumerateD9Classes()
+  const classNames = census.map(c => c.className)
+  const baselinePath = path.join(process.cwd(), '.planning/baselines/d9-computed-colour.json')
+  const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as Array<{
+    className: string
+    declaredExpression: string | null
+    computed: string | null
+    tuple: { r: number; g: number; b: number; a: number } | null
+  }>
+  const baselineByClass = new Map(baseline.map(b => [b.className, b]))
+
+  function syntheticConfigFor(config: typeof realTailwindConfig, classes: readonly string[]) {
+    return {
+      ...(config as object),
+      content: [{ raw: syntheticRawHtmlFor(classes.map(c => ({ className: c }))), extension: 'html' }],
+    }
+  }
+
+  const postEditSyntheticCss = await compileStylesheet(
+    globalsCssSource,
+    syntheticConfigFor(realTailwindConfig, classNames) as never,
+    'verify-token-contract: Group F synthetic census compile'
+  )
+  const postEditResolved = resolveCensusColours(classNames, postEditSyntheticCss)
+
+  await check('non-vacuity: the baseline entry count equals the census size before any equality claim is made', () => {
+    assert.strictEqual(baseline.length, census.length, 'the committed baseline and the live census must cover the identical population')
+  })
+
+  await check('every census class\'s colour is unchanged: the resolved tuple deep-equals its committed pre-edit baseline tuple', () => {
+    const mismatches: string[] = []
+    for (const entry of postEditResolved) {
+      const base = baselineByClass.get(entry.className)
+      if (!base) {
+        mismatches.push(`${entry.className}: no baseline entry`)
+        continue
+      }
+      if (!tuplesEqual(entry.tuple, base.tuple)) {
+        mismatches.push(`${entry.className}: baseline=${JSON.stringify(base.tuple)} post-edit=${JSON.stringify(entry.tuple)}`)
+      }
+    }
+    assert.deepStrictEqual(mismatches, [])
+  })
+
+  await check('every census class\'s compiled value EXPRESSION changed (the pairing: equality alone passes over a no-op, difference alone passes over a break)', () => {
+    const unchanged: string[] = []
+    for (const entry of postEditResolved) {
+      const base = baselineByClass.get(entry.className)
+      if (base && base.declaredExpression === entry.declaredExpression) {
+        unchanged.push(`${entry.className}: ${entry.declaredExpression}`)
+      }
+    }
+    assert.deepStrictEqual(unchanged, [], 'every census class\'s expression must differ from its pre-edit baseline — identical expressions mean this wave changed nothing')
+  })
+
+  await check('removing the canonical :root triplets breaks the colours (must-fail partner — separates "same colour" from "same colour through a variable")', async () => {
+    const strippedGlobalsCss = globalsCssSource.replace(
+      /--ground-rgb:[^;]+;[\s\S]*?--danger-fg-rgb:[^;]+;/,
+      '/* canonical triplets removed for this must-fail arm */'
+    )
+    assert.notStrictEqual(strippedGlobalsCss, globalsCssSource, 'sanity: the strip must actually remove the triplet block')
+    const strippedCss = await compileStylesheet(
+      strippedGlobalsCss,
+      syntheticConfigFor(realTailwindConfig, ['bg-d9sf']) as never,
+      'verify-token-contract: Group F triplets-removed must-fail arm'
+    )
+    const [resolved] = resolveCensusColours(['bg-d9sf'], strippedCss)
+    const base = baselineByClass.get('bg-d9sf')
+    assert.ok(base, 'sanity: bg-d9sf must have a baseline entry')
+    assert.throws(
+      () => assert.ok(tuplesEqual(resolved.tuple, base!.tuple), 'with the triplets removed, bg-d9sf must NOT still resolve to its baseline colour'),
+      assert.AssertionError
+    )
+  })
+
+  await check('a mis-pointed key is named: a config in which d9sf reads --ground-rgb instead of --panel-rgb reports a mismatch for exactly bg-d9sf and not for bg-d9bg (must-fail partner)', async () => {
+    const misPointedConfig = {
+      ...(realTailwindConfig as object),
+      theme: {
+        extend: {
+          ...(realTailwindConfig.theme?.extend ?? {}),
+          colors: {
+            ...(realTailwindConfig.theme?.extend?.colors as Record<string, string>),
+            d9sf: 'rgb(var(--ground-rgb) / <alpha-value>)', // deliberately wrong: should be --panel-rgb
+          },
+        },
+      },
+      content: [{ raw: syntheticRawHtmlFor([{ className: 'bg-d9sf' }, { className: 'bg-d9bg' }]), extension: 'html' }],
+    }
+    const misPointedCss = await compileStylesheet(globalsCssSource, misPointedConfig as never, 'verify-token-contract: Group F mis-pointed-key arm')
+    const resolved = resolveCensusColours(['bg-d9sf', 'bg-d9bg'], misPointedCss)
+    const sf = resolved.find(r => r.className === 'bg-d9sf')!
+    const bg = resolved.find(r => r.className === 'bg-d9bg')!
+    const sfBase = baselineByClass.get('bg-d9sf')!
+    const bgBase = baselineByClass.get('bg-d9bg')!
+    assert.ok(!tuplesEqual(sf.tuple, sfBase.tuple), 'the mis-pointed bg-d9sf must mismatch its baseline')
+    assert.ok(tuplesEqual(bg.tuple, bgBase.tuple), 'bg-d9bg, which was not mis-pointed, must still match its baseline — the comparator must name only the broken class')
+  })
+
+  await check('the resolver discriminates: handed an expression naming an UNDECLARED custom property, the comparator reports a mismatch rather than a false pass (must-fail partner)', () => {
+    const bogusCss = '.bg-d9sf{background-color: rgb(var(--not-a-real-token-name) / 1);}'
+    const bogus = resolveCensusColours(['bg-d9sf'], bogusCss)
+    assert.ok(extractColourExpression(bogusCss, 'bg-d9sf'), 'sanity: the expression itself must have been extracted')
+    // An undeclared custom property resolves to jsdom's fully-transparent
+    // default (research's own hex-sentinel trap: this is a CONFIDENT-looking
+    // value, not a null). The guard against that trap is not a null check —
+    // it is that this resolved value does not equal the real baseline, so
+    // the equality comparator correctly reports a mismatch rather than a
+    // vacuous pass.
+    assert.strictEqual(bogus[0].computed, 'rgba(0, 0, 0, 0)')
+    const sfBase = baselineByClass.get('bg-d9sf')!
+    assert.strictEqual(tuplesEqual(bogus[0].tuple, sfBase.tuple), false, 'the undeclared-variable resolution must not be mistaken for the real panel colour')
   })
 
   console.log('\n── Group E: slash-opacity emission predicate, six forms compiled in one run ──')
