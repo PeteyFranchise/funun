@@ -14,6 +14,7 @@
     "db:push": "supabase db push",
     "security:migrations:verify": "node scripts/verify-beta-security-migrations.mjs",
     "verify:token-contract": "tsx scripts/verify-token-contract.ts",
+    "tokens:inventory": "tsx scripts/token-inventory.ts",
     "audit:gate": "tsx scripts/audit-gate.ts",
     "break-glass": "tsx scripts/break-glass.ts",
     "marketing:assets": "tsx scripts/marketing-assets.ts",

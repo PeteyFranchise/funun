@@ -1,0 +1,1370 @@
+{
+  "generatedAt": "2026-12-10T16:37:07.771Z",
+  "candidateCount": 93,
+  "definitionsCount": 59,
+  "aliasesCount": 8,
+  "bracketDiscriminator": {
+    "awareCount": 68,
+    "naiveCount": 59,
+    "difference": [
+      "bg-d9ac/[.04]",
+      "bg-d9ac/[.05]",
+      "bg-d9ac2/[.08]",
+      "bg-d9ac2/[.13]",
+      "bg-d9ac2/[0.08]",
+      "bg-d9ink/[.04]",
+      "bg-d9ink/[.06]",
+      "bg-d9mu/[0.45]",
+      "border-d9ac2/[0.18]"
+    ]
+  },
+  "tokens": {
+    "accent-d9ac": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "accent-d9ac2": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "accent-d9ink": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-[#34D3990F]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-[#60A5FA0F]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-[#F59E0B0F]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-[#FB71850F]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 10,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac/[.04]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac/[.05]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac/10": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 5,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac/60": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac/80": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 4,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac2": {
+      "source": "tailwind-utility",
+      "reachability": "test-only",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "test-only-emitted",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac2/[.08]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac2/[.13]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac2/[0.08]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac2/10": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac2/15": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 5,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac2/20": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac2/25": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac2/35": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ac2/45": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9bg": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 11,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9bg/30": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9bg/40": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9bg/50": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9bg/80": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 3,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9hair": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ink": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 21,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ink/[.04]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 3,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ink/[.06]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 4,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ink/10": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 6,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ink/5": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ink/60": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9ink/80": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9mu": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9mu/[0.45]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9mu/10": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9mu/20": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 4,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9mu/35": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9mu/50": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9sf": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 33,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9sf/40": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9sf/55": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9sf/60": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 3,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-d9sf/70": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "bg-white/5": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "block": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "border-[#34D399]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-[#60A5FA]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-[#F59E0B]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-[#FB7185]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 7,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac/25": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac/30": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac/40": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac/50": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac/60": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac2": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac2/[0.18]": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac2/30": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac2/40": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac2/50": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 3,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ac2/70": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9hair": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 33,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ink": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 18,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ink/40": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9ink/60": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-d9sf": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "border-white/10": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "decoration-d9ink/40": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "focus:border-white/30": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "font-medium": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "outline-none": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "placeholder-white/30": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "px-3": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "py-2": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "ring-d9ac2/30": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": false
+    },
+    "rounded-lg": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "text-d9ac": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 8,
+      "emittedOnlyViaDuplicate": false
+    },
+    "text-d9ac2": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 21,
+      "emittedOnlyViaDuplicate": false
+    },
+    "text-d9bg": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 23,
+      "emittedOnlyViaDuplicate": false
+    },
+    "text-d9ink": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 35,
+      "emittedOnlyViaDuplicate": false
+    },
+    "text-d9mu": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 37,
+      "emittedOnlyViaDuplicate": false
+    },
+    "text-d9mu/60": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 2,
+      "emittedOnlyViaDuplicate": false
+    },
+    "text-sm": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "text-white": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "text-white/40": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "text-xs": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "tracking-wide": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "uppercase": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    },
+    "w-full": {
+      "source": "tailwind-utility",
+      "reachability": "rendered-production",
+      "compilation": "emitted",
+      "effectiveness": {
+        "label": "effective",
+        "failing": false
+      },
+      "fileCount": 1,
+      "emittedOnlyViaDuplicate": true
+    }
+  },
+  "definitions": {
+    "--border-2-rgb": {
+      "value": "255 255 255",
+      "group": "color",
+      "isAlias": false
+    },
+    "--border-rgb": {
+      "value": "255 255 255",
+      "group": "color",
+      "isAlias": false
+    },
+    "--danger-fg-rgb": {
+      "value": "249 168 192",
+      "group": "color",
+      "isAlias": false
+    },
+    "--danger-rgb": {
+      "value": "244 63 94",
+      "group": "color",
+      "isAlias": false
+    },
+    "--doing-rgb": {
+      "value": "255 154 60",
+      "group": "color",
+      "isAlias": false
+    },
+    "--earnings-rgb": {
+      "value": "45 212 191",
+      "group": "color",
+      "isAlias": false
+    },
+    "--ground-rgb": {
+      "value": "14 13 11",
+      "group": "color",
+      "isAlias": false
+    },
+    "--ink-2-rgb": {
+      "value": "138 130 115",
+      "group": "color",
+      "isAlias": false
+    },
+    "--ink-3-rgb": {
+      "value": "139 139 151",
+      "group": "color",
+      "isAlias": false
+    },
+    "--ink-rgb": {
+      "value": "236 230 218",
+      "group": "color",
+      "isAlias": false
+    },
+    "--panel-2-rgb": {
+      "value": "22 22 24",
+      "group": "color",
+      "isAlias": false
+    },
+    "--panel-rgb": {
+      "value": "26 24 21",
+      "group": "color",
+      "isAlias": false
+    },
+    "--people-rgb": {
+      "value": "60 200 255",
+      "group": "color",
+      "isAlias": false
+    },
+    "--success-rgb": {
+      "value": "52 211 153",
+      "group": "color",
+      "isAlias": false
+    },
+    "--warning-rgb": {
+      "value": "251 191 36",
+      "group": "color",
+      "isAlias": false
+    },
+    "brandfuchsia": {
+      "value": "#D946EF",
+      "group": "color",
+      "isAlias": false
+    },
+    "brandindigo": {
+      "value": "#818CF8",
+      "group": "color",
+      "isAlias": false
+    },
+    "card": {
+      "value": "18px",
+      "group": "radius",
+      "isAlias": false
+    },
+    "card2": {
+      "value": "#161618",
+      "group": "color",
+      "isAlias": false
+    },
+    "d9ac": {
+      "value": "rgb(var(--doing-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": true
+    },
+    "d9ac2": {
+      "value": "rgb(var(--people-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": true
+    },
+    "d9bg": {
+      "value": "rgb(var(--ground-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": true
+    },
+    "d9hair": {
+      "value": "rgb(var(--ink-rgb) / 0.11)",
+      "group": "color",
+      "isAlias": true
+    },
+    "d9ink": {
+      "value": "rgb(var(--ink-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": true
+    },
+    "d9mu": {
+      "value": "rgb(var(--ink-2-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": true
+    },
+    "d9r": {
+      "value": "22px",
+      "group": "radius",
+      "isAlias": false
+    },
+    "d9sans": {
+      "value": "var(--font-d9-sans), -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif",
+      "group": "font",
+      "isAlias": false
+    },
+    "d9serif": {
+      "value": "var(--font-d9-serif), Georgia, serif",
+      "group": "font",
+      "isAlias": false
+    },
+    "d9sf": {
+      "value": "rgb(var(--panel-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": true
+    },
+    "d9sq": {
+      "value": "4px",
+      "group": "radius",
+      "isAlias": false
+    },
+    "hair": {
+      "value": "rgba(255,255,255,.08)",
+      "group": "color",
+      "isAlias": false
+    },
+    "hairstrong": {
+      "value": "rgba(255,255,255,.16)",
+      "group": "color",
+      "isAlias": false
+    },
+    "ink": {
+      "value": "#000000",
+      "group": "color",
+      "isAlias": false
+    },
+    "lav": {
+      "value": "#d4d4d8",
+      "group": "color",
+      "isAlias": false
+    },
+    "lavdim": {
+      "value": "#8b8b97",
+      "group": "color",
+      "isAlias": false
+    },
+    "money": {
+      "value": "#F59E0B",
+      "group": "color",
+      "isAlias": false
+    },
+    "money2": {
+      "value": "#F4C77B",
+      "group": "color",
+      "isAlias": false
+    },
+    "sans": {
+      "value": "var(--font-sans), var(--font-sans-latin-ext), var(--font-sans-vietnamese), var(--font-sans-greek), var(--font-sans-greek-ext), var(--font-sans-cyrillic), var(--font-sans-cyrillic-ext), system-ui, sans-serif",
+      "group": "font",
+      "isAlias": false
+    },
+    "theme-border-2": {
+      "value": "rgb(var(--border-2-rgb) / 0.16)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-danger-bg": {
+      "value": "rgb(var(--danger-rgb) / 0.1)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-danger-fg": {
+      "value": "rgb(var(--danger-fg-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-danger-line": {
+      "value": "rgb(var(--danger-rgb) / 0.3)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-doing": {
+      "value": "rgb(var(--doing-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-earnings": {
+      "value": "rgb(var(--earnings-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-ground": {
+      "value": "rgb(var(--ground-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-ink": {
+      "value": "rgb(var(--ink-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-ink-2": {
+      "value": "rgb(var(--ink-2-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-ink-3": {
+      "value": "rgb(var(--ink-3-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-panel": {
+      "value": "rgb(var(--panel-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-panel-2": {
+      "value": "rgb(var(--panel-2-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-people": {
+      "value": "rgb(var(--people-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-success-bg": {
+      "value": "rgb(var(--success-rgb) / 0.11)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-success-fg": {
+      "value": "rgb(var(--success-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-success-line": {
+      "value": "rgb(var(--success-rgb) / 0.3)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-warning-bg": {
+      "value": "rgb(var(--warning-rgb) / 0.11)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-warning-fg": {
+      "value": "rgb(var(--warning-rgb) / <alpha-value>)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-warning-line": {
+      "value": "rgb(var(--warning-rgb) / 0.3)",
+      "group": "color",
+      "isAlias": false
+    },
+    "theme-wave-unplayed": {
+      "value": "rgb(var(--ink-2-rgb) / 0.45)",
+      "group": "color",
+      "isAlias": true
+    }
+  },
+  "figures": {
+    "bare_token_files_app_components": {
+      "value": 48,
+      "filter": "grep -rloE 'd9(bg|sf|ink|mu|ac2|ac|hair)' app components --include='*.ts' --include='*.tsx' | wc -l",
+      "note": "historically cited as 47/48 files; the bare-token-name file filter, production directories only"
+    },
+    "bare_token_occurrences_app_components": {
+      "value": 1520,
+      "filter": "grep -roE 'd9(bg|sf|ink|mu|ac2|ac|hair)' app components --include='*.ts' --include='*.tsx' | wc -l",
+      "note": "historically cited as 1,431 / ~1,541 / 1,527 depending on scan breadth; this filter is the bare-token-name, production-directories-only count"
+    },
+    "utility_shaped_occurrences_app_components": {
+      "value": 1441,
+      "filter": "grep -roE '(bg|text|border|accent|decoration|ring)-d9(bg|sf|ink|mu|ac2|ac|hair)' app components --include='*.ts' --include='*.tsx' | wc -l",
+      "note": "historically cited as 1,441, then 1,444 during this planning pass (drifted again, which is the point) — the utility-prefix-shaped-string restriction"
+    },
+    "all_tracked_files_with_token": {
+      "value": 98,
+      "filter": "git ls-files '*.ts' '*.tsx' '*.md' '*.json' | xargs grep -lE 'd9(bg|sf|ink|mu|ac2|ac|hair)' 2>/dev/null | wc -l",
+      "note": "historically cited as 75 files, then 79 during this planning pass — the all-tracked-files scan that pulls in .planning/. Measured during this wave at a different value again; see the summary for the exact run and the named discrepancy."
+    },
+    "comment_only_lines_app_components": {
+      "value": 68,
+      "filter": "grep -rnoE '.*d9(bg|sf|ink|mu|ac2|ac|hair).*' app components --include='*.ts' --include='*.tsx' | grep -cE '^\\S+:[0-9]+:\\s*(//|\\*|/\\*)'",
+      "note": "historically cited as 37 comment-only lines, out of 1,358 rendered-consumer occurrences / 49 in tests — comments-stripped filter, library directory included. The 1,358/49 split is not reproduced by a single grep filter here; see the summary."
+    },
+    "bracket_aware_vs_naive_d9_classes": {
+      "value": 68,
+      "filter": "lib/tailwind-guard/token-inventory.ts bracketCoverageDiscriminator() — reuses d9-census.ts enumerateD9Classes vs enumerateD9ClassesNaive",
+      "note": "historically cited as 59 (naive) vs 68 (bracket-aware); see inventory.bracketDiscriminator in the baseline body for the live measured pair"
+    }
+  }
+}
