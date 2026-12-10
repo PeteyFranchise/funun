@@ -128,6 +128,27 @@ const config: Config = {
         'theme-danger-fg': 'rgb(var(--danger-fg-rgb) / <alpha-value>)',
         'theme-danger-bg': 'rgb(var(--danger-rgb) / 0.1)',
         'theme-danger-line': 'rgb(var(--danger-rgb) / 0.3)',
+        // theme-wave-unplayed (D-11, plan 07): the part of a waveform you
+        // have not reached yet — not "muted grey at an alpha." It drifted
+        // to two shipped values (35%, 45%) plus a third, written-but-never-
+        // rendered one precisely because it was a bare alpha on d9mu that
+        // nobody read; this name and this one value expression are the
+        // fix. No separate `--wave-unplayed-rgb` triplet exists — the role
+        // ALIASES --ink-2-rgb directly (42.1-TOKEN-CONTRACT.md §1), so the
+        // alpha is written in exactly this one place.
+        //
+        // DECLARES NO NEW CUSTOM PROPERTY FOR THIS ROLE, in terms of
+        // CONSUMER COUNT, not style: a `--wave-unplayed` derived whole
+        // colour already exists in app/globals.css's second :root rule
+        // (Wave 1, 42.1-02, part of the uniform 20-role pattern), but THIS
+        // key never reads it — it reads `--ink-2-rgb` directly, the same
+        // way `theme-success-bg` reads `--success-rgb` directly rather
+        // than `var(--success-bg)`. That :root declaration has zero raw-CSS
+        // consumers today, same as all 20 roles pending 42.2/42.3 surface
+        // absorption (42.1-TOKEN-CONTRACT.md §5) — not a mistake unique to
+        // this role, and not grown by this plan, which adds zero new
+        // `var(--wave-unplayed)` consumers (verified in
+        // __tests__/wave-unplayed-role.test.ts).
         'theme-wave-unplayed': 'rgb(var(--ink-2-rgb) / 0.45)',
       },
       backgroundImage: {
