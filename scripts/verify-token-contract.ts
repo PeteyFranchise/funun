@@ -446,6 +446,277 @@ async function main() {
     assert.strictEqual(nonEmittingCount, 2)
   })
 
+  console.log('\n── Group G: the provisional light seam (42.1-04, Task 1) ──')
+  // DOM-dependent per this wave's AMENDED banner: every arm below resolves
+  // a computed style, so it lives here rather than in
+  // __tests__/token-seam.test.ts. The light triplets are applied in THIS
+  // document, as inline custom properties on an ancestor element — never
+  // by editing app/globals.css, never by recompiling, never by adding a
+  // class to the compiled artifact. realCss (compileRealStylesheet's
+  // unmodified output) is the only stylesheet in play.
+
+  const {
+    LIGHT_SEAM_ROLES: lightSeamRoles,
+    CANONICAL_DARK_TRIPLETS: canonicalDarkTriplets,
+    PROVISIONAL_LIGHT_TRIPLETS: provisionalLightTriplets,
+    lightOverrideStyleAttr,
+    hexOverrideStyleAttr,
+  } = await import('../lib/tailwind-guard/provisional-light')
+
+  // Probes read `rgb(var(--<role>-rgb) / 1)` directly — the SAME single-
+  // level form Tailwind's compiled `bg-d9sf` emits (Group D) — rather than
+  // `var(--<role>)`, root's own two-level derived form
+  // (`--panel: rgb(var(--panel-rgb) / 1)`). Verified live in this session:
+  // jsdom resolves a SINGLE level of var() substitution against an
+  // ancestor override correctly, but does NOT re-resolve the NESTED
+  // var(--panel-rgb) inside root's own `--panel` declaration when
+  // `--panel-rgb` is overridden on an ancestor — `var(--panel)` stays
+  // frozen at root's value regardless of the override. This is a genuine
+  // jsdom 31 limitation, not a defect in the seam: the real browser-facing
+  // mechanism (a Tailwind utility reading the triplet directly) is exactly
+  // the single-level form probed here, which both the capability probe
+  // (Group B) and the sentinel seam (Group D) already proved substitutes
+  // correctly.
+  function roleProbeHtml(styleAttr: string | null, extraDiv?: string): string {
+    const probes = lightSeamRoles.map(role => `<div id="seam-${role}" style="background-color:rgb(var(--${role}-rgb) / 1)"></div>`).join('')
+    const legacy = extraDiv ?? ''
+    if (!styleAttr) return `<div id="seam-wrap">${probes}${legacy}</div>`
+    return `<div id="seam-wrap" style="${styleAttr}">${probes}${legacy}</div>`
+  }
+
+  const darkTupleRgb: Record<string, string> = {}
+  for (const role of lightSeamRoles) {
+    const [r, g, b] = canonicalDarkTriplets[role].split(' ')
+    darkTupleRgb[role] = `rgb(${r}, ${g}, ${b})`
+  }
+  const lightTupleRgb: Record<string, string> = {}
+  for (const role of lightSeamRoles) {
+    const [r, g, b] = provisionalLightTriplets[role].split(' ')
+    lightTupleRgb[role] = `rgb(${r}, ${g}, ${b})`
+  }
+
+  await check('the panel token computes the dark panel with no override (baseline)', () => {
+    const window = createStyleDocument(realCss, roleProbeHtml(null))
+    const computed = computedProperty(window, '#seam-panel', 'backgroundColor')
+    assert.strictEqual(computed, darkTupleRgb.panel)
+  })
+
+  await check('the same probe computes the light panel under the light override, and the ink/doing/people probes likewise move', () => {
+    const window = createStyleDocument(realCss, roleProbeHtml(lightOverrideStyleAttr()))
+    for (const role of ['panel', 'ink', 'doing', 'people'] as const) {
+      const computed = computedProperty(window, `#seam-${role}`, 'backgroundColor')
+      assert.strictEqual(computed, lightTupleRgb[role], `role ${role} did not move to its light value`)
+    }
+  })
+
+  await check('the dark value is absent under the light override (the pairing: an empty computed value would satisfy neither this nor the row above)', () => {
+    const window = createStyleDocument(realCss, roleProbeHtml(lightOverrideStyleAttr()))
+    for (const role of lightSeamRoles) {
+      const computed = computedProperty(window, `#seam-${role}`, 'backgroundColor')
+      assert.ok(computed.length > 0, `role ${role} computed an empty value — that would satisfy this arm vacuously`)
+      assert.notStrictEqual(computed, darkTupleRgb[role], `role ${role} still carries its dark value under the light override`)
+    }
+  })
+
+  await check('dark and light are unequal for every one of the six roles (non-vacuity: a role whose two values happened to match would pass both directions)', () => {
+    for (const role of lightSeamRoles) {
+      assert.notStrictEqual(darkTupleRgb[role], lightTupleRgb[role], `role ${role}: dark and light triplets are identical`)
+    }
+  })
+
+  await check('an unrelated legacy token did not move: a legacy literal Tailwind colour (bg-card, #121214) is unchanged in the same document as the light override', () => {
+    const legacyDiv = '<div id="seam-legacy" class="bg-card"></div>'
+    const window = createStyleDocument(realCss, roleProbeHtml(lightOverrideStyleAttr(), legacyDiv))
+    const computed = computedProperty(window, '#seam-legacy', 'backgroundColor')
+    assert.strictEqual(computed, 'rgb(18, 18, 20)', 'bg-card must still resolve to its literal #121214 value — the light override must not have reached an unrelated legacy token')
+  })
+
+  await check('a hex override produces transparent, not a colour (the trap, kept so the reason the rule exists lives beside the rule)', () => {
+    const window = createStyleDocument(realCss, roleProbeHtml(hexOverrideStyleAttr()))
+    const computed = computedProperty(window, '#seam-panel', 'backgroundColor')
+    assert.strictEqual(computed, 'rgba(0, 0, 0, 0)', 'a hex override where a channel triplet is required must be silently invalid, not a near-miss pass')
+  })
+
+  await check('a name Wave 1 did not declare changes nothing (must-fail partner: a wrong expectation about a plausible-but-undeclared name must itself fail)', () => {
+    const bogusOverride = '--panl-rgb: 255 90 54' // plausible typo of --panel-rgb, never declared
+    const window = createStyleDocument(realCss, roleProbeHtml(bogusOverride))
+    const computed = computedProperty(window, '#seam-panel', 'backgroundColor')
+    assert.strictEqual(computed, darkTupleRgb.panel, 'sanity: the probe must still be at its dark value under the undeclared name')
+    assert.throws(
+      () => assert.strictEqual(computed, lightTupleRgb.panel),
+      assert.AssertionError,
+      'a wrong expectation that the undeclared name moved the probe must itself fail — this is what proves the comparator reads the REAL name, not any name'
+    )
+  })
+
+  console.log('\n── Group H: five-policy route isolation (42.1-04, Task 2) ──')
+  // DOM-dependent per the AMENDED banner. One fresh jsdom document per
+  // policy "to prevent variable leakage between arms" — each `check`
+  // below that needs its own document calls createStyleDocument fresh;
+  // none is reused across arms.
+
+  const routePoliciesModule = await import('../lib/tailwind-guard/route-policies')
+  const { POLICIES: policies, buildPolicyMarkup, policyCss, wrapperRuleExists: wrapperRuleExistsFn, resolvePolicyProbe, UNRESOLVED } =
+    routePoliciesModule
+
+  function cssFor(policyName: keyof typeof policies): string {
+    return realCss + '\n' + policyCss(policies[policyName])
+  }
+
+  const EXPECTED_INK: Record<string, string> = {
+    'artist-dark': 'rgb(236, 230, 218)', // root's canonical --ink
+    'buyer-light': 'rgb(36, 26, 77)', // .fnbl --ink:#241A4D
+    'buyer-dark': 'rgb(212, 212, 216)', // .fnbl[data-theme=dark] --ink:var(--lav) -> root --lav:#d4d4d8
+    'admin-dark': 'rgb(255, 255, 255)', // .fncon --ink:#FFFFFF
+    'admin-light': 'rgb(36, 26, 77)', // .fncon[data-theme=light] --ink:#241A4D
+  }
+
+  await check('each of the five policies resolves its own ink value, in its own document, with no other policy present', () => {
+    for (const name of Object.keys(policies) as (keyof typeof policies)[]) {
+      const policy = policies[name]
+      const css = cssFor(name)
+      const window = createStyleDocument(css, buildPolicyMarkup(policy, ['ink']))
+      const computed = resolvePolicyProbe(window, css, policy, 'ink')
+      assert.strictEqual(computed, EXPECTED_INK[name], `policy ${name} did not resolve its expected ink value`)
+    }
+  })
+
+  await check('buyer-dark CONSUMES border (inherits root) and admin-dark DECLARES border (masks root) — resolved, not merely classified', () => {
+    const buyerCss = cssFor('buyer-dark')
+    const buyerWindow = createStyleDocument(buyerCss, buildPolicyMarkup(policies['buyer-dark'], ['border']))
+    const buyerBorder = resolvePolicyProbe(buyerWindow, buyerCss, policies['buyer-dark'], 'border')
+    assert.strictEqual(buyerBorder, 'rgba(255, 255, 255, 0.08)', 'buyer-dark must resolve --border through inheritance from root')
+
+    const adminCss = cssFor('admin-dark')
+    const adminWindow = createStyleDocument(adminCss, buildPolicyMarkup(policies['admin-dark'], ['border']))
+    const adminBorder = resolvePolicyProbe(adminWindow, adminCss, policies['admin-dark'], 'border')
+    assert.strictEqual(adminBorder, 'rgba(255, 255, 255, 0.08)', 'admin-dark DECLARES its own --border at the same numeric value — masked, not inherited, but numerically coincident today')
+  })
+
+  await check('the buyer light default (no data-theme attribute) and the explicit light attribute agree', () => {
+    const css = cssFor('buyer-light')
+    const defaultWindow = createStyleDocument(css, buildPolicyMarkup(policies['buyer-light'], ['ink'], false))
+    const explicitWindow = createStyleDocument(css, buildPolicyMarkup(policies['buyer-light'], ['ink'], true))
+    const defaultComputed = resolvePolicyProbe(defaultWindow, css, policies['buyer-light'], 'ink')
+    const explicitComputed = resolvePolicyProbe(explicitWindow, css, policies['buyer-light'], 'ink')
+    assert.strictEqual(defaultComputed, explicitComputed)
+    assert.strictEqual(defaultComputed, EXPECTED_INK['buyer-light'])
+  })
+
+  await check('admin light differs from admin dark on every one of the eight re-declared names (sampled: ground, panel, ink, border)', () => {
+    const css = cssFor('admin-dark') // same CSS constant serves both — the attribute selects the override
+    for (const role of ['ground', 'panel', 'ink', 'border']) {
+      const darkWindow = createStyleDocument(css, buildPolicyMarkup(policies['admin-dark'], [role]))
+      const lightWindow = createStyleDocument(css, buildPolicyMarkup(policies['admin-light'], [role]))
+      const darkComputed = resolvePolicyProbe(darkWindow, css, policies['admin-dark'], role)
+      const lightComputed = resolvePolicyProbe(lightWindow, css, policies['admin-light'], role)
+      assert.notStrictEqual(darkComputed, lightComputed, `admin dark and admin light must differ on ${role}`)
+    }
+  })
+
+  await check('the ten cross-policy pairs on the shared ink probe: nine of ten are distinct; buyer-light and admin-light coincide BY DESIGN (a named finding, not a bug)', () => {
+    const values = EXPECTED_INK
+    const names = Object.keys(values)
+    let distinctPairs = 0
+    let totalPairs = 0
+    const collisions: string[] = []
+    for (let i = 0; i < names.length; i++) {
+      for (let j = i + 1; j < names.length; j++) {
+        totalPairs++
+        if (values[names[i]] === values[names[j]]) {
+          collisions.push(`${names[i]} == ${names[j]} (${values[names[i]]})`)
+        } else {
+          distinctPairs++
+        }
+      }
+    }
+    assert.strictEqual(totalPairs, 10)
+    assert.deepStrictEqual(
+      collisions,
+      ['buyer-light == admin-light (rgb(36, 26, 77))'],
+      'this verified finding (both ported from the same Claude Design mockup, "for cross-console visual consistency" per console-theme.ts\'s own header) must stay the ONLY collision — any other collision is a NEW finding, not this one'
+    )
+    assert.strictEqual(distinctPairs, 9, 'nine of the ten pairs must be distinct on the ink probe')
+  })
+
+  await check('a canonical sentinel on the document root moves artist-dark and moves NONE of the four scoped policies (the regression gate, both halves in one run)', () => {
+    const sentinel = '--ink-rgb: 1 2 3'
+    for (const name of Object.keys(policies) as (keyof typeof policies)[]) {
+      const policy = policies[name]
+      const css = cssFor(name)
+      if (name === 'artist-dark') {
+        // Single-level probe — see roleProbeHtml's comment above (Group G)
+        // on jsdom's nested-var() limitation: root's OWN `--ink` is a
+        // two-level derived form (`rgb(var(--ink-rgb) / 1)`), and jsdom
+        // does not re-resolve that nesting against an ancestor override.
+        // Reading the triplet directly is the real mechanism a Tailwind
+        // utility uses (Group D), and it IS what a root edit changes.
+        const direct = `<div style="${sentinel}"><div id="artist-sentinel-probe" style="background-color:rgb(var(--ink-rgb) / 1)"></div></div>`
+        const window = createStyleDocument(css, direct)
+        const computed = computedProperty(window, '#artist-sentinel-probe', 'backgroundColor')
+        assert.strictEqual(computed, 'rgb(1, 2, 3)', 'the root sentinel must reach the UNWRAPPED artist-dark probe')
+        continue
+      }
+      const markup = buildPolicyMarkup(policy, ['ink'])
+      const sentinelDoc = `<div style="${sentinel}">${markup}</div>`
+      const window = createStyleDocument(css, sentinelDoc)
+      const computed = resolvePolicyProbe(window, css, policy, 'ink')
+      assert.strictEqual(computed, EXPECTED_INK[name], `the root sentinel must NOT reach the masked, scoped policy ${name} — it must stay at its own baseline value`)
+    }
+  })
+
+  await check('five wrappers as siblings in one document each still resolve their own ink value (isolation that only holds alone is not isolation)', () => {
+    const allCss = (Object.keys(policies) as (keyof typeof policies)[]).map(n => policyCss(policies[n])).join('\n')
+    const combinedCss = realCss + '\n' + allCss
+    const combinedMarkup = (Object.keys(policies) as (keyof typeof policies)[]).map(n => buildPolicyMarkup(policies[n], ['ink'])).join('')
+    const window = createStyleDocument(combinedCss, combinedMarkup)
+    for (const name of Object.keys(policies) as (keyof typeof policies)[]) {
+      const computed = resolvePolicyProbe(window, combinedCss, policies[name], 'ink')
+      assert.strictEqual(computed, EXPECTED_INK[name], `policy ${name} did not keep its own value as a sibling of the other four`)
+    }
+  })
+
+  await check('the resolver refuses an unmatched wrapper rather than reading the root value (must-fail partner)', () => {
+    const bogusPolicy = { name: 'bogus' as never, extraCss: null, wrapperClass: 'not-a-real-wrapper-class-anywhere', themeAttr: null }
+    const css = realCss
+    const window = createStyleDocument(css, buildPolicyMarkup(bogusPolicy, ['ink']))
+    assert.strictEqual(wrapperRuleExistsFn(css, 'not-a-real-wrapper-class-anywhere'), false)
+    const computed = resolvePolicyProbe(window, css, bogusPolicy, 'ink')
+    assert.strictEqual(computed, UNRESOLVED, 'a wrapper class matching no rule must report UNRESOLVED, not fall through to the root value (which would read as "this surface absorbed the contract")')
+  })
+
+  await check('the inequality matrix can fail (must-fail partner): with admin\'s light override rule removed, admin-light stops differing from admin-dark', () => {
+    const css = cssFor('admin-dark')
+    const strippedCss = css.replace(/\.fncon\[data-theme="light"\]\{[^}]*\}/, '')
+    assert.notStrictEqual(strippedCss, css, 'sanity: the strip must actually remove the light override rule')
+    const darkWindow = createStyleDocument(strippedCss, buildPolicyMarkup(policies['admin-dark'], ['ink']))
+    const lightWindow = createStyleDocument(strippedCss, buildPolicyMarkup(policies['admin-light'], ['ink']))
+    const darkComputed = resolvePolicyProbe(darkWindow, strippedCss, policies['admin-dark'], 'ink')
+    const lightComputed = resolvePolicyProbe(lightWindow, strippedCss, policies['admin-light'], 'ink')
+    assert.throws(
+      () => assert.notStrictEqual(lightComputed, darkComputed),
+      assert.AssertionError,
+      'with the light override rule gone, admin-light must fall back to admin-dark\'s own value — the inequality check must be able to fail'
+    )
+  })
+
+  await check('a known buyer defect: a nested, unthemed .fnbl wrapper resolves the LIGHT token set regardless of the outer cookie (characterisation, not a fix — routed to a todo)', () => {
+    // app/sync/catalog/page.tsx:67 renders <CatalogBrowserLight isPublic ...>
+    // with no `embedded` prop; CatalogBrowserLight.tsx:551 then renders its
+    // OWN nested `<div className={embedded ? undefined : 'fnbl'}>` with no
+    // data-theme attribute of its own. Modelled here as an outer themed
+    // wrapper (dark, from the cookie) containing an inner unthemed .fnbl.
+    const css = cssFor('buyer-dark')
+    const outerDark = `<div class="fnbl" data-theme="dark"><div class="fnbl" id="nested-probe"><div style="background-color:var(--ink)" id="nested-ink"></div></div></div>`
+    const window = createStyleDocument(css, outerDark)
+    const computed = computedProperty(window, '#nested-ink', 'backgroundColor')
+    assert.strictEqual(
+      computed,
+      EXPECTED_INK['buyer-light'],
+      'DEFECT (named, not fixed): a buyer wrapper nested inside a dark-themed buyer wrapper, with no theme attribute of its own, resolves the LIGHT ink value regardless of the outer dark cookie — a "white island." Routed to .planning/todos/pending/2026-12-10-nested-buyer-wrapper-theme-defect.md; not fixed here, per D-2 (buyer behaviour preserved) and this plan\'s scope fence (no file under app/ or components/ touched).'
+    )
+  })
+
   console.log('\n── Informational: repository comments asserting jsdom\'s absence ──')
 
   const jsdomAbsenceCount = countJsdomAbsenceComments()

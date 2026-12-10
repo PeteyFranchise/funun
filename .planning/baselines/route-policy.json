@@ -1,0 +1,152 @@
+[
+  {
+    "policy": "admin-dark",
+    "role": "border",
+    "computed": "rgba(255, 255, 255, 0.08)",
+    "scopeVerdict": "DECLARES"
+  },
+  {
+    "policy": "admin-dark",
+    "role": "ground",
+    "computed": "rgb(0, 0, 0)",
+    "scopeVerdict": "DECLARES"
+  },
+  {
+    "policy": "admin-dark",
+    "role": "ink",
+    "computed": "rgb(255, 255, 255)",
+    "scopeVerdict": "DECLARES"
+  },
+  {
+    "policy": "admin-dark",
+    "role": "panel",
+    "computed": "rgb(18, 18, 20)",
+    "scopeVerdict": "DECLARES"
+  },
+  {
+    "policy": "admin-dark",
+    "role": "success-fg",
+    "computed": "rgb(52, 211, 153)",
+    "scopeVerdict": "ABSENT"
+  },
+  {
+    "policy": "admin-light",
+    "role": "border",
+    "computed": "rgb(222, 215, 251)",
+    "scopeVerdict": "DECLARES"
+  },
+  {
+    "policy": "admin-light",
+    "role": "ground",
+    "computed": "rgb(255, 255, 255)",
+    "scopeVerdict": "DECLARES"
+  },
+  {
+    "policy": "admin-light",
+    "role": "ink",
+    "computed": "rgb(36, 26, 77)",
+    "scopeVerdict": "DECLARES"
+  },
+  {
+    "policy": "admin-light",
+    "role": "panel",
+    "computed": "rgb(241, 237, 254)",
+    "scopeVerdict": "DECLARES"
+  },
+  {
+    "policy": "admin-light",
+    "role": "success-fg",
+    "computed": "rgb(52, 211, 153)",
+    "scopeVerdict": "ABSENT"
+  },
+  {
+    "policy": "artist-dark",
+    "role": "border",
+    "computed": "rgba(255, 255, 255, 0.08)",
+    "scopeVerdict": null
+  },
+  {
+    "policy": "artist-dark",
+    "role": "ground",
+    "computed": "rgb(14, 13, 11)",
+    "scopeVerdict": null
+  },
+  {
+    "policy": "artist-dark",
+    "role": "ink",
+    "computed": "rgb(236, 230, 218)",
+    "scopeVerdict": null
+  },
+  {
+    "policy": "artist-dark",
+    "role": "panel",
+    "computed": "rgb(26, 24, 21)",
+    "scopeVerdict": null
+  },
+  {
+    "policy": "artist-dark",
+    "role": "success-fg",
+    "computed": "rgb(52, 211, 153)",
+    "scopeVerdict": null
+  },
+  {
+    "policy": "buyer-dark",
+    "role": "border",
+    "computed": "rgba(255, 255, 255, 0.08)",
+    "scopeVerdict": "CONSUMES"
+  },
+  {
+    "policy": "buyer-dark",
+    "role": "ground",
+    "computed": "rgb(14, 13, 11)",
+    "scopeVerdict": "ABSENT"
+  },
+  {
+    "policy": "buyer-dark",
+    "role": "ink",
+    "computed": "rgb(212, 212, 216)",
+    "scopeVerdict": "DECLARES"
+  },
+  {
+    "policy": "buyer-dark",
+    "role": "panel",
+    "computed": "rgb(26, 24, 21)",
+    "scopeVerdict": "ABSENT"
+  },
+  {
+    "policy": "buyer-dark",
+    "role": "success-fg",
+    "computed": "rgb(52, 211, 153)",
+    "scopeVerdict": "ABSENT"
+  },
+  {
+    "policy": "buyer-light",
+    "role": "border",
+    "computed": "rgba(255, 255, 255, 0.08)",
+    "scopeVerdict": "ABSENT"
+  },
+  {
+    "policy": "buyer-light",
+    "role": "ground",
+    "computed": "rgb(14, 13, 11)",
+    "scopeVerdict": "ABSENT"
+  },
+  {
+    "policy": "buyer-light",
+    "role": "ink",
+    "computed": "rgb(36, 26, 77)",
+    "scopeVerdict": "DECLARES"
+  },
+  {
+    "policy": "buyer-light",
+    "role": "panel",
+    "computed": "rgb(26, 24, 21)",
+    "scopeVerdict": "ABSENT"
+  },
+  {
+    "policy": "buyer-light",
+    "role": "success-fg",
+    "computed": "rgb(52, 211, 153)",
+    "scopeVerdict": "ABSENT"
+  }
+]
