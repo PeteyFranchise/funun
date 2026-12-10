@@ -363,17 +363,6 @@
     }
   },
   {
-    "className": "bg-d9mu/[0.45]",
-    "declaredExpression": "rgb(138 130 115 / 0.45)",
-    "computed": "rgba(138, 130, 115, 0.45)",
-    "tuple": {
-      "r": 138,
-      "g": 130,
-      "b": 115,
-      "a": 0.45
-    }
-  },
-  {
     "className": "bg-d9mu/10",
     "declaredExpression": "rgb(138 130 115 / 0.1)",
     "computed": "rgba(138, 130, 115, 0.1)",
@@ -393,17 +382,6 @@
       "g": 130,
       "b": 115,
       "a": 0.2
-    }
-  },
-  {
-    "className": "bg-d9mu/35",
-    "declaredExpression": "rgb(138 130 115 / 0.35)",
-    "computed": "rgba(138, 130, 115, 0.35)",
-    "tuple": {
-      "r": 138,
-      "g": 130,
-      "b": 115,
-      "a": 0.35
     }
   },
   {

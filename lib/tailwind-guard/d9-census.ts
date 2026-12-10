@@ -45,12 +45,12 @@ const FILE_EXTENSIONS = ['.ts', '.tsx']
 // border variant (border-t-, border-l-, ...) is live for a d9 token today;
 // if one is ever added it falls outside PREFIX_GROUP and the floor-and-token
 // non-vacuity checks exist precisely to surface that kind of silent gap.
-const PREFIX_GROUP = '(?:bg|text|border|accent|decoration|ring)'
+export const PREFIX_GROUP = '(?:bg|text|border|accent|decoration|ring)'
 
 // A chain of zero or more Tailwind variant prefixes (`hover:`, `md:`,
 // `disabled:`, `placeholder:`, `focus:`, ...), stripped by the match itself
 // rather than by a second pass, so the captured class is already bare.
-const VARIANT_CHAIN = '(?:[a-zA-Z0-9_-]+:)*'
+export const VARIANT_CHAIN = '(?:[a-zA-Z0-9_-]+:)*'
 
 // The modifier group: bare decimal (`/10`), OR a bracketed decimal that
 // accepts BOTH a leading-dot spelling (`/[.45]`) and a leading-zero spelling
@@ -58,7 +58,13 @@ const VARIANT_CHAIN = '(?:[a-zA-Z0-9_-]+:)*'
 // modifier pattern restricted to `/[0-9.]+` (no bracket support) is the
 // "naive" matcher this module also exposes, deliberately, as the
 // discriminator arm's narrower comparator.
-const MODIFIER_GROUP = String.raw`(?:/(?:\[[0-9]*\.?[0-9]+\]|[0-9]+(?:\.[0-9]+)?))?`
+//
+// Exported (42.1-07) so a caller that needs FILE:LINE granularity for a
+// single named token (the plan 07 divergence gate, which the file-level
+// `CensusEntry` shape above cannot report) builds its own regex from the
+// SAME modifier group rather than redefining an equivalent one — "use it,
+// do not reimplement it."
+export const MODIFIER_GROUP = String.raw`(?:/(?:\[[0-9]*\.?[0-9]+\]|[0-9]+(?:\.[0-9]+)?))?`
 const NAIVE_MODIFIER_GROUP = String.raw`(?:/[0-9.]+)?`
 
 function tokenAlternation(): string {
@@ -80,8 +86,9 @@ const CENSUS_REGEX = buildCensusRegex(MODIFIER_GROUP)
 const NAIVE_REGEX = buildCensusRegex(NAIVE_MODIFIER_GROUP)
 
 /** Strips the variant chain (`hover:`, `md:`, ...) a raw match may carry,
- * leaving the bare class the census records. */
-function stripVariants(rawMatch: string): string {
+ * leaving the bare class the census records. Exported (42.1-07) for the
+ * same reuse reason as the exported regex pieces above. */
+export function stripVariants(rawMatch: string): string {
   const idx = rawMatch.lastIndexOf(':')
   return idx === -1 ? rawMatch : rawMatch.slice(idx + 1)
 }

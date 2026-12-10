@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-10T17:36:42.714Z",
-  "candidateCount": 93,
+  "generatedAt": "2026-12-10T22:27:58.586Z",
+  "candidateCount": 91,
   "definitionsCount": 57,
   "aliasesCount": 8,
   "bracketDiscriminator": {
-    "awareCount": 68,
-    "naiveCount": 59,
+    "awareCount": 66,
+    "naiveCount": 58,
     "difference": [
       "bg-d9ac/[.04]",
       "bg-d9ac/[.05]",
@@ -14,7 +14,6 @@
       "bg-d9ac2/[0.08]",
       "bg-d9ink/[.04]",
       "bg-d9ink/[.06]",
-      "bg-d9mu/[0.45]",
       "border-d9ac2/[0.18]"
     ]
   },
@@ -426,17 +425,6 @@
       "fileCount": 1,
       "emittedOnlyViaDuplicate": false
     },
-    "bg-d9mu/[0.45]": {
-      "source": "tailwind-utility",
-      "reachability": "rendered-production",
-      "compilation": "emitted",
-      "effectiveness": {
-        "label": "effective",
-        "failing": false
-      },
-      "fileCount": 1,
-      "emittedOnlyViaDuplicate": false
-    },
     "bg-d9mu/10": {
       "source": "tailwind-utility",
       "reachability": "rendered-production",
@@ -457,17 +445,6 @@
         "failing": false
       },
       "fileCount": 4,
-      "emittedOnlyViaDuplicate": false
-    },
-    "bg-d9mu/35": {
-      "source": "tailwind-utility",
-      "reachability": "rendered-production",
-      "compilation": "emitted",
-      "effectiveness": {
-        "label": "effective",
-        "failing": false
-      },
-      "fileCount": 2,
       "emittedOnlyViaDuplicate": false
     },
     "bg-d9mu/50": {
@@ -1332,12 +1309,12 @@
       "note": "historically cited as 47/48 files; the bare-token-name file filter, production directories only"
     },
     "bare_token_occurrences_app_components": {
-      "value": 1520,
+      "value": 1517,
       "filter": "grep -roE 'd9(bg|sf|ink|mu|ac2|ac|hair)' app components --include='*.ts' --include='*.tsx' | wc -l",
       "note": "historically cited as 1,431 / ~1,541 / 1,527 depending on scan breadth; this filter is the bare-token-name, production-directories-only count"
     },
     "utility_shaped_occurrences_app_components": {
-      "value": 1441,
+      "value": 1438,
       "filter": "grep -roE '(bg|text|border|accent|decoration|ring)-d9(bg|sf|ink|mu|ac2|ac|hair)' app components --include='*.ts' --include='*.tsx' | wc -l",
       "note": "historically cited as 1,441, then 1,444 during this planning pass (drifted again, which is the point) — the utility-prefix-shaped-string restriction"
     },
@@ -1352,7 +1329,7 @@
       "note": "historically cited as 37 comment-only lines, out of 1,358 rendered-consumer occurrences / 49 in tests — comments-stripped filter, library directory included. The 1,358/49 split is not reproduced by a single grep filter here; see the summary."
     },
     "bracket_aware_vs_naive_d9_classes": {
-      "value": 68,
+      "value": 66,
       "filter": "lib/tailwind-guard/token-inventory.ts bracketCoverageDiscriminator() — reuses d9-census.ts enumerateD9Classes vs enumerateD9ClassesNaive",
       "note": "historically cited as 59 (naive) vs 68 (bracket-aware); see inventory.bracketDiscriminator in the baseline body for the live measured pair"
     }

@@ -179,11 +179,18 @@ describe('the alias detector is defined and exercised (MUST SUCCEED)', () => {
 })
 
 describe('bracket modifiers are covered (MUST SUCCEED — discriminator)', () => {
-  it('the census matcher returns strictly more entries than a bare-decimal-only pattern over the same population, the difference is non-empty, and it contains the bracketed waveform class', () => {
+  it('the census matcher returns strictly more entries than a bare-decimal-only pattern over the same population, and the difference is non-empty', () => {
     const { awareCount, naiveCount, difference } = bracketCoverageDiscriminator()
     expect(awareCount).toBeGreaterThan(naiveCount)
     expect(difference.length).toBeGreaterThan(0)
-    expect(difference).toContain('bg-d9mu/[0.45]')
+    // UPDATED 42.1-07: this named exactly bg-d9mu/[0.45] (RoomStream.tsx:243)
+    // as "the bracketed waveform class". Plan 07 retired that exact class
+    // string (D-11 — the site now writes bg-theme-wave-unplayed, the named
+    // role, not a bare alpha on d9mu). A still-live bracket usage proves the
+    // same fact — the census sees a bracketed modifier a bare-decimal
+    // pattern misses — without pinning the assertion to a site this plan
+    // deliberately moved.
+    expect(difference).toContain('bg-d9ink/[.06]')
   })
 })
 

@@ -729,6 +729,92 @@ async function main() {
     )
   })
 
+  console.log('\n── Group I: the unplayed-waveform role, resolved through the cascade (42.1-07, D-11) ──')
+  // DOM-dependent per the AMENDED banner: every arm below resolves a
+  // COMPUTED colour (through resolveColourExpression, which calls
+  // getComputedStyle via computed-style.ts), so it lives here rather than
+  // in __tests__/wave-unplayed-role.test.ts. The structural/compiled-TEXT
+  // half (the key's value form, the typo guard, the divergence gate, the
+  // consumer set) lives in that Jest file — this group never duplicates
+  // it, only the arms that need a real cascade.
+
+  const WAVE_ROLE_CLASS = 'bg-theme-wave-unplayed'
+  const WAVE_ROLE_SELECTOR_HTML = syntheticRawHtmlFor([{ className: WAVE_ROLE_CLASS }])
+  const waveRoleSyntheticConfig = {
+    ...(realTailwindConfig as object),
+    content: [{ raw: WAVE_ROLE_SELECTOR_HTML, extension: 'html' }],
+  }
+  const waveRoleCss = await compileStylesheet(
+    globalsCssSource,
+    waveRoleSyntheticConfig as never,
+    'verify-token-contract: Group I role compile'
+  )
+  const [waveRoleResolved] = resolveCensusColours([WAVE_ROLE_CLASS], waveRoleCss)
+
+  // The two frozen Wave 2 (42.1-03) baseline tuples for the two class
+  // strings this plan retires — read from the SAME committed baseline file
+  // Group F reads, before this plan's own regeneration removed these two
+  // entries from it. Captured here as literal tuples (not re-read from the
+  // now-regenerated baseline, which no longer carries them) so the
+  // unchanged-site and the two-outliers-moved arms compare against the
+  // real measured pre-edit values, not a retyped guess.
+  const PRE_EDIT_ROOM_STREAM_TUPLE = { r: 138, g: 130, b: 115, a: 0.45 } // bg-d9mu/[0.45], RoomStream.tsx:243 — already agreed
+  const PRE_EDIT_OUTLIER_TUPLE = { r: 138, g: 130, b: 115, a: 0.35 } // bg-d9mu/35, TimedTrackPlayer.tsx:942 & VersionComparisonPanel.tsx:446 — the outlier
+  const DECIDED_TUPLE = { r: 138, g: 130, b: 115, a: 0.45 } // the owner's decision, D-11
+
+  await check('non-vacuity: the role class actually resolved to a colour expression before any equality claim is made', () => {
+    assert.ok(waveRoleResolved.declaredExpression, 'the role class did not emit a rule at all')
+    assert.ok(waveRoleResolved.computed, 'the role class resolved to no computed value')
+  })
+
+  await check('the role resolves to the decided value: channels equal the canonical ink step\'s triplet, alpha equals 0.45 to four decimal places', () => {
+    assert.ok(tuplesEqual(waveRoleResolved.tuple, DECIDED_TUPLE), `expected ${JSON.stringify(DECIDED_TUPLE)}, got ${JSON.stringify(waveRoleResolved.tuple)}`)
+  })
+
+  await check('the unchanged site: the role\'s resolved tuple equals RoomStream.tsx:243\'s Wave 2 baseline tuple EXACTLY — the site that already agreed is measurably unmoved', () => {
+    assert.ok(
+      tuplesEqual(waveRoleResolved.tuple, PRE_EDIT_ROOM_STREAM_TUPLE),
+      `RoomStream.tsx:243 must be unmoved: baseline=${JSON.stringify(PRE_EDIT_ROOM_STREAM_TUPLE)} role=${JSON.stringify(waveRoleResolved.tuple)}`
+    )
+  })
+
+  await check('the two outliers moved: the role\'s resolved tuple differs from the pre-edit bg-d9mu/35 baseline tuple (TimedTrackPlayer.tsx:942 and VersionComparisonPanel.tsx:446), AND equals the decided value — both halves, so neither a no-op nor an overshoot passes', () => {
+    assert.ok(
+      !tuplesEqual(waveRoleResolved.tuple, PRE_EDIT_OUTLIER_TUPLE),
+      `the two outlying sites must no longer resolve to their pre-edit 35% alpha: ${JSON.stringify(waveRoleResolved.tuple)}`
+    )
+    assert.ok(
+      tuplesEqual(waveRoleResolved.tuple, DECIDED_TUPLE),
+      `the two outlying sites must resolve to the decided 45% alpha: ${JSON.stringify(waveRoleResolved.tuple)}`
+    )
+  })
+
+  await check('removing the canonical :root triplets breaks the role\'s colour (must-fail partner — separates "the right colour" from "the right colour through the contract")', async () => {
+    const strippedGlobalsCss = globalsCssSource.replace(
+      /--ground-rgb:[^;]+;[\s\S]*?--danger-fg-rgb:[^;]+;/,
+      '/* canonical triplets removed for this must-fail arm */'
+    )
+    assert.notStrictEqual(strippedGlobalsCss, globalsCssSource, 'sanity: the strip must actually remove the triplet block')
+    const strippedCss = await compileStylesheet(
+      strippedGlobalsCss,
+      waveRoleSyntheticConfig as never,
+      'verify-token-contract: Group I triplets-removed must-fail arm'
+    )
+    const [strippedResolved] = resolveCensusColours([WAVE_ROLE_CLASS], strippedCss)
+    assert.throws(
+      () => assert.ok(tuplesEqual(strippedResolved.tuple, DECIDED_TUPLE), 'with the canonical triplets removed, the role must NOT still resolve to the decided colour'),
+      assert.AssertionError,
+      'the role\'s colour-correctness check must be able to fail when the --ink-2-rgb declaration it depends on is gone'
+    )
+  })
+
+  await check('a reference to --wave-unplayed itself (the pre-existing, zero-consumer derived whole colour) does NOT move the role — the bridge key reads --ink-2-rgb directly, never the derived property, so overriding the unused one changes nothing', () => {
+    const html = `<div style="--wave-unplayed: rgb(1 2 3 / 1)">${WAVE_ROLE_SELECTOR_HTML}</div>`
+    const window = createStyleDocument(waveRoleCss, html)
+    const computed = computedProperty(window, cssClassSelector(WAVE_ROLE_CLASS), 'backgroundColor')
+    assert.strictEqual(computed, 'rgba(138, 130, 115, 0.45)', 'overriding the unused --wave-unplayed property must not move the role, which reads --ink-2-rgb directly')
+  })
+
   console.log('\n── Informational: repository comments asserting jsdom\'s absence ──')
 
   const jsdomAbsenceCount = countJsdomAbsenceComments()

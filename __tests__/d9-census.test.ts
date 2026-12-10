@@ -38,8 +38,15 @@ describe('the census covers every modifier form in use', () => {
     const names = census.map(e => e.className)
     expect(names).toContain('bg-d9mu')
     expect(names.some(n => /^bg-d9mu\/\d+$/.test(n))).toBe(true)
-    // RoomStream.tsx:243's bracketed-alpha wave bar, named in the plan.
-    expect(names).toContain('bg-d9mu/[0.45]')
+    // UPDATED 42.1-07: RoomStream.tsx:243's bg-d9mu/[0.45] was the original
+    // exemplar named in the plan, but plan 07 (D-11) retired that exact
+    // class string — RoomStream.tsx:243 now writes bg-theme-wave-unplayed,
+    // the named role, not a bare alpha on d9mu. This is a text lock on a
+    // retired class string, found by this plan's own enumeration and
+    // reported rather than quietly edited past: the CLAIM this assertion
+    // protects (the census sees a bracketed modifier a bare-decimal pattern
+    // would miss) still holds, over a different, still-live exemplar.
+    expect(names).toContain('bg-d9ink/[.06]')
   })
 })
 
@@ -51,9 +58,12 @@ describe('the naive matcher is provably narrower (discriminator)', () => {
     const naiveSet = new Set(naive.map(e => e.className))
     const missedByNaive = census.filter(e => !naiveSet.has(e.className))
     expect(missedByNaive.length).toBeGreaterThan(0)
-    // The bracket-modifier class this plan names explicitly must be among
-    // what the naive matcher misses.
-    expect(missedByNaive.some(e => e.className === 'bg-d9mu/[0.45]')).toBe(true)
+    // UPDATED 42.1-07: bg-d9mu/[0.45] (RoomStream.tsx:243) was the original
+    // named exemplar; plan 07 retired that class string (D-11 — the site
+    // now writes bg-theme-wave-unplayed). Swapped to a still-live bracket
+    // usage so this discriminator keeps proving the SAME fact — the naive
+    // matcher misses a bracketed modifier — over a class that still exists.
+    expect(missedByNaive.some(e => e.className === 'bg-d9ink/[.06]')).toBe(true)
   })
 })
 
