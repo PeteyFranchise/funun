@@ -37,8 +37,12 @@ describe('provisional-light.ts fails closed', () => {
   })
 
   it('every role has a cited source line, and the header promise is not just prose', () => {
+    // UPDATED 42.1-06: the citation used to point at the (now-deleted)
+    // `.d9-room.light` block in app/globals.css; it now points at this
+    // module's own PROVISIONAL_LIGHT_TRIPLETS declaration — the one place
+    // these values still live.
     for (const role of LIGHT_SEAM_ROLES) {
-      expect(LIGHT_SEAM_SOURCE_LINES[role]).toMatch(/^app\/globals\.css:\d+$/)
+      expect(LIGHT_SEAM_SOURCE_LINES[role]).toMatch(/^lib\/tailwind-guard\/provisional-light\.ts:\d+$/)
     }
   })
 
@@ -101,7 +105,7 @@ describe('the light palette is reachable from nothing rendered', () => {
     return out
   }
 
-  it('declares in exactly two tracked files', () => {
+  it('declares in exactly one tracked file (42.1-06: app/globals.css dropped off this list the day its .d9-room.light block was deleted)', () => {
     const root = process.cwd()
     const files = SEARCH_ROOTS.flatMap(r => walk(path.join(root, r)))
     const declaring = new Set<string>()
@@ -113,6 +117,7 @@ describe('the light palette is reachable from nothing rendered', () => {
     }
     const sorted = [...declaring].sort()
     expect(sorted).toEqual([...LIGHT_SEAM_DECLARING_PATHS].sort())
+    expect(sorted).toEqual(['lib/tailwind-guard/provisional-light.ts'])
   })
 
   it('the room wrapper that would activate the dormant block is applied by zero components', () => {

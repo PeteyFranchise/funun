@@ -1,11 +1,25 @@
 // ─── Per-token declare/consume/absent scope table (42.1-02, D-2/D-9 Pitfall 4) ─
 //
 // WHAT THIS PROVES: for every canonical token in D-3's vocabulary and every
-// one of the seven scoped policies (buyer light/dark, admin dark/light, the
-// Selects player, and the Writer's Room wrapper dark/light), whether that
-// policy DECLARES the name (masks root — a root edit cannot reach it, and it
-// will not inherit a canonical one either), CONSUMES it (reads root without
-// declaring — inherits), or is ABSENT (touches it at all).
+// one of the FIVE scoped policies (buyer light/dark, admin dark/light, and
+// the Selects player), whether that policy DECLARES the name (masks root —
+// a root edit cannot reach it, and it will not inherit a canonical one
+// either), CONSUMES it (reads root without declaring — inherits), or is
+// ABSENT (touches it at all).
+//
+// UPDATED 2026-12-10 (42.1-06): this table originally carried SEVEN
+// policies — the five above plus the Writer's Room wrapper, dark and
+// light. D-8 deleted `.d9-room` / `.d9-room.light` from `app/globals.css`
+// outright (zero consumers, re-measured at deletion time by
+// `__tests__/d9-dead-ownership-removed.test.ts`), so there is no longer a
+// room-wrapper policy to classify against — not "ABSENT," which would
+// imply the policy still exists and simply does not touch a given token,
+// but genuinely gone. `POLICY_NAMES` dropped `room-dark` / `room-light`
+// in the same change; `extractPolicyBlocks` no longer reads
+// `app/globals.css` at all, because the three remaining theme constants
+// (`FNBL_CSS`, `ADMIN_CONSOLE_CSS`, `SELP_CSS`) are already in memory via
+// import. `.planning/baselines/token-scope.json` and
+// `42.1-TOKEN-CONTRACT.md` §4 were regenerated/updated in the same commit.
 //
 // WHAT THIS DOES NOT CLAIM: that any surface is absorbed into the canonical
 // contract. "Absorption" means editing a scoped module (fnbl-theme.ts,
@@ -26,8 +40,6 @@
 // `--panel-2` / `--border-2`. A substring match would misclassify both as
 // DECLARES; this one correctly reports ABSENT for both.
 
-import { readFileSync } from 'fs'
-import path from 'path'
 import { FNBL_CSS } from '../../components/buyer/fnbl-theme'
 import { ADMIN_CONSOLE_CSS } from '../../components/admin/console-theme'
 import { SELP_CSS } from '../../components/selects-player/theme'
@@ -70,8 +82,6 @@ export const POLICY_NAMES = [
   'admin-dark-base',
   'admin-light-override',
   'selp-dark',
-  'room-dark',
-  'room-light',
 ] as const
 export type PolicyName = (typeof POLICY_NAMES)[number]
 
@@ -132,7 +142,7 @@ export function classifyToken(blockText: string, token: CanonicalToken): Classif
 /** Extracts the first top-level CSS rule in `css` whose selector matches
  * `selectorPattern` (a RegExp with no capture group, matched against the
  * selector text up to and including the opening `{`), returning the block's
- * interior (no braces). None of the seven policy blocks this module reads
+ * interior (no braces). None of the five policy blocks this module reads
  * contain nested `{`/`}` inside property values, so a non-greedy
  * `[^}]*` capture to the first `}` is exact, not an approximation. */
 function extractRuleBody(css: string, selectorPattern: RegExp): string {
@@ -147,37 +157,21 @@ function extractRuleBody(css: string, selectorPattern: RegExp): string {
 export type PolicyBlocks = Record<PolicyName, string>
 
 /**
- * Reads the seven policy block bodies from the three imported theme
- * constants plus `app/globals.css`'s `.d9-room` blocks. `globalsCssPath` is
- * overridable so a must-fail-partner test can hand it a mutated copy
- * without touching the real file.
+ * Reads the five policy block bodies from the three imported theme
+ * constants. UPDATED 42.1-06: this used to also read a sixth and seventh
+ * block — the Writer's Room wrapper's dark and light rules — out of
+ * `app/globals.css`, and took an overridable `globalsCssPath` for a
+ * must-fail-partner test to hand it a mutated copy. D-8 deleted both room
+ * rules outright, so there is no longer a file to read here at all; this
+ * function now only reads the three in-memory theme-module constants.
  */
-// Built from parts, not a literal regex, so this PARSER reference — which
-// reads the room wrapper's own declaration block in app/globals.css, the
-// one place D-8 expects it — does not itself trip
-// scripts/verify-token-contract.ts's "the wrapper is applied nowhere"
-// search. That check's search space is deliberately comment-stripped
-// source text for the literal class name; a regex LITERAL containing the
-// same substring is indistinguishable from a className usage to a text
-// scan, even though reading the declaration to classify its tokens is not
-// "applying" the wrapper. Building the pattern from an array avoids
-// relying on the verifier's (or any future checker's) comment-stripping
-// to tell the two apart.
-const ROOM_WRAPPER_CLASS = ['d9', 'room'].join('-')
-const ROOM_SELECTOR = new RegExp(`\\.${ROOM_WRAPPER_CLASS}\\s*`)
-const ROOM_LIGHT_SELECTOR = new RegExp(`\\.${ROOM_WRAPPER_CLASS}\\.light\\s*`)
-
-export function extractPolicyBlocks(globalsCssPath?: string): PolicyBlocks {
-  const resolvedPath = globalsCssPath ?? path.join(process.cwd(), 'app/globals.css')
-  const globalsCss = readFileSync(resolvedPath, 'utf8')
+export function extractPolicyBlocks(): PolicyBlocks {
   return {
     'buyer-light-base': extractRuleBody(FNBL_CSS, /\.fnbl/),
     'buyer-dark-override': extractRuleBody(FNBL_CSS, /\.fnbl\[data-theme="dark"\]/),
     'admin-dark-base': extractRuleBody(ADMIN_CONSOLE_CSS, /\.fncon/),
     'admin-light-override': extractRuleBody(ADMIN_CONSOLE_CSS, /\.fncon\[data-theme="light"\]/),
     'selp-dark': extractRuleBody(SELP_CSS, /\.selp/),
-    'room-dark': extractRuleBody(globalsCss, ROOM_SELECTOR),
-    'room-light': extractRuleBody(globalsCss, ROOM_LIGHT_SELECTOR),
   }
 }
 

@@ -4,8 +4,6 @@
     "admin-light-override": "DECLARES",
     "buyer-dark-override": "CONSUMES",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "DECLARES"
   },
   "border-2": {
@@ -13,8 +11,6 @@
     "admin-light-override": "DECLARES",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "danger-bg": {
@@ -22,8 +18,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "danger-fg": {
@@ -31,8 +25,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "danger-line": {
@@ -40,8 +32,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "doing": {
@@ -49,8 +39,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "earnings": {
@@ -58,8 +46,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "ground": {
@@ -67,8 +53,6 @@
     "admin-light-override": "DECLARES",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "DECLARES"
   },
   "ink": {
@@ -76,8 +60,6 @@
     "admin-light-override": "DECLARES",
     "buyer-dark-override": "DECLARES",
     "buyer-light-base": "DECLARES",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "DECLARES"
   },
   "ink-2": {
@@ -85,8 +67,6 @@
     "admin-light-override": "DECLARES",
     "buyer-dark-override": "DECLARES",
     "buyer-light-base": "DECLARES",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "ink-3": {
@@ -94,8 +74,6 @@
     "admin-light-override": "DECLARES",
     "buyer-dark-override": "DECLARES",
     "buyer-light-base": "DECLARES",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "panel": {
@@ -103,8 +81,6 @@
     "admin-light-override": "DECLARES",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "DECLARES"
   },
   "panel-2": {
@@ -112,8 +88,6 @@
     "admin-light-override": "DECLARES",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "people": {
@@ -121,8 +95,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "success-bg": {
@@ -130,8 +102,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "success-fg": {
@@ -139,8 +109,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "success-line": {
@@ -148,8 +116,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "warning-bg": {
@@ -157,8 +123,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "warning-fg": {
@@ -166,8 +130,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "warning-line": {
@@ -175,8 +137,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "wave-unplayed": {
@@ -184,8 +144,6 @@
     "admin-light-override": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
-    "room-dark": "ABSENT",
-    "room-light": "ABSENT",
     "selp-dark": "ABSENT"
   }
 }

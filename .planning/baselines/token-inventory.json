@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-10T16:37:07.771Z",
+  "generatedAt": "2026-12-10T17:36:42.714Z",
   "candidateCount": 93,
-  "definitionsCount": 59,
+  "definitionsCount": 57,
   "aliasesCount": 8,
   "bracketDiscriminator": {
     "awareCount": 68,
@@ -1169,11 +1169,6 @@
       "group": "color",
       "isAlias": true
     },
-    "d9r": {
-      "value": "22px",
-      "group": "radius",
-      "isAlias": false
-    },
     "d9sans": {
       "value": "var(--font-d9-sans), -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif",
       "group": "font",
@@ -1188,11 +1183,6 @@
       "value": "rgb(var(--panel-rgb) / <alpha-value>)",
       "group": "color",
       "isAlias": true
-    },
-    "d9sq": {
-      "value": "4px",
-      "group": "radius",
-      "isAlias": false
     },
     "hair": {
       "value": "rgba(255,255,255,.08)",
@@ -1352,7 +1342,7 @@
       "note": "historically cited as 1,441, then 1,444 during this planning pass (drifted again, which is the point) — the utility-prefix-shaped-string restriction"
     },
     "all_tracked_files_with_token": {
-      "value": 98,
+      "value": 102,
       "filter": "git ls-files '*.ts' '*.tsx' '*.md' '*.json' | xargs grep -lE 'd9(bg|sf|ink|mu|ac2|ac|hair)' 2>/dev/null | wc -l",
       "note": "historically cited as 75 files, then 79 during this planning pass — the all-tracked-files scan that pulls in .planning/. Measured during this wave at a different value again; see the summary for the exact run and the named discrepancy."
     },

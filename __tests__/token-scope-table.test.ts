@@ -35,7 +35,7 @@ describe('token scope table — computed against the baseline', () => {
     expect(computedSorted).toEqual(baseline)
   })
 
-  it('non-vacuity: the table is not uniform — all three classifications appear, the token count matches the contract document\'s role count (21: 20 new roles + border), and the policy count is seven', () => {
+  it('non-vacuity: the table is not uniform — all three classifications appear, the token count matches the contract document\'s role count (21: 20 new roles + border), and the policy count is five (42.1-06: room-dark/room-light dropped — D-8 deleted the policy itself, not merely a cell in it)', () => {
     const seen = new Set<Classification>()
     for (const token of CANONICAL_TOKENS) {
       for (const policy of POLICY_NAMES) {
@@ -44,7 +44,7 @@ describe('token scope table — computed against the baseline', () => {
     }
     expect(seen).toEqual(new Set<Classification>(['DECLARES', 'CONSUMES', 'ABSENT']))
     expect(CANONICAL_TOKENS.length).toBe(21)
-    expect(POLICY_NAMES.length).toBe(7)
+    expect(POLICY_NAMES.length).toBe(5)
   })
 
   it('the known masking case is detected: the admin base policy DECLARES the hairline token', () => {
@@ -55,7 +55,7 @@ describe('token scope table — computed against the baseline', () => {
     expect(table.border['buyer-dark-override']).toBe('CONSUMES')
   })
 
-  it('the greenfield roles (doing, people, earnings) are genuinely ABSENT in all seven policies', () => {
+  it('the greenfield roles (doing, people, earnings) are genuinely ABSENT in all five policies', () => {
     for (const token of ['doing', 'people', 'earnings'] as const) {
       for (const policy of POLICY_NAMES) {
         expect(table[token][policy]).toBe('ABSENT')
@@ -127,8 +127,10 @@ describe('provenance (CODEX-RESPONSE-261208-contract-gaps-and-ids.md ruling 1) �
   })
 })
 
-describe('extractPolicyBlocks refuses a missing globals.css path rather than silently returning an empty table', () => {
-  it('throws when handed a path that does not exist', () => {
-    expect(() => extractPolicyBlocks(path.join(process.cwd(), 'app/this-file-does-not-exist.css'))).toThrow()
-  })
-})
+// UPDATED 42.1-06: the "refuses a missing globals.css path" describe block
+// that used to live here was removed. `extractPolicyBlocks` no longer
+// takes a path argument at all -- D-8 deleted the two room-wrapper
+// policies, which were the only reason this function ever read
+// app/globals.css from disk. The three remaining policies (buyer, admin,
+// Selects player) come entirely from already-imported theme-module
+// constants, so there is no file-read path left to fail closed on.

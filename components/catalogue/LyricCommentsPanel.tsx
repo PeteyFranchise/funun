@@ -19,12 +19,12 @@ import { MicroReactionBar } from './MicroReactionBar'
 // product, so the anchored unit (a comment card, the reply composer) gets a
 // deliberate SIBLING of d9's stream-bubble language rather than a copy of
 // it: it borrows the bubble's surface (`bg-d9sf`) and hairline
-// (`border-d9hair`), but never the 22px-with-one-tail radius (`d9r`, D-28)
-// that is the conversation's own signature — see `RoomComposer.tsx`'s
-// header for where that asymmetric radius is actually used. Lending that
-// same radius to an anchored comment would visually say "this is a message
-// in the stream," which is the opposite of what D-02 means. Anchored
-// content here instead takes the small square radius token, `d9sq` (4px),
+// (`border-d9hair`), but never the 22px-with-one-tail radius (D-28) that
+// is the conversation's own signature — see `RoomComposer.tsx`'s header
+// for where that asymmetric radius is actually used. Lending that same
+// radius to an anchored comment would visually say "this is a message in
+// the stream," which is the opposite of what D-02 means. Anchored content
+// here instead takes the small square radius, `rounded-[4px]` (D-28),
 // applied uniformly to all four corners rather than as one tail — a plain
 // rounded rectangle, not a bubble. `LyricSuggestionPanel.tsx`,
 // `LyricHistoryPanel.tsx`, `LyricLiftPanel.tsx` and

@@ -174,13 +174,25 @@ async function main() {
     assert.ok(realCss.includes('--border: rgba(255, 255, 255, 0.08);'), 'the hand-written :root hairline custom property is not present verbatim in the compiled output')
   })
 
-  await check('the dormant light room block survives: .d9-room.light is present in the artifact', () => {
-    assert.ok(realCss.includes('.d9-room.light'), '.d9-room.light is missing from the compiled output')
+  // UPDATED 42.1-06: these two checks used to document a live defect —
+  // the dark `.d9-room` block tree-shaken out of the compile while the
+  // light half still shipped, unreachable, to production. D-8 deletes
+  // BOTH blocks and both their theme-key declarations outright (zero
+  // consumers, re-measured at deletion time by
+  // `__tests__/d9-dead-ownership-removed.test.ts`). The two checks below
+  // now assert the post-deletion state directly, rather than being
+  // retired: they are still the cheapest place to catch a REGRESSION — if
+  // either block's source text ever reappears, the first check below fails
+  // the moment it does, by name.
+
+  await check('the dormant light room block is GONE: .d9-room.light is absent from both the source file and the compiled artifact (42.1-06, D-8)', () => {
+    assert.ok(!sourceCss.includes('.d9-room.light'), '.d9-room.light has reappeared in app/globals.css — D-8 deleted it')
+    assert.ok(!realCss.includes('.d9-room.light'), '.d9-room.light is present in the compiled output — it should have been deleted (D-8) and, even if it somehow reappeared in source, the dark half of this same wrapper was already shown purged by Tailwind\'s own JIT')
   })
 
-  await check('the dark .d9-room block does NOT survive compilation, while the same declaration is present in the source file (both halves asserted in one check)', () => {
-    assert.ok(sourceCss.includes('--d9-bg: #0e0d0b;'), 'sanity: the dark .d9-room block must exist in app/globals.css for this to be a meaningful absence check')
-    assert.ok(!realCss.includes('--d9-bg: #0e0d0b;'), 'the dark .d9-room block survived compilation — this plan expected it purged (42.1-CONTEXT.md: a live defect, the dark block is tree-shaken while only .light ships)')
+  await check('the dark .d9-room block is ALSO gone from the source file, not merely absent from the compile (42.1-06, D-8) — the pre-deletion state had it present in source and purged only by Tailwind\'s JIT; this asserts the stronger, post-deletion fact', () => {
+    assert.ok(!sourceCss.includes('--d9-bg: #0e0d0b;'), 'the dark .d9-room block has reappeared in app/globals.css — D-8 deleted it from source, not merely relying on JIT purging')
+    assert.ok(!realCss.includes('--d9-bg: #0e0d0b;'), 'the dark .d9-room block is present in the compiled output')
   })
 
   await check('the .d9-room wrapper is applied nowhere — search space: every tracked file under app/, components/, lib/, any extension, excluding its own declaration in app/globals.css and comment-only mentions (this harness\'s own header prose included)', () => {

@@ -168,12 +168,6 @@ const config: Config = {
       },
       borderRadius: {
         card: '18px',
-        // d9 radii (42-04, D-28): the 22px signature radius and the 4px
-        // tail corner. The signature is a large radius with exactly one
-        // 4px corner acting as the tail, applied to bubbles and to the
-        // composer so the composer reads as part of the conversation.
-        d9r: '22px',
-        d9sq: '4px',
       },
     },
   },
