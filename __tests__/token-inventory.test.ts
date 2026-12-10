@@ -213,6 +213,46 @@ describe('repository-level arms', () => {
     // this equality arm.
   })
 
+  // 42.1-08 gap closure (42.1-VERIFICATION.md gaps[1]): the test above
+  // compares COUNTS only, which a one-for-one class swap holds — proven
+  // by swapping WriterRoomPresence.tsx:195's sole `bg-d9mu/50` for a
+  // brand-new `bg-d9mu/77` and watching the count-only test above stay
+  // green in isolation. The baseline's own `tokens` map (keyed by
+  // className, 91 entries) is read here and NEVER diffed anywhere else
+  // in this file — this is the named-set check `wave-unplayed-role.test.ts`'s
+  // `SANCTIONED_ALLOWLIST` and `token-scope-table.test.ts`'s
+  // `SOURCELESS_ROLES` already use, applied to this baseline too.
+  it('MUST SUCCEED: the computed inventory reproduces the committed baseline\'s NAMED token set, not merely its counts (a one-for-one class swap is caught here, by name)', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const baseline = JSON.parse(readFileSync(path.join(REPO_ROOT, '.planning/baselines/token-inventory.json'), 'utf8'))
+    const liveNames = inventory.candidates.map(c => c.className).sort()
+    const baselineNames = Object.keys(baseline.tokens as Record<string, unknown>).sort()
+    expect(liveNames).toEqual(baselineNames)
+  })
+
+  it('MUST FAIL (must-fail partner): swapping one real candidate\'s class name for a never-before-seen one breaks the named-set check above, by name, even though the count stays identical', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const baseline = JSON.parse(readFileSync(path.join(REPO_ROOT, '.planning/baselines/token-inventory.json'), 'utf8'))
+    const baselineNames = Object.keys(baseline.tokens as Record<string, unknown>).sort()
+
+    // Simulates exactly the reproduction the gap report ran against the
+    // real tree (WriterRoomPresence.tsx:195's bg-d9mu/50 -> bg-d9mu/77):
+    // one real name removed, one never-before-seen name added. The count
+    // is unchanged — only the membership moved.
+    const swappedNames = [...inventory.candidates.map(c => c.className)]
+    const swapIndex = swappedNames.indexOf('bg-d9mu/50')
+    expect(swapIndex).toBeGreaterThanOrEqual(0) // non-vacuity: the class this gap names is really present today
+    swappedNames[swapIndex] = 'bg-d9mu/77'
+    const sortedSwapped = [...swappedNames].sort()
+
+    // The count-only check's own equality survives the swap (same shape
+    // the gap report demonstrated against the real headline-count test).
+    expect(sortedSwapped.length).toBe(baselineNames.length)
+    // The named-set check does NOT survive it — this is the assertion
+    // that must fail for the fix above to be doing real work.
+    expect(sortedSwapped).not.toEqual(baselineNames)
+  })
+
   it('MUST SUCCEED (both directions): the movement helper reports an increase as a violation and a decrease as allowed', () => {
     expect(brokenRenderedConsumerMovementAllowed(10, 9)).toBe(true)
     expect(brokenRenderedConsumerMovementAllowed(10, 10)).toBe(true)

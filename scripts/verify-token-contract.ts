@@ -818,7 +818,7 @@ async function main() {
   console.log('\n── Informational: repository comments asserting jsdom\'s absence ──')
 
   const jsdomAbsenceCount = countJsdomAbsenceComments()
-  console.log(`  ${jsdomAbsenceCount} source comment(s) still assert "no jsdom in this repo" (informational — unchanged by this plan, deferred to a cleanup wave)`)
+  console.log(`  ${jsdomAbsenceCount} source file(s) still assert "no jsdom in this repo" (informational — unchanged by this plan, deferred to a cleanup wave)`)
 
   // ─── Report ───────────────────────────────────────────────────────────
   const failed = results.filter(r => r.status === 'fail')

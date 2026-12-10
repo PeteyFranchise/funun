@@ -129,7 +129,7 @@ describe('the baseline reproduces, and every entry carries a non-null ratio', ()
   })
 })
 
-describe('every panel was resolved through the real cascade, not typed (cross-check against the route-policy baseline where overlap exists)', () => {
+describe('every panel\'s committed number matches a literal re-check against app/globals.css (the LIVE resolution proof lives in status-contrast-source.test.ts)', () => {
   it('the canonical surface\'s panel equals the committed canonical --panel-rgb triplet (app/globals.css:52)', () => {
     const row = baseline.find(r => r.surface === 'canonical' && r.role === 'pass')!
     expect(row.panel).toEqual({ r: 26, g: 24, b: 21 })

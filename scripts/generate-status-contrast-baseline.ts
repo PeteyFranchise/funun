@@ -18,77 +18,22 @@ import {
   compositeSourceOver,
   relativeLuminanceWCAG,
   contrastRatio,
-  hexToRgb,
   verdictAgainstPublishedMinimum,
   type RGB,
 } from '../lib/tailwind-guard/contrast'
+import { deriveStatusContrastInputs, type Role, type Surface } from '../lib/tailwind-guard/status-contrast-source'
 
-type Role = 'pass' | 'warn' | 'danger'
-type Surface = 'admin-dark' | 'admin-light' | 'buyer-light' | 'buyer-dark' | 'canonical'
-
-type StatusTriplet = { fg: string; fillHex: string; fillAlpha: number; lineHex: string; lineAlpha: number }
-
-// ─── Real values, read by hand from the imported theme constants and
+// ─── Real values, PARSED from the imported theme constants and
 // app/globals.css's second :root rule (42.1-02/03's own committed
-// contract) — the same strings those files declare, not re-derived. ─────
+// contract) — not retyped. `deriveStatusContrastInputs` (42.1-08 gap
+// closure) reads `ADMIN_CONSOLE_CSS`, `FNBL_CSS` and `app/globals.css`
+// directly and resolves every `var()` indirection it finds, failing
+// loudly on anything it cannot resolve. A future colour edit in any of
+// the three sources changes what this script reads, and
+// `__tests__/status-contrast-source.test.ts` catches the resulting drift
+// against the committed baseline by name. ─────────────────────────────
 
-const SURFACES: Record<Surface, { panel: RGB; roles: Record<Role, StatusTriplet> }> = {
-  'admin-dark': {
-    // components/admin/console-theme.ts:25 — `.fncon{--panel:var(--card);...}`;
-    // --card is app/globals.css:11, #121214.
-    panel: hexToRgb('#121214'),
-    roles: {
-      pass: { fg: '#34D399', fillHex: '#34D399', fillAlpha: 0.11, lineHex: '#34D399', lineAlpha: 0.3 },
-      warn: { fg: '#F4C77B', fillHex: '#F59E0B', fillAlpha: 0.11, lineHex: '#F59E0B', lineAlpha: 0.3 },
-      danger: { fg: '#F9A8C0', fillHex: '#F43F5E', fillAlpha: 0.1, lineHex: '#F43F5E', lineAlpha: 0.3 },
-    },
-  },
-  'admin-light': {
-    // components/admin/console-theme.ts:30 — `.fncon[data-theme="light"]{--panel:#F1EDFE;...}`
-    panel: hexToRgb('#F1EDFE'),
-    roles: {
-      // Opaque in light (console-theme.ts's own literal fg/bg/line triplet) —
-      // alpha 1, so compositing is a no-op, matching the plan's own framing:
-      // "the admin console in light, where the fills are opaque."
-      pass: { fg: '#0B7A57', fillHex: '#E4F6EF', fillAlpha: 1, lineHex: '#B6E4D3', lineAlpha: 1 },
-      warn: { fg: '#8A5B04', fillHex: '#FDF3E0', fillAlpha: 1, lineHex: '#F0DCB2', lineAlpha: 1 },
-      danger: { fg: '#A62742', fillHex: '#FDEBEF', fillAlpha: 1, lineHex: '#F5C9D3', lineAlpha: 1 },
-    },
-  },
-  'buyer-light': {
-    // components/buyer/fnbl-theme.ts:18 — `.fnbl{--wash:#F1EDFE;...}` (the
-    // surface a status chip in the buyer portal actually sits on).
-    panel: hexToRgb('#F1EDFE'),
-    roles: {
-      pass: { fg: '#0B7A57', fillHex: '#E4F6EF', fillAlpha: 1, lineHex: '#B6E4D3', lineAlpha: 1 },
-      warn: { fg: '#8A5B04', fillHex: '#FDF3E0', fillAlpha: 1, lineHex: '#F0DCB2', lineAlpha: 1 },
-      danger: { fg: '#A62742', fillHex: '#FDEBEF', fillAlpha: 1, lineHex: '#F5C9D3', lineAlpha: 1 },
-    },
-  },
-  'buyer-dark': {
-    // components/buyer/fnbl-theme.ts:22 — `.fnbl[data-theme="dark"]{--wash:var(--card-2);...}`;
-    // --card-2 is app/globals.css:12, #161618.
-    panel: hexToRgb('#161618'),
-    roles: {
-      pass: { fg: '#34D399', fillHex: '#34D399', fillAlpha: 0.11, lineHex: '#34D399', lineAlpha: 0.3 },
-      warn: { fg: '#F4C77B', fillHex: '#F59E0B', fillAlpha: 0.11, lineHex: '#F59E0B', lineAlpha: 0.3 },
-      danger: { fg: '#F9A8C0', fillHex: '#F43F5E', fillAlpha: 0.1, lineHex: '#F43F5E', lineAlpha: 0.3 },
-    },
-  },
-  canonical: {
-    // app/globals.css:52/99 — --panel-rgb: 26 24 21, --panel: rgb(var(--panel-rgb)/1).
-    // The surface 42.2's port will put these status triplets on.
-    panel: { r: 26, g: 24, b: 21 },
-    roles: {
-      // app/globals.css:91/110-112 — --success-rgb: 52 211 153.
-      pass: { fg: '#34D399', fillHex: '#34D399', fillAlpha: 0.11, lineHex: '#34D399', lineAlpha: 0.3 },
-      // app/globals.css:92/113-115 — --warning-rgb: 251 191 36 (#fbbf24).
-      warn: { fg: '#FBBF24', fillHex: '#FBBF24', fillAlpha: 0.11, lineHex: '#FBBF24', lineAlpha: 0.3 },
-      // app/globals.css:93-94/116-118 — --danger-fg-rgb: 249 168 192, --danger-rgb: 244 63 94.
-      danger: { fg: '#F9A8C0', fillHex: '#F43F5E', fillAlpha: 0.1, lineHex: '#F43F5E', lineAlpha: 0.3 },
-    },
-  },
-}
+const SURFACES = deriveStatusContrastInputs()
 
 type Row = {
   surface: Surface
@@ -119,9 +64,9 @@ for (const surface of Object.keys(SURFACES) as Surface[]) {
   const { panel, roles } = SURFACES[surface]
   for (const role of Object.keys(roles) as Role[]) {
     const t = roles[role]
-    const fgRgb = hexToRgb(t.fg)
-    const fillBase = hexToRgb(t.fillHex)
-    const lineBase = hexToRgb(t.lineHex)
+    const fgRgb = t.fg
+    const fillBase = t.fill
+    const lineBase = t.line
     const fillComposited = compositeSourceOver(fillBase, t.fillAlpha, panel)
     const lineOutsideComposited = compositeSourceOver(lineBase, t.lineAlpha, panel)
     const lineInsideComposited = compositeSourceOver(lineBase, t.lineAlpha, fillComposited)
