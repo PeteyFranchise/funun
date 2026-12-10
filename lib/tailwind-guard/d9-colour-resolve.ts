@@ -23,62 +23,11 @@
 // (`background-color`, on a synthetic wrapper rule). The value itself is
 // never retyped; only the wrapper rule is hand-written.
 
-import { normalizeColor } from './computed-style'
-import { createStyleDocument, computedProperty } from './computed-style'
-import { cssClassSelector } from './compiled-selectors'
+import { normalizeColor, createStyleDocument, computedProperty } from './computed-style'
+import { type ColourTuple, parseColourTuple, tuplesEqual, extractColourExpression } from './d9-colour-expression'
 
-export type ColourTuple = { r: number; g: number; b: number; a: number }
-
-const RGB_PATTERN = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/
-
-/** Parses a normalised `rgb()`/`rgba()` string into integer channels and a
- * four-decimal alpha. Returns `null` for anything else (fully transparent
- * sentinel strings included) — callers decide what a `null` resolution
- * means for their own assertion rather than this function guessing. */
-export function parseColourTuple(computed: string): ColourTuple | null {
-  const m = computed.match(RGB_PATTERN)
-  if (!m) return null
-  return {
-    r: Math.round(Number(m[1])),
-    g: Math.round(Number(m[2])),
-    b: Math.round(Number(m[3])),
-    a: m[4] === undefined ? 1 : Number(Number(m[4]).toFixed(4)),
-  }
-}
-
-/** Channels compared as integers 0-255, alpha compared to four decimal
- * places — the tolerance this plan states explicitly rather than leaving
- * to judgement. */
-export function tuplesEqual(a: ColourTuple | null, b: ColourTuple | null): boolean {
-  if (a === null || b === null) return a === b
-  return a.r === b.r && a.g === b.g && a.b === b.b && Math.abs(a.a - b.a) < 0.00005
-}
-
-const COLOUR_DECLARATION_PATTERN =
-  /(?:background-color|(?<!text-)color|border(?:-(?:top|right|bottom|left))?-color|accent-color|text-decoration-color|--tw-ring-color)\s*:\s*([^;]+);/
-
-/**
- * Finds the compiled rule for `className` in `compiledCss` and returns the
- * verbatim colour value expression it declares (never retyped). Returns
- * `null` if the class did not emit a rule at all — the caller's job to
- * decide whether that is a failure (a "silent drop," this repository's
- * named failure shape) or an expected absence (e.g. the real production
- * compile never emitting a variant-only class the census correctly
- * stripped its prefix from).
- */
-export function extractColourExpression(compiledCss: string, className: string): string | null {
-  const selector = cssClassSelector(className)
-  const ruleRe = new RegExp(escapeForRegex(selector) + '\\s*\\{([^}]*)\\}')
-  const m = compiledCss.match(ruleRe)
-  if (!m) return null
-  const decl = m[1].match(COLOUR_DECLARATION_PATTERN)
-  if (!decl) return null
-  return decl[1].trim()
-}
-
-function escapeForRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
+export type { ColourTuple }
+export { parseColourTuple, tuplesEqual, extractColourExpression }
 
 /**
  * Evaluates a colour value expression lifted verbatim from a compiled rule

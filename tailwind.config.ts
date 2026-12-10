@@ -35,37 +35,66 @@ const config: Config = {
         hair: 'rgba(255,255,255,.08)', // hairline border
         hairstrong: 'rgba(255,255,255,.16)', // emphasis border
 
-        // ─── d9 tokens (42-04) — additive, temporary fork ───────────────
-        // 1. Temporary fork by decision: Phase 42 applies d9 to the
-        //    Writer's Room only; Phase 42.1 ports it app-wide and these
-        //    `d9`-prefixed names are renamed to the canonical ones.
-        // 2. The colours above (`card`, `lav`, `hair`, ...) are literal
-        //    hex, not `var()` references, so a scoped custom-property
-        //    block cannot re-skin an existing utility — that is why these
-        //    are new names rather than an override of the existing keys.
-        // 3. Phase 42.1 converts the theme to the `rgb(var(--x) /
-        //    <alpha-value>)` channel-triplet form, because 356 existing
-        //    slash-opacity usages across app/ and components/ depend on
-        //    it; these d9 literals are not yet in that form. `lib/` is
-        //    outside this config's `content` glob below, so any
-        //    slash-opacity (or other Tailwind) class literal written in
-        //    `lib/` never compiles regardless of this conversion — see
-        //    the 2026-12-08 Playbook markdown-components fix, which moved
-        //    the one `lib/` file that rendered JSX with Tailwind classes
-        //    into `components/` rather than widening this glob.
-        // 4. Accepted consequence (see
-        //    .planning/deliberations/2026-12-05-d9-becomes-the-app-palette.md):
-        //    between 42 and 42.1 the Writer's Room looks like d9 and the
-        //    rest of the app does not. That two-visual-worlds state is
-        //    accepted as a transition — if 42.1 slips, the split becomes
-        //    permanent by default.
-        d9bg: '#0e0d0b',
-        d9sf: '#1a1815',
-        d9ink: '#ece6da',
-        d9mu: '#8a8273',
-        d9ac: '#ff9a3c',
-        d9ac2: '#3cc8ff',
-        d9hair: 'color-mix(in srgb, #ece6da 11%, transparent)',
+        // ─── d9 tokens (42-04, wired 42.1-03) — additive, now canonical ──
+        // 1. Temporary fork by decision: Phase 42 applied d9 to the
+        //    Writer's Room only. Phase 42.1-03 (this edit) repoints these
+        //    seven keys at the canonical channel triplets 42.1-02 declared
+        //    in app/globals.css's second `:root` rule, so `bg-d9sf` reads
+        //    `--panel-rgb` instead of a literal hex. The `d9`-prefixed
+        //    KEY NAMES are still transitional — the rename to the
+        //    canonical names (`theme-panel` etc.) is the route-level
+        //    port's work, not this wave's. No consumer was migrated here:
+        //    the 47 files under components/catalogue/ that write `bg-d9sf`
+        //    etc. are untouched, and render the identical colour because
+        //    the canonical triplets were declared, by this ruling's own
+        //    mapping, to equal the d9 values exactly (42.1-TOKEN-CONTRACT.md §1).
+        // 2. Six of the seven are now `var()` references via the
+        //    channel-triplet form below — a scoped custom-property block
+        //    COULD in principle re-skin one of these utilities if it ever
+        //    declared one of the six `--<role>-rgb` names. Verified it does
+        //    not, for any of the seven scoped policies
+        //    (`lib/tailwind-guard/token-scope.ts`'s classifier, asserted in
+        //    `scripts/verify-token-contract.ts`). The legacy keys just
+        //    above (`card`, `lav`, `hair`, ...) remain literal hex and
+        //    stay immune, unaffected by this edit.
+        // 3. Phase 42.1-02 already declared the channel-triplet
+        //    (`rgb(var(--x) / <alpha-value>)`) form for the canonical
+        //    `theme-*` bridge keys below; this edit applies that same form
+        //    to the seven d9 keys so the 371 existing slash-opacity
+        //    call sites across app/ and components/ resolve through a
+        //    variable. `lib/` stays outside this config's `content` glob,
+        //    so any class literal written there never compiles regardless
+        //    of this conversion (42.1-RESEARCH.md §3.3).
+        // 4. The two-visual-worlds state this comment described under
+        //    Phase 42 — the Writer's Room looking like d9 while the rest
+        //    of the app does not — is UNCHANGED by this edit: no component
+        //    outside components/catalogue/ consumes a d9 key, and no
+        //    rendered colour moved anywhere. The remaining D-9 proof chunk
+        //    (provisional light seam, five-policy route isolation, status
+        //    values at their real surface, inventory movement) is still
+        //    outstanding and is not claimed here.
+        //
+        // The mapping (42.1-TOKEN-CONTRACT.md §1, "d9, ruling's mapping"):
+        // d9bg -> ground, d9sf -> panel, d9ink -> ink, d9mu -> ink-2,
+        // d9ac -> doing, d9ac2 -> people. Six take the `<alpha-value>`
+        // placeholder; `d9hair` takes a FIXED alpha instead, because
+        // Tailwind 3 cannot multiply a token's own alpha by a modifier —
+        // a placeholder on `d9hair` would make its 247 base-utility
+        // consumers fully opaque with no modifier. The replacement is
+        // exact, not approximate: `color-mix(in srgb, #ece6da 11%,
+        // transparent)` resolves to the canonical ink channels at eleven
+        // hundredths, which `rgb(var(--ink-rgb) / 0.11)` states directly
+        // (42.1-RESEARCH.md §3.2(b), verified end to end in jsdom 31).
+        // Zero source files write a slash modifier on `d9hair` today
+        // (verified across tracked files under app/ and components/) —
+        // the hazard this closes is prospective, not a live defect.
+        d9bg: 'rgb(var(--ground-rgb) / <alpha-value>)',
+        d9sf: 'rgb(var(--panel-rgb) / <alpha-value>)',
+        d9ink: 'rgb(var(--ink-rgb) / <alpha-value>)',
+        d9mu: 'rgb(var(--ink-2-rgb) / <alpha-value>)',
+        d9ac: 'rgb(var(--doing-rgb) / <alpha-value>)',
+        d9ac2: 'rgb(var(--people-rgb) / <alpha-value>)',
+        d9hair: 'rgb(var(--ink-rgb) / 0.11)',
 
         // ─── theme-* bridge (42.1-02, D-4) — the canonical contract ─────
         // One namespaced key per canonical role declared in app/globals.css's

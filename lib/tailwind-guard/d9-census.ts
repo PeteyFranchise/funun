@@ -222,6 +222,6 @@ export function findInterpolatedD9Usages(cwd: string = process.cwd()): string[] 
  * those, which is an artifact of the method, not a finding
  * (42.1-RESEARCH.md §3; same technique Wave 0's `compileSlashOpacityTruthTable`
  * uses). */
-export function syntheticRawHtmlFor(entries: readonly CensusEntry[]): string {
+export function syntheticRawHtmlFor(entries: readonly { className: string }[]): string {
   return entries.map(e => `<div class="${e.className}"></div>`).join('\n')
 }
