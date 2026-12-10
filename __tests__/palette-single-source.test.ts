@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'fs'
 import path from 'path'
+import tailwindConfig from '../tailwind.config'
 
 // ─────────────────────────────────────────────────────────────────────────
 // Palette single-source guard.
@@ -32,6 +33,20 @@ const ROOT = process.cwd()
 // Token name in tailwind.config.ts <-> var name in app/globals.css. The
 // names differ between the two files; a comparison that assumes they match
 // is comparing nothing.
+//
+// FROZEN LEGACY MAPPING (42.1-02, D-4): `ink -> --bg` is the FROZEN legacy
+// mapping, not the canonical one. Phase 42.1 introduces a canonical CSS
+// variable `--ink` that means TEXT (buyer, admin and d9 all already use
+// "ink" for text) while this Tailwind key keeps meaning the page ground.
+// That is two different facts about two different names that happen to
+// share four letters: the Tailwind key `ink` is frozen at black
+// (tailwind.config.ts's retirement-gate comment) until its ~52 call sites
+// reach zero; the canonical CSS variable `--ink` lives at the SECOND :root
+// rule and is bridged to Tailwind as the namespaced `theme-ink` key — never
+// as a second definition of `ink` itself. Do NOT "fix" this map into
+// agreement with the canonical meaning while those 52 consumers still
+// depend on the legacy one; the retirement is 42.2's closure gate, not a
+// typo here.
 const NAME_MAP: Array<{ tw: string; css: string }> = [
   { tw: 'ink', css: '--bg' },
   { tw: 'card', css: '--card' },
@@ -314,5 +329,56 @@ describe('no dark, blue-dominant surface literal survives (app/components only)'
       })
     }
     expect(offenders).toEqual([])
+  })
+})
+
+// ─── Half (e): the D-4 quarantine — `ink` stays black, canonical text
+// never resolves through a key named exactly `ink` ────────────────────────
+//
+// Named for what it checks (label-integrity-funun): the frozen legacy key
+// does not drift toward the canonical meaning, and the canonical meaning
+// does not accidentally land back on the frozen key's name. Two distinct
+// failure directions, both checked.
+
+describe('D-4 quarantine: the legacy ink key is frozen at black; canonical text never carries the name "ink"', () => {
+  function configuredColors(): Record<string, string> {
+    const colors = tailwindConfig.theme?.extend?.colors
+    if (!colors || typeof colors !== 'object') {
+      throw new Error('configuredColors: tailwind.config.ts has no theme.extend.colors object')
+    }
+    return colors as Record<string, string>
+  }
+
+  it('the Tailwind key named exactly "ink" resolves to black', () => {
+    const colors = configuredColors()
+    expect(colors.ink).toBe('#000000')
+  })
+
+  it('no key whose name is EXACTLY "ink" carries a canonical text colour (the namespaced theme-ink key carries it instead)', () => {
+    const colors = configuredColors()
+    // Bounded: this must not match `theme-ink`, `d9ink`, or any other key
+    // that merely contains the substring "ink".
+    const exactInkKeys = Object.keys(colors).filter(key => key === 'ink')
+    expect(exactInkKeys).toEqual(['ink'])
+    for (const key of exactInkKeys) {
+      expect(colors[key]).toBe('#000000')
+      expect(colors[key]).not.toBe(colors['theme-ink'])
+    }
+    expect(colors['theme-ink']).toBeDefined()
+  })
+
+  it("app/globals.css's canonical --ink custom property is declared in the SECOND :root rule, never inside the frozen legacy block", () => {
+    const fs = require('fs')
+    const path = require('path')
+    const css = fs.readFileSync(path.join(process.cwd(), 'app/globals.css'), 'utf8') as string
+    const rootBlocks = css.match(/:root\s*\{[^}]*\}/g) ?? []
+    expect(rootBlocks.length).toBeGreaterThanOrEqual(2)
+    const [legacyRoot, canonicalRoot] = rootBlocks
+    // The legacy block (byte-locked by __tests__/d9-token-scope.test.ts)
+    // declares --bg, not --ink -- it never meant text.
+    expect(legacyRoot).not.toMatch(/--ink:/)
+    // The second :root rule is where the canonical, text-meaning --ink
+    // lives.
+    expect(canonicalRoot).toMatch(/--ink:/)
   })
 })

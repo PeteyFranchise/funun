@@ -10,7 +10,20 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ink: '#000000', // page background (pure black, neutral ground)
+        // ─── legacy ink key — FROZEN (D-4, 42.1-02) ─────────────────────
+        // `ink` means the page ground here and TEXT everywhere else (d9,
+        // buyer, admin all use "ink" for text). Redefining this key in
+        // place would make the 52 `*-ink` call sites ambiguous or
+        // inverted with nothing failing to compile — two of them
+        // (FirstSignInWelcome.tsx:51, RightsSetupCompanion.tsx:151) are
+        // already black text on a white button; redefining `ink` in
+        // place turns that into cream-on-white. The canonical, TEXT
+        // meaning of "ink" lives at the namespaced `theme-ink` key
+        // below. RETIREMENT GATE: this key is removed when its
+        // reachable consumer count reaches zero — that is 42.2's
+        // closure gate, not this plan's. Never two Tailwind definitions
+        // named `ink` with different meanings.
+        ink: '#000000', // page background (pure black, neutral ground) — frozen
         card: '#121214', // card / panel surface
         card2: '#161618', // raised surface (nav active, chips, icon tiles)
         lav: '#d4d4d8', // secondary text (neutral grey)
@@ -53,6 +66,40 @@ const config: Config = {
         d9ac: '#ff9a3c',
         d9ac2: '#3cc8ff',
         d9hair: 'color-mix(in srgb, #ece6da 11%, transparent)',
+
+        // ─── theme-* bridge (42.1-02, D-4) — the canonical contract ─────
+        // One namespaced key per canonical role declared in app/globals.css's
+        // second :root rule (see 42.1-TOKEN-CONTRACT.md §1). Opaque roles use
+        // the `<alpha-value>` placeholder (Tailwind substitutes the slash
+        // modifier, or defaults to fully opaque with none). Roles that are
+        // already translucent by design (the `-bg`/`-line` status triplets,
+        // `theme-border-2`, `theme-wave-unplayed`) use a FIXED decimal alpha
+        // instead — `<alpha-value>` would make them fully opaque with no
+        // modifier, and `color-mix()` cannot take a `/NN` modifier at all
+        // (42.1-RESEARCH.md §3.2(b); proved in
+        // __tests__/token-contract-bridge.test.ts). `theme-border` does NOT
+        // exist here — `--border` is canonical but not bridged in this wave
+        // (D-8; see 42.1-TOKEN-CONTRACT.md §3).
+        'theme-ground': 'rgb(var(--ground-rgb) / <alpha-value>)',
+        'theme-panel': 'rgb(var(--panel-rgb) / <alpha-value>)',
+        'theme-panel-2': 'rgb(var(--panel-2-rgb) / <alpha-value>)',
+        'theme-ink': 'rgb(var(--ink-rgb) / <alpha-value>)',
+        'theme-ink-2': 'rgb(var(--ink-2-rgb) / <alpha-value>)',
+        'theme-ink-3': 'rgb(var(--ink-3-rgb) / <alpha-value>)',
+        'theme-border-2': 'rgb(var(--border-2-rgb) / 0.16)',
+        'theme-doing': 'rgb(var(--doing-rgb) / <alpha-value>)',
+        'theme-people': 'rgb(var(--people-rgb) / <alpha-value>)',
+        'theme-earnings': 'rgb(var(--earnings-rgb) / <alpha-value>)',
+        'theme-success-fg': 'rgb(var(--success-rgb) / <alpha-value>)',
+        'theme-success-bg': 'rgb(var(--success-rgb) / 0.11)',
+        'theme-success-line': 'rgb(var(--success-rgb) / 0.3)',
+        'theme-warning-fg': 'rgb(var(--warning-rgb) / <alpha-value>)',
+        'theme-warning-bg': 'rgb(var(--warning-rgb) / 0.11)',
+        'theme-warning-line': 'rgb(var(--warning-rgb) / 0.3)',
+        'theme-danger-fg': 'rgb(var(--danger-fg-rgb) / <alpha-value>)',
+        'theme-danger-bg': 'rgb(var(--danger-rgb) / 0.1)',
+        'theme-danger-line': 'rgb(var(--danger-rgb) / 0.3)',
+        'theme-wave-unplayed': 'rgb(var(--ink-2-rgb) / 0.45)',
       },
       backgroundImage: {
         grad: 'linear-gradient(105deg,#818CF8 0%,#D946EF 100%)',
