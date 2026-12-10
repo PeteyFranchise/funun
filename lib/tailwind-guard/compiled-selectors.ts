@@ -105,14 +105,27 @@ export function assertNonEmptyCompiledOutput(output: string, context: string): v
   }
 }
 
-export async function compileRealStylesheet(): Promise<string> {
-  const css = readFileSync(GLOBALS_CSS_PATH, 'utf8')
-  const result = await postcss([tailwindcss(realTailwindConfig as Config)]).process(css, {
-    from: GLOBALS_CSS_PATH,
+/**
+ * General compile primitive (42.1-03, interface_context): a CSS string and a
+ * Tailwind config OBJECT in, compiled output out. Added because 42.1-03's
+ * must-fail arms need compiles of MODIFIED configs (a mis-pointed d9 key, a
+ * `:root` block with the canonical triplets stripped) and the interface
+ * contract forbids routing a caller-supplied path into a file read
+ * (CodeQL `js/path-injection`, no bypass actors on `main`'s merge gate).
+ * Every caller passes CSS and config as in-memory values, never a path.
+ */
+export async function compileStylesheet(css: string, config: Config, context = 'compileStylesheet'): Promise<string> {
+  const result = await postcss([tailwindcss(config)]).process(css, {
+    from: path.join(process.cwd(), 'tailwind-guard-virtual.css'),
   })
   const output = result.css
-  assertNonEmptyCompiledOutput(output, 'compileRealStylesheet')
+  assertNonEmptyCompiledOutput(output, context)
   return output
+}
+
+export async function compileRealStylesheet(): Promise<string> {
+  const css = readFileSync(GLOBALS_CSS_PATH, 'utf8')
+  return compileStylesheet(css, realTailwindConfig as Config, 'compileRealStylesheet')
 }
 
 // ─── Slash-opacity emission predicate (42.1-01) ─────────────────────────

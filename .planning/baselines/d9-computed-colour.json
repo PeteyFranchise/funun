@@ -1,0 +1,750 @@
+[
+  {
+    "className": "accent-d9ac",
+    "declaredExpression": "#ff9a3c",
+    "computed": "rgb(255, 154, 60)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 1
+    }
+  },
+  {
+    "className": "accent-d9ac2",
+    "declaredExpression": "#3cc8ff",
+    "computed": "rgb(60, 200, 255)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 1
+    }
+  },
+  {
+    "className": "accent-d9ink",
+    "declaredExpression": "#ece6da",
+    "computed": "rgb(236, 230, 218)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 1
+    }
+  },
+  {
+    "className": "bg-d9ac",
+    "declaredExpression": "rgb(255 154 60 / var(--tw-bg-opacity, 1))",
+    "computed": "rgb(255, 154, 60)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 1
+    }
+  },
+  {
+    "className": "bg-d9ac/[.04]",
+    "declaredExpression": "rgb(255 154 60 / .04)",
+    "computed": "rgba(255, 154, 60, 0.04)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 0.04
+    }
+  },
+  {
+    "className": "bg-d9ac/[.05]",
+    "declaredExpression": "rgb(255 154 60 / .05)",
+    "computed": "rgba(255, 154, 60, 0.05)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 0.05
+    }
+  },
+  {
+    "className": "bg-d9ac/10",
+    "declaredExpression": "rgb(255 154 60 / 0.1)",
+    "computed": "rgba(255, 154, 60, 0.1)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 0.1
+    }
+  },
+  {
+    "className": "bg-d9ac/60",
+    "declaredExpression": "rgb(255 154 60 / 0.6)",
+    "computed": "rgba(255, 154, 60, 0.6)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 0.6
+    }
+  },
+  {
+    "className": "bg-d9ac/80",
+    "declaredExpression": "rgb(255 154 60 / 0.8)",
+    "computed": "rgba(255, 154, 60, 0.8)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 0.8
+    }
+  },
+  {
+    "className": "bg-d9ac2",
+    "declaredExpression": "rgb(60 200 255 / var(--tw-bg-opacity, 1))",
+    "computed": "rgb(60, 200, 255)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 1
+    }
+  },
+  {
+    "className": "bg-d9ac2/[.08]",
+    "declaredExpression": "rgb(60 200 255 / .08)",
+    "computed": "rgba(60, 200, 255, 0.08)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.08
+    }
+  },
+  {
+    "className": "bg-d9ac2/[.13]",
+    "declaredExpression": "rgb(60 200 255 / .13)",
+    "computed": "rgba(60, 200, 255, 0.13)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.13
+    }
+  },
+  {
+    "className": "bg-d9ac2/[0.08]",
+    "declaredExpression": "rgb(60 200 255 / 0.08)",
+    "computed": "rgba(60, 200, 255, 0.08)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.08
+    }
+  },
+  {
+    "className": "bg-d9ac2/10",
+    "declaredExpression": "rgb(60 200 255 / 0.1)",
+    "computed": "rgba(60, 200, 255, 0.1)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.1
+    }
+  },
+  {
+    "className": "bg-d9ac2/15",
+    "declaredExpression": "rgb(60 200 255 / 0.15)",
+    "computed": "rgba(60, 200, 255, 0.15)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.15
+    }
+  },
+  {
+    "className": "bg-d9ac2/20",
+    "declaredExpression": "rgb(60 200 255 / 0.2)",
+    "computed": "rgba(60, 200, 255, 0.2)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.2
+    }
+  },
+  {
+    "className": "bg-d9ac2/25",
+    "declaredExpression": "rgb(60 200 255 / 0.25)",
+    "computed": "rgba(60, 200, 255, 0.25)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.25
+    }
+  },
+  {
+    "className": "bg-d9ac2/35",
+    "declaredExpression": "rgb(60 200 255 / 0.35)",
+    "computed": "rgba(60, 200, 255, 0.35)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.35
+    }
+  },
+  {
+    "className": "bg-d9ac2/45",
+    "declaredExpression": "rgb(60 200 255 / 0.45)",
+    "computed": "rgba(60, 200, 255, 0.45)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.45
+    }
+  },
+  {
+    "className": "bg-d9bg",
+    "declaredExpression": "rgb(14 13 11 / var(--tw-bg-opacity, 1))",
+    "computed": "rgb(14, 13, 11)",
+    "tuple": {
+      "r": 14,
+      "g": 13,
+      "b": 11,
+      "a": 1
+    }
+  },
+  {
+    "className": "bg-d9bg/30",
+    "declaredExpression": "rgb(14 13 11 / 0.3)",
+    "computed": "rgba(14, 13, 11, 0.3)",
+    "tuple": {
+      "r": 14,
+      "g": 13,
+      "b": 11,
+      "a": 0.3
+    }
+  },
+  {
+    "className": "bg-d9bg/40",
+    "declaredExpression": "rgb(14 13 11 / 0.4)",
+    "computed": "rgba(14, 13, 11, 0.4)",
+    "tuple": {
+      "r": 14,
+      "g": 13,
+      "b": 11,
+      "a": 0.4
+    }
+  },
+  {
+    "className": "bg-d9bg/50",
+    "declaredExpression": "rgb(14 13 11 / 0.5)",
+    "computed": "rgba(14, 13, 11, 0.5)",
+    "tuple": {
+      "r": 14,
+      "g": 13,
+      "b": 11,
+      "a": 0.5
+    }
+  },
+  {
+    "className": "bg-d9bg/80",
+    "declaredExpression": "rgb(14 13 11 / 0.8)",
+    "computed": "rgba(14, 13, 11, 0.8)",
+    "tuple": {
+      "r": 14,
+      "g": 13,
+      "b": 11,
+      "a": 0.8
+    }
+  },
+  {
+    "className": "bg-d9hair",
+    "declaredExpression": "color-mix(in srgb, #ece6da 11%, transparent)",
+    "computed": "rgba(236, 230, 218, 0.11)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 0.11
+    }
+  },
+  {
+    "className": "bg-d9ink",
+    "declaredExpression": "rgb(236 230 218 / var(--tw-bg-opacity, 1))",
+    "computed": "rgb(236, 230, 218)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 1
+    }
+  },
+  {
+    "className": "bg-d9ink/[.04]",
+    "declaredExpression": "rgb(236 230 218 / .04)",
+    "computed": "rgba(236, 230, 218, 0.04)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 0.04
+    }
+  },
+  {
+    "className": "bg-d9ink/[.06]",
+    "declaredExpression": "rgb(236 230 218 / .06)",
+    "computed": "rgba(236, 230, 218, 0.06)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 0.06
+    }
+  },
+  {
+    "className": "bg-d9ink/10",
+    "declaredExpression": "rgb(236 230 218 / 0.1)",
+    "computed": "rgba(236, 230, 218, 0.1)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 0.1
+    }
+  },
+  {
+    "className": "bg-d9ink/5",
+    "declaredExpression": "rgb(236 230 218 / 0.05)",
+    "computed": "rgba(236, 230, 218, 0.05)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 0.05
+    }
+  },
+  {
+    "className": "bg-d9ink/60",
+    "declaredExpression": "rgb(236 230 218 / 0.6)",
+    "computed": "rgba(236, 230, 218, 0.6)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 0.6
+    }
+  },
+  {
+    "className": "bg-d9ink/80",
+    "declaredExpression": "rgb(236 230 218 / 0.8)",
+    "computed": "rgba(236, 230, 218, 0.8)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 0.8
+    }
+  },
+  {
+    "className": "bg-d9mu",
+    "declaredExpression": "rgb(138 130 115 / var(--tw-bg-opacity, 1))",
+    "computed": "rgb(138, 130, 115)",
+    "tuple": {
+      "r": 138,
+      "g": 130,
+      "b": 115,
+      "a": 1
+    }
+  },
+  {
+    "className": "bg-d9mu/[0.45]",
+    "declaredExpression": "rgb(138 130 115 / 0.45)",
+    "computed": "rgba(138, 130, 115, 0.45)",
+    "tuple": {
+      "r": 138,
+      "g": 130,
+      "b": 115,
+      "a": 0.45
+    }
+  },
+  {
+    "className": "bg-d9mu/10",
+    "declaredExpression": "rgb(138 130 115 / 0.1)",
+    "computed": "rgba(138, 130, 115, 0.1)",
+    "tuple": {
+      "r": 138,
+      "g": 130,
+      "b": 115,
+      "a": 0.1
+    }
+  },
+  {
+    "className": "bg-d9mu/20",
+    "declaredExpression": "rgb(138 130 115 / 0.2)",
+    "computed": "rgba(138, 130, 115, 0.2)",
+    "tuple": {
+      "r": 138,
+      "g": 130,
+      "b": 115,
+      "a": 0.2
+    }
+  },
+  {
+    "className": "bg-d9mu/35",
+    "declaredExpression": "rgb(138 130 115 / 0.35)",
+    "computed": "rgba(138, 130, 115, 0.35)",
+    "tuple": {
+      "r": 138,
+      "g": 130,
+      "b": 115,
+      "a": 0.35
+    }
+  },
+  {
+    "className": "bg-d9mu/50",
+    "declaredExpression": "rgb(138 130 115 / 0.5)",
+    "computed": "rgba(138, 130, 115, 0.5)",
+    "tuple": {
+      "r": 138,
+      "g": 130,
+      "b": 115,
+      "a": 0.5
+    }
+  },
+  {
+    "className": "bg-d9sf",
+    "declaredExpression": "rgb(26 24 21 / var(--tw-bg-opacity, 1))",
+    "computed": "rgb(26, 24, 21)",
+    "tuple": {
+      "r": 26,
+      "g": 24,
+      "b": 21,
+      "a": 1
+    }
+  },
+  {
+    "className": "bg-d9sf/40",
+    "declaredExpression": "rgb(26 24 21 / 0.4)",
+    "computed": "rgba(26, 24, 21, 0.4)",
+    "tuple": {
+      "r": 26,
+      "g": 24,
+      "b": 21,
+      "a": 0.4
+    }
+  },
+  {
+    "className": "bg-d9sf/55",
+    "declaredExpression": "rgb(26 24 21 / 0.55)",
+    "computed": "rgba(26, 24, 21, 0.55)",
+    "tuple": {
+      "r": 26,
+      "g": 24,
+      "b": 21,
+      "a": 0.55
+    }
+  },
+  {
+    "className": "bg-d9sf/60",
+    "declaredExpression": "rgb(26 24 21 / 0.6)",
+    "computed": "rgba(26, 24, 21, 0.6)",
+    "tuple": {
+      "r": 26,
+      "g": 24,
+      "b": 21,
+      "a": 0.6
+    }
+  },
+  {
+    "className": "bg-d9sf/70",
+    "declaredExpression": "rgb(26 24 21 / 0.7)",
+    "computed": "rgba(26, 24, 21, 0.7)",
+    "tuple": {
+      "r": 26,
+      "g": 24,
+      "b": 21,
+      "a": 0.7
+    }
+  },
+  {
+    "className": "border-d9ac",
+    "declaredExpression": "rgb(255 154 60 / var(--tw-border-opacity, 1))",
+    "computed": "rgb(255, 154, 60)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 1
+    }
+  },
+  {
+    "className": "border-d9ac/25",
+    "declaredExpression": "rgb(255 154 60 / 0.25)",
+    "computed": "rgba(255, 154, 60, 0.25)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 0.25
+    }
+  },
+  {
+    "className": "border-d9ac/30",
+    "declaredExpression": "rgb(255 154 60 / 0.3)",
+    "computed": "rgba(255, 154, 60, 0.3)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 0.3
+    }
+  },
+  {
+    "className": "border-d9ac/40",
+    "declaredExpression": "rgb(255 154 60 / 0.4)",
+    "computed": "rgba(255, 154, 60, 0.4)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 0.4
+    }
+  },
+  {
+    "className": "border-d9ac/50",
+    "declaredExpression": "rgb(255 154 60 / 0.5)",
+    "computed": "rgba(255, 154, 60, 0.5)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 0.5
+    }
+  },
+  {
+    "className": "border-d9ac/60",
+    "declaredExpression": "rgb(255 154 60 / 0.6)",
+    "computed": "rgba(255, 154, 60, 0.6)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 0.6
+    }
+  },
+  {
+    "className": "border-d9ac2",
+    "declaredExpression": "rgb(60 200 255 / var(--tw-border-opacity, 1))",
+    "computed": "rgb(60, 200, 255)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 1
+    }
+  },
+  {
+    "className": "border-d9ac2/[0.18]",
+    "declaredExpression": "rgb(60 200 255 / 0.18)",
+    "computed": "rgba(60, 200, 255, 0.18)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.18
+    }
+  },
+  {
+    "className": "border-d9ac2/30",
+    "declaredExpression": "rgb(60 200 255 / 0.3)",
+    "computed": "rgba(60, 200, 255, 0.3)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.3
+    }
+  },
+  {
+    "className": "border-d9ac2/40",
+    "declaredExpression": "rgb(60 200 255 / 0.4)",
+    "computed": "rgba(60, 200, 255, 0.4)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.4
+    }
+  },
+  {
+    "className": "border-d9ac2/50",
+    "declaredExpression": "rgb(60 200 255 / 0.5)",
+    "computed": "rgba(60, 200, 255, 0.5)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.5
+    }
+  },
+  {
+    "className": "border-d9ac2/70",
+    "declaredExpression": "rgb(60 200 255 / 0.7)",
+    "computed": "rgba(60, 200, 255, 0.7)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.7
+    }
+  },
+  {
+    "className": "border-d9hair",
+    "declaredExpression": "color-mix(in srgb, #ece6da 11%, transparent)",
+    "computed": "rgba(236, 230, 218, 0.11)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 0.11
+    }
+  },
+  {
+    "className": "border-d9ink",
+    "declaredExpression": "rgb(236 230 218 / var(--tw-border-opacity, 1))",
+    "computed": "rgb(236, 230, 218)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 1
+    }
+  },
+  {
+    "className": "border-d9ink/40",
+    "declaredExpression": "rgb(236 230 218 / 0.4)",
+    "computed": "rgba(236, 230, 218, 0.4)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 0.4
+    }
+  },
+  {
+    "className": "border-d9ink/60",
+    "declaredExpression": "rgb(236 230 218 / 0.6)",
+    "computed": "rgba(236, 230, 218, 0.6)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 0.6
+    }
+  },
+  {
+    "className": "border-d9sf",
+    "declaredExpression": "rgb(26 24 21 / var(--tw-border-opacity, 1))",
+    "computed": "rgb(26, 24, 21)",
+    "tuple": {
+      "r": 26,
+      "g": 24,
+      "b": 21,
+      "a": 1
+    }
+  },
+  {
+    "className": "decoration-d9ink/40",
+    "declaredExpression": "rgb(236 230 218 / 0.4)",
+    "computed": "rgba(236, 230, 218, 0.4)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 0.4
+    }
+  },
+  {
+    "className": "ring-d9ac2/30",
+    "declaredExpression": "rgb(60 200 255 / 0.3)",
+    "computed": "rgba(60, 200, 255, 0.3)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 0.3
+    }
+  },
+  {
+    "className": "text-d9ac",
+    "declaredExpression": "rgb(255 154 60 / var(--tw-text-opacity, 1))",
+    "computed": "rgb(255, 154, 60)",
+    "tuple": {
+      "r": 255,
+      "g": 154,
+      "b": 60,
+      "a": 1
+    }
+  },
+  {
+    "className": "text-d9ac2",
+    "declaredExpression": "rgb(60 200 255 / var(--tw-text-opacity, 1))",
+    "computed": "rgb(60, 200, 255)",
+    "tuple": {
+      "r": 60,
+      "g": 200,
+      "b": 255,
+      "a": 1
+    }
+  },
+  {
+    "className": "text-d9bg",
+    "declaredExpression": "rgb(14 13 11 / var(--tw-text-opacity, 1))",
+    "computed": "rgb(14, 13, 11)",
+    "tuple": {
+      "r": 14,
+      "g": 13,
+      "b": 11,
+      "a": 1
+    }
+  },
+  {
+    "className": "text-d9ink",
+    "declaredExpression": "rgb(236 230 218 / var(--tw-text-opacity, 1))",
+    "computed": "rgb(236, 230, 218)",
+    "tuple": {
+      "r": 236,
+      "g": 230,
+      "b": 218,
+      "a": 1
+    }
+  },
+  {
+    "className": "text-d9mu",
+    "declaredExpression": "rgb(138 130 115 / var(--tw-text-opacity, 1))",
+    "computed": "rgb(138, 130, 115)",
+    "tuple": {
+      "r": 138,
+      "g": 130,
+      "b": 115,
+      "a": 1
+    }
+  },
+  {
+    "className": "text-d9mu/60",
+    "declaredExpression": "rgb(138 130 115 / 0.6)",
+    "computed": "rgba(138, 130, 115, 0.6)",
+    "tuple": {
+      "r": 138,
+      "g": 130,
+      "b": 115,
+      "a": 0.6
+    }
+  }
+]
