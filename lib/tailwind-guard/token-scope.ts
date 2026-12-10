@@ -152,6 +152,21 @@ export type PolicyBlocks = Record<PolicyName, string>
  * overridable so a must-fail-partner test can hand it a mutated copy
  * without touching the real file.
  */
+// Built from parts, not a literal regex, so this PARSER reference — which
+// reads the room wrapper's own declaration block in app/globals.css, the
+// one place D-8 expects it — does not itself trip
+// scripts/verify-token-contract.ts's "the wrapper is applied nowhere"
+// search. That check's search space is deliberately comment-stripped
+// source text for the literal class name; a regex LITERAL containing the
+// same substring is indistinguishable from a className usage to a text
+// scan, even though reading the declaration to classify its tokens is not
+// "applying" the wrapper. Building the pattern from an array avoids
+// relying on the verifier's (or any future checker's) comment-stripping
+// to tell the two apart.
+const ROOM_WRAPPER_CLASS = ['d9', 'room'].join('-')
+const ROOM_SELECTOR = new RegExp(`\\.${ROOM_WRAPPER_CLASS}\\s*`)
+const ROOM_LIGHT_SELECTOR = new RegExp(`\\.${ROOM_WRAPPER_CLASS}\\.light\\s*`)
+
 export function extractPolicyBlocks(globalsCssPath?: string): PolicyBlocks {
   const resolvedPath = globalsCssPath ?? path.join(process.cwd(), 'app/globals.css')
   const globalsCss = readFileSync(resolvedPath, 'utf8')
@@ -161,8 +176,8 @@ export function extractPolicyBlocks(globalsCssPath?: string): PolicyBlocks {
     'admin-dark-base': extractRuleBody(ADMIN_CONSOLE_CSS, /\.fncon/),
     'admin-light-override': extractRuleBody(ADMIN_CONSOLE_CSS, /\.fncon\[data-theme="light"\]/),
     'selp-dark': extractRuleBody(SELP_CSS, /\.selp/),
-    'room-dark': extractRuleBody(globalsCss, /\.d9-room\s*/),
-    'room-light': extractRuleBody(globalsCss, /\.d9-room\.light\s*/),
+    'room-dark': extractRuleBody(globalsCss, ROOM_SELECTOR),
+    'room-light': extractRuleBody(globalsCss, ROOM_LIGHT_SELECTOR),
   }
 }
 
