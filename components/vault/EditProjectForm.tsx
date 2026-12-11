@@ -67,7 +67,7 @@ export function EditProjectForm({
     setSubmitting(true)
     setError(null)
 
-    const res = await fetch(`/api/vault/${projectId}`, {
+    const res = await fetch(`/api/vault/${encodeURIComponent(projectId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -96,7 +96,7 @@ export function EditProjectForm({
     setDeleting(true)
     setError(null)
 
-    const res = await fetch(`/api/vault/${projectId}`, { method: 'DELETE' })
+    const res = await fetch(`/api/vault/${encodeURIComponent(projectId)}`, { method: 'DELETE' })
     if (!res.ok) {
       const json = await res.json().catch(() => ({}))
       setError(json.error ?? 'Could not delete project')

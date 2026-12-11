@@ -50,7 +50,7 @@ export function CoverArtUpload({
       body.append('height', String(dims.height))
     }
 
-    const res = await fetch(`/api/vault/${projectId}/assets`, { method: 'POST', body })
+    const res = await fetch(`/api/vault/${encodeURIComponent(projectId)}/assets`, { method: 'POST', body })
     if (!res.ok) {
       const json = await res.json().catch(() => ({}))
       setError(json.error ?? 'Upload failed')
