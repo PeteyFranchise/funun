@@ -10,7 +10,20 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ink: '#000000', // page background (pure black, neutral ground)
+        // ─── legacy ink key — FROZEN (D-4, 42.1-02) ─────────────────────
+        // `ink` means the page ground here and TEXT everywhere else (d9,
+        // buyer, admin all use "ink" for text). Redefining this key in
+        // place would make the 52 `*-ink` call sites ambiguous or
+        // inverted with nothing failing to compile — two of them
+        // (FirstSignInWelcome.tsx:51, RightsSetupCompanion.tsx:151) are
+        // already black text on a white button; redefining `ink` in
+        // place turns that into cream-on-white. The canonical, TEXT
+        // meaning of "ink" lives at the namespaced `theme-ink` key
+        // below. RETIREMENT GATE: this key is removed when its
+        // reachable consumer count reaches zero — that is 42.2's
+        // closure gate, not this plan's. Never two Tailwind definitions
+        // named `ink` with different meanings.
+        ink: '#000000', // page background (pure black, neutral ground) — frozen
         card: '#121214', // card / panel surface
         card2: '#161618', // raised surface (nav active, chips, icon tiles)
         lav: '#d4d4d8', // secondary text (neutral grey)
@@ -22,31 +35,121 @@ const config: Config = {
         hair: 'rgba(255,255,255,.08)', // hairline border
         hairstrong: 'rgba(255,255,255,.16)', // emphasis border
 
-        // ─── d9 tokens (42-04) — additive, temporary fork ───────────────
-        // 1. Temporary fork by decision: Phase 42 applies d9 to the
-        //    Writer's Room only; Phase 42.1 ports it app-wide and these
-        //    `d9`-prefixed names are renamed to the canonical ones.
-        // 2. The colours above (`card`, `lav`, `hair`, ...) are literal
-        //    hex, not `var()` references, so a scoped custom-property
-        //    block cannot re-skin an existing utility — that is why these
-        //    are new names rather than an override of the existing keys.
-        // 3. Phase 42.1 converts the theme to the `rgb(var(--x) /
-        //    <alpha-value>)` channel-triplet form, because 356 existing
-        //    slash-opacity usages across app/, components/ and lib/
-        //    depend on it; these d9 literals are not yet in that form.
-        // 4. Accepted consequence (see
-        //    .planning/deliberations/2026-12-05-d9-becomes-the-app-palette.md):
-        //    between 42 and 42.1 the Writer's Room looks like d9 and the
-        //    rest of the app does not. That two-visual-worlds state is
-        //    accepted as a transition — if 42.1 slips, the split becomes
-        //    permanent by default.
-        d9bg: '#0e0d0b',
-        d9sf: '#1a1815',
-        d9ink: '#ece6da',
-        d9mu: '#8a8273',
-        d9ac: '#ff9a3c',
-        d9ac2: '#3cc8ff',
-        d9hair: 'color-mix(in srgb, #ece6da 11%, transparent)',
+        // ─── d9 tokens (42-04, wired 42.1-03) — additive, now canonical ──
+        // 1. Temporary fork by decision: Phase 42 applied d9 to the
+        //    Writer's Room only. Phase 42.1-03 (this edit) repoints these
+        //    seven keys at the canonical channel triplets 42.1-02 declared
+        //    in app/globals.css's second `:root` rule, so `bg-d9sf` reads
+        //    `--panel-rgb` instead of a literal hex. The `d9`-prefixed
+        //    KEY NAMES are still transitional — the rename to the
+        //    canonical names (`theme-panel` etc.) is the route-level
+        //    port's work, not this wave's. No consumer was migrated here:
+        //    the 47 files under components/catalogue/ that write `bg-d9sf`
+        //    etc. are untouched, and render the identical colour because
+        //    the canonical triplets were declared, by this ruling's own
+        //    mapping, to equal the d9 values exactly (42.1-TOKEN-CONTRACT.md §1).
+        // 2. Six of the seven are now `var()` references via the
+        //    channel-triplet form below — a scoped custom-property block
+        //    COULD in principle re-skin one of these utilities if it ever
+        //    declared one of the six `--<role>-rgb` names. Verified it does
+        //    not, for any of the seven scoped policies
+        //    (`lib/tailwind-guard/token-scope.ts`'s classifier, asserted in
+        //    `scripts/verify-token-contract.ts`). The legacy keys just
+        //    above (`card`, `lav`, `hair`, ...) remain literal hex and
+        //    stay immune, unaffected by this edit.
+        // 3. Phase 42.1-02 already declared the channel-triplet
+        //    (`rgb(var(--x) / <alpha-value>)`) form for the canonical
+        //    `theme-*` bridge keys below; this edit applies that same form
+        //    to the seven d9 keys so the 371 existing slash-opacity
+        //    call sites across app/ and components/ resolve through a
+        //    variable. `lib/` stays outside this config's `content` glob,
+        //    so any class literal written there never compiles regardless
+        //    of this conversion (42.1-RESEARCH.md §3.3).
+        // 4. The two-visual-worlds state this comment described under
+        //    Phase 42 — the Writer's Room looking like d9 while the rest
+        //    of the app does not — is UNCHANGED by this edit: no component
+        //    outside components/catalogue/ consumes a d9 key, and no
+        //    rendered colour moved anywhere. The remaining D-9 proof chunk
+        //    (provisional light seam, five-policy route isolation, status
+        //    values at their real surface, inventory movement) is still
+        //    outstanding and is not claimed here.
+        //
+        // The mapping (42.1-TOKEN-CONTRACT.md §1, "d9, ruling's mapping"):
+        // d9bg -> ground, d9sf -> panel, d9ink -> ink, d9mu -> ink-2,
+        // d9ac -> doing, d9ac2 -> people. Six take the `<alpha-value>`
+        // placeholder; `d9hair` takes a FIXED alpha instead, because
+        // Tailwind 3 cannot multiply a token's own alpha by a modifier —
+        // a placeholder on `d9hair` would make its 247 base-utility
+        // consumers fully opaque with no modifier. The replacement is
+        // exact, not approximate: `color-mix(in srgb, #ece6da 11%,
+        // transparent)` resolves to the canonical ink channels at eleven
+        // hundredths, which `rgb(var(--ink-rgb) / 0.11)` states directly
+        // (42.1-RESEARCH.md §3.2(b), verified end to end in jsdom 31).
+        // Zero source files write a slash modifier on `d9hair` today
+        // (verified across tracked files under app/ and components/) —
+        // the hazard this closes is prospective, not a live defect.
+        d9bg: 'rgb(var(--ground-rgb) / <alpha-value>)',
+        d9sf: 'rgb(var(--panel-rgb) / <alpha-value>)',
+        d9ink: 'rgb(var(--ink-rgb) / <alpha-value>)',
+        d9mu: 'rgb(var(--ink-2-rgb) / <alpha-value>)',
+        d9ac: 'rgb(var(--doing-rgb) / <alpha-value>)',
+        d9ac2: 'rgb(var(--people-rgb) / <alpha-value>)',
+        d9hair: 'rgb(var(--ink-rgb) / 0.11)',
+
+        // ─── theme-* bridge (42.1-02, D-4) — the canonical contract ─────
+        // One namespaced key per canonical role declared in app/globals.css's
+        // second :root rule (see 42.1-TOKEN-CONTRACT.md §1). Opaque roles use
+        // the `<alpha-value>` placeholder (Tailwind substitutes the slash
+        // modifier, or defaults to fully opaque with none). Roles that are
+        // already translucent by design (the `-bg`/`-line` status triplets,
+        // `theme-border-2`, `theme-wave-unplayed`) use a FIXED decimal alpha
+        // instead — `<alpha-value>` would make them fully opaque with no
+        // modifier, and `color-mix()` cannot take a `/NN` modifier at all
+        // (42.1-RESEARCH.md §3.2(b); proved in
+        // __tests__/token-contract-bridge.test.ts). `theme-border` does NOT
+        // exist here — `--border` is canonical but not bridged in this wave
+        // (D-8; see 42.1-TOKEN-CONTRACT.md §3).
+        'theme-ground': 'rgb(var(--ground-rgb) / <alpha-value>)',
+        'theme-panel': 'rgb(var(--panel-rgb) / <alpha-value>)',
+        'theme-panel-2': 'rgb(var(--panel-2-rgb) / <alpha-value>)',
+        'theme-ink': 'rgb(var(--ink-rgb) / <alpha-value>)',
+        'theme-ink-2': 'rgb(var(--ink-2-rgb) / <alpha-value>)',
+        'theme-ink-3': 'rgb(var(--ink-3-rgb) / <alpha-value>)',
+        'theme-border-2': 'rgb(var(--border-2-rgb) / 0.16)',
+        'theme-doing': 'rgb(var(--doing-rgb) / <alpha-value>)',
+        'theme-people': 'rgb(var(--people-rgb) / <alpha-value>)',
+        'theme-earnings': 'rgb(var(--earnings-rgb) / <alpha-value>)',
+        'theme-success-fg': 'rgb(var(--success-rgb) / <alpha-value>)',
+        'theme-success-bg': 'rgb(var(--success-rgb) / 0.11)',
+        'theme-success-line': 'rgb(var(--success-rgb) / 0.3)',
+        'theme-warning-fg': 'rgb(var(--warning-rgb) / <alpha-value>)',
+        'theme-warning-bg': 'rgb(var(--warning-rgb) / 0.11)',
+        'theme-warning-line': 'rgb(var(--warning-rgb) / 0.3)',
+        'theme-danger-fg': 'rgb(var(--danger-fg-rgb) / <alpha-value>)',
+        'theme-danger-bg': 'rgb(var(--danger-rgb) / 0.1)',
+        'theme-danger-line': 'rgb(var(--danger-rgb) / 0.3)',
+        // theme-wave-unplayed (D-11, plan 07): the part of a waveform you
+        // have not reached yet — not "muted grey at an alpha." It drifted
+        // to two shipped values (35%, 45%) plus a third, written-but-never-
+        // rendered one precisely because it was a bare alpha on d9mu that
+        // nobody read; this name and this one value expression are the
+        // fix. No separate `--wave-unplayed-rgb` triplet exists — the role
+        // ALIASES --ink-2-rgb directly (42.1-TOKEN-CONTRACT.md §1), so the
+        // alpha is written in exactly this one place.
+        //
+        // DECLARES NO NEW CUSTOM PROPERTY FOR THIS ROLE, in terms of
+        // CONSUMER COUNT, not style: a `--wave-unplayed` derived whole
+        // colour already exists in app/globals.css's second :root rule
+        // (Wave 1, 42.1-02, part of the uniform 20-role pattern), but THIS
+        // key never reads it — it reads `--ink-2-rgb` directly, the same
+        // way `theme-success-bg` reads `--success-rgb` directly rather
+        // than `var(--success-bg)`. That :root declaration has zero raw-CSS
+        // consumers today, same as all 20 roles pending 42.2/42.3 surface
+        // absorption (42.1-TOKEN-CONTRACT.md §5) — not a mistake unique to
+        // this role, and not grown by this plan, which adds zero new
+        // `var(--wave-unplayed)` consumers (verified in
+        // __tests__/wave-unplayed-role.test.ts).
+        'theme-wave-unplayed': 'rgb(var(--ink-2-rgb) / 0.45)',
       },
       backgroundImage: {
         grad: 'linear-gradient(105deg,#818CF8 0%,#D946EF 100%)',
@@ -86,12 +189,6 @@ const config: Config = {
       },
       borderRadius: {
         card: '18px',
-        // d9 radii (42-04, D-28): the 22px signature radius and the 4px
-        // tail corner. The signature is a large radius with exactly one
-        // 4px corner acting as the tail, applied to bubbles and to the
-        // composer so the composer reads as part of the conversation.
-        d9r: '22px',
-        d9sq: '4px',
       },
     },
   },

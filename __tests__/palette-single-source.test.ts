@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'fs'
 import path from 'path'
+import tailwindConfig from '../tailwind.config'
 
 // ─────────────────────────────────────────────────────────────────────────
 // Palette single-source guard.
@@ -32,6 +33,20 @@ const ROOT = process.cwd()
 // Token name in tailwind.config.ts <-> var name in app/globals.css. The
 // names differ between the two files; a comparison that assumes they match
 // is comparing nothing.
+//
+// FROZEN LEGACY MAPPING (42.1-02, D-4): `ink -> --bg` is the FROZEN legacy
+// mapping, not the canonical one. Phase 42.1 introduces a canonical CSS
+// variable `--ink` that means TEXT (buyer, admin and d9 all already use
+// "ink" for text) while this Tailwind key keeps meaning the page ground.
+// That is two different facts about two different names that happen to
+// share four letters: the Tailwind key `ink` is frozen at black
+// (tailwind.config.ts's retirement-gate comment) until its ~52 call sites
+// reach zero; the canonical CSS variable `--ink` lives at the SECOND :root
+// rule and is bridged to Tailwind as the namespaced `theme-ink` key — never
+// as a second definition of `ink` itself. Do NOT "fix" this map into
+// agreement with the canonical meaning while those 52 consumers still
+// depend on the legacy one; the retirement is 42.2's closure gate, not a
+// typo here.
 const NAME_MAP: Array<{ tw: string; css: string }> = [
   { tw: 'ink', css: '--bg' },
   { tw: 'card', css: '--card' },
@@ -314,5 +329,211 @@ describe('no dark, blue-dominant surface literal survives (app/components only)'
       })
     }
     expect(offenders).toEqual([])
+  })
+})
+
+// ─── Half (e): the D-4 quarantine — `ink` stays black, canonical text
+// never resolves through a key named exactly `ink` ────────────────────────
+//
+// Named for what it checks (label-integrity-funun): the frozen legacy key
+// does not drift toward the canonical meaning, and the canonical meaning
+// does not accidentally land back on the frozen key's name. Two distinct
+// failure directions, both checked.
+
+// ─── The legacy :root freeze (relocated from __tests__/d9-token-scope.test.ts,
+// 42.1-06) ────────────────────────────────────────────────────────────────
+//
+// `__tests__/d9-token-scope.test.ts` is DELETED by this plan. It held eight
+// assertions: seven about the (now-deleted) `.d9-room` / `.d9-room.light`
+// blocks, which are false of the file the moment D-8's deletion lands, and
+// one about the FIRST `:root` rule's declarations being byte-identical to
+// before Phase 42.1 touched this file -- which is still true, because Wave 1
+// (42.1-02) deliberately preserved that rule rather than editing it, adding
+// the canonical contract as a SECOND `:root` rule instead. Deleting the
+// whole file would have thrown that one true claim away with the seven false
+// ones; keeping the file under its old name, with seven of eight assertions
+// false, would make the FILENAME itself a stale label. So the claim moves
+// here, beside the guard that already owns the legacy palette's source of
+// truth, and is upgraded on the way across.
+//
+// UPGRADE, not a straight port: the original was `expect(css).toContain(expectedRootBlock)`
+// -- a bare containment check against a literal, which is a function that
+// has only ever returned true. A containment check PASSES OVER A TRUNCATION
+// (removing a declaration from the middle of a block still leaves every
+// remaining character a substring match). The comparator below reports a
+// structured mismatch instead, and is proved able to refuse two different
+// ways: a single value drifting, and a declaration being removed outright.
+//
+// RETIREMENT GATE, mirroring the wording tailwind.config.ts's own frozen
+// `ink` key comment uses for the same reason: this guard is retired, not
+// edited into agreement, the day 42.2's repoint reaches the legacy `:root`
+// block below. 42.1 does not repoint these declarations under D-8 -- that is
+// 42.2's closure gate. When 42.2 repoints them, THIS DESCRIBE BLOCK FAILS
+// LOUDLY, on purpose. The correct response at that point is to delete this
+// block in the same change that does the repoint, not to edit
+// LEGACY_ROOT_BLOCK into agreement with the new values -- editing the
+// expectation to match a drifted reality is exactly the failure mode this
+// guard exists to catch.
+//
+// One line carried over from the deleted file's header, corrected rather
+// than dropped: that file's premise -- "jsdom is not installed in this
+// repo and no test here can render a browser" -- ended in Wave 0 (42.1-01).
+// jsdom 31 IS installed and IS loadable, through the computed-style harness
+// module (`lib/tailwind-guard/computed-style.ts`), used by
+// `scripts/verify-token-contract.ts` -- never by an ordinary Jest test file,
+// because Jest's CJS loader cannot load it (see that script's own header).
+// A reader who needs a behavioural, rendered-colour proof should reach for
+// that harness, not write another text lock like this one. This file's
+// other describe blocks remain text-based on purpose (palette VALUES, not
+// rendered behaviour), which is a narrower and still-honest claim.
+
+const LEGACY_ROOT_BLOCK = `:root {
+  color-scheme: dark;
+  --bg: #000000;
+  --card: #121214;
+  --card-2: #161618;
+  --white: #ffffff;
+  --lav: #d4d4d8;
+  --lav-dim: #8b8b97;
+  --indigo: #818cf8;
+  --fuchsia: #d946ef;
+  --emerald: #34d399;
+  --amber: #f59e0b;
+  --amber-2: #f4c77b;
+  --rose: #f43f5e;
+  --grad: linear-gradient(105deg, #818cf8 0%, #d946ef 100%);
+  --grad-money: linear-gradient(105deg, #f4c77b 0%, #f59e0b 100%);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+}`
+
+/** Splits a `selector { decl; decl; ... }` block into its individual
+ * declaration strings, trimmed, empty entries dropped. Used on both the
+ * committed expectation and the live file's extracted block, so drift in
+ * ANY declaration -- not just the first -- is visible, and a declaration
+ * removed from the middle shifts every subsequent comparison rather than
+ * silently passing (the exact gap a containment check leaves open). */
+function parseRootDeclarations(block: string): string[] {
+  const inner = block.replace(/^[^{]*\{/, '').replace(/\}\s*$/, '')
+  return inner
+    .split(';')
+    .map(s => s.trim())
+    .filter(Boolean)
+}
+
+type RootBlockComparison = { matches: boolean; mismatches: string[] }
+
+/** Compares an expected `:root { ... }` block, declaration by declaration,
+ * against the FIRST `:root` rule found in `actualCss`. Reports a structured
+ * mismatch list rather than a boolean, so a failure names which declaration
+ * drifted or that the count itself changed -- never a bare true/false. */
+function compareLegacyRootBlock(expectedBlock: string, actualCss: string): RootBlockComparison {
+  const actualMatch = actualCss.match(/:root\s*\{[^}]*\}/)
+  if (!actualMatch) {
+    return { matches: false, mismatches: ['no :root block found in the given CSS'] }
+  }
+  const expectedDecls = parseRootDeclarations(expectedBlock)
+  const actualDecls = parseRootDeclarations(actualMatch[0])
+  const mismatches: string[] = []
+  const longer = Math.max(expectedDecls.length, actualDecls.length)
+  for (let i = 0; i < longer; i++) {
+    if (expectedDecls[i] !== actualDecls[i]) {
+      mismatches.push(`declaration ${i}: expected "${expectedDecls[i] ?? 'MISSING'}", found "${actualDecls[i] ?? 'MISSING'}"`)
+    }
+  }
+  if (expectedDecls.length !== actualDecls.length) {
+    mismatches.push(`declaration count differs: expected ${expectedDecls.length}, found ${actualDecls.length}`)
+  }
+  return { matches: mismatches.length === 0, mismatches }
+}
+
+describe('the legacy :root declarations are frozen (relocated from __tests__/d9-token-scope.test.ts, 42.1-06)', () => {
+  it('non-vacuity: the expected block carries at least sixteen declarations, so a comparator handed an empty expectation could not report a vacuous match', () => {
+    expect(parseRootDeclarations(LEGACY_ROOT_BLOCK).length).toBeGreaterThanOrEqual(16)
+  })
+
+  it('MUST SUCCEED: the comparator reports a match between the committed expected block and the legacy :root rule as it appears in app/globals.css today', () => {
+    const globalsSrc = readFileSync(path.join(ROOT, 'app/globals.css'), 'utf8')
+    const result = compareLegacyRootBlock(LEGACY_ROOT_BLOCK, globalsSrc)
+    expect(result).toEqual({ matches: true, mismatches: [] })
+  })
+
+  it('MUST FAIL (must-fail partner): handed the same block with exactly one channel value altered, the comparator reports a mismatch and names the declaration that differs', () => {
+    const drifted = LEGACY_ROOT_BLOCK.replace('--bg: #000000;', '--bg: #010101;')
+    expect(drifted).not.toBe(LEGACY_ROOT_BLOCK)
+    const globalsSrc = readFileSync(path.join(ROOT, 'app/globals.css'), 'utf8')
+    const result = compareLegacyRootBlock(drifted, globalsSrc)
+    expect(result.matches).toBe(false)
+    expect(result.mismatches.some(m => m.includes('--bg'))).toBe(true)
+  })
+
+  it('MUST FAIL (must-fail partner): handed a PREFIX of the block (its last declaration and closing brace cut off), the comparator reports a mismatch rather than a match on a prefix -- a bare containment check genuinely passes over exactly this truncation, which is the gap this relocation closes', () => {
+    // Truncate by cutting the string at the start of the LAST declaration,
+    // dropping both that declaration and the closing brace. The result is
+    // an exact, contiguous PREFIX of the real file's legacy block -- so a
+    // bare `realCss.includes(truncated)` check (the ORIGINAL guard's own
+    // mechanism, `expect(css).toContain(expectedRootBlock)`) is PROVEN
+    // below to return true over this truncation. That demonstrated near-miss
+    // is why a containment check is not a strong enough comparator, and why
+    // the structured comparator below must be shown refusing the same input.
+    const cutPoint = LEGACY_ROOT_BLOCK.indexOf('--border-strong')
+    expect(cutPoint).toBeGreaterThan(0)
+    const truncated = LEGACY_ROOT_BLOCK.slice(0, cutPoint)
+    expect(truncated).not.toBe(LEGACY_ROOT_BLOCK)
+    const globalsSrc = readFileSync(path.join(ROOT, 'app/globals.css'), 'utf8')
+    // Proof, not assumption: the truncated prefix really is found via a
+    // bare containment check against the live file -- this is the near-miss
+    // the old guard's mechanism would have missed.
+    expect(globalsSrc.includes(truncated)).toBe(true)
+    // The structured comparator, handed the identical truncated input,
+    // correctly refuses it.
+    const result = compareLegacyRootBlock(truncated, globalsSrc)
+    expect(result.matches).toBe(false)
+    expect(result.mismatches.some(m => m.includes('declaration count differs'))).toBe(true)
+  })
+})
+
+describe('D-4 quarantine: the legacy ink key is frozen at black; canonical text never carries the name "ink"', () => {
+  function configuredColors(): Record<string, string> {
+    const colors = tailwindConfig.theme?.extend?.colors
+    if (!colors || typeof colors !== 'object') {
+      throw new Error('configuredColors: tailwind.config.ts has no theme.extend.colors object')
+    }
+    return colors as Record<string, string>
+  }
+
+  it('the Tailwind key named exactly "ink" resolves to black', () => {
+    const colors = configuredColors()
+    expect(colors.ink).toBe('#000000')
+  })
+
+  it('no key whose name is EXACTLY "ink" carries a canonical text colour (the namespaced theme-ink key carries it instead)', () => {
+    const colors = configuredColors()
+    // Bounded: this must not match `theme-ink`, `d9ink`, or any other key
+    // that merely contains the substring "ink".
+    const exactInkKeys = Object.keys(colors).filter(key => key === 'ink')
+    expect(exactInkKeys).toEqual(['ink'])
+    for (const key of exactInkKeys) {
+      expect(colors[key]).toBe('#000000')
+      expect(colors[key]).not.toBe(colors['theme-ink'])
+    }
+    expect(colors['theme-ink']).toBeDefined()
+  })
+
+  it("app/globals.css's canonical --ink custom property is declared in the SECOND :root rule, never inside the frozen legacy block", () => {
+    const fs = require('fs')
+    const path = require('path')
+    const css = fs.readFileSync(path.join(process.cwd(), 'app/globals.css'), 'utf8') as string
+    const rootBlocks = css.match(/:root\s*\{[^}]*\}/g) ?? []
+    expect(rootBlocks.length).toBeGreaterThanOrEqual(2)
+    const [legacyRoot, canonicalRoot] = rootBlocks
+    // The legacy block (frozen by the "legacy :root declarations are
+    // frozen" describe block above, 42.1-06 -- relocated from the deleted
+    // __tests__/d9-token-scope.test.ts) declares --bg, not --ink -- it
+    // never meant text.
+    expect(legacyRoot).not.toMatch(/--ink:/)
+    // The second :root rule is where the canonical, text-meaning --ink
+    // lives.
+    expect(canonicalRoot).toMatch(/--ink:/)
   })
 })

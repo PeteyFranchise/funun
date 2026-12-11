@@ -3006,6 +3006,32 @@ are an owner design choice and a completed plan whose summary was written late.
 
 ### Phase 42.1: The app-wide d9 palette port — and the token architecture it needs first
 
+> ## SUPERSEDED 2026-12-08 — this entry's framing was wrong, see `42.1-CONTEXT.md`
+>
+> This entry says the app needs a token architecture built. **It does not.** The app
+> already has a working, production-proven variable system, and the correction came
+> out of the discussion itself:
+>
+> | what the entry assumed | what is actually true |
+> |---|---|
+> | no theme mechanism exists | **two** ship — buyer `.fnbl` (**light by default**) and admin `.fncon` |
+> | the variable architecture must be built | `var(--border)` alone has **506 consumers**; `var(--d9-*)` has 0 |
+> | light mode is unshipped | **buyer light mode is in production today**; only artist surfaces lack it |
+>
+> **d9 alone bypassed the architecture and became a literal Tailwind island.** The
+> defect is fragmentation, not absence.
+>
+> **The programme is now three phases:** 42.1 token-contract reconciliation and d9
+> wiring · 42.2 artist dark port by route-level wave, with legacy deletion as its
+> closure gate · 42.3 artist light activation.
+>
+> **The constraint that governs all of it:** `.fnbl` dark and `.fncon` both read the
+> root variables, so a root-token edit is a **three-surface change** and two of those
+> surfaces ship light modes to real users.
+>
+> The counts below and in the original entry are superseded by a committed inventory
+> script. Do not copy them into acceptance criteria.
+
 **Created on this branch 2026-12-07.** Phase 42.1 was agreed during Phase 42's design work but its
 ROADMAP entry was written on `phase46-finding-handoff`, 913 lines divergent from main, and never came
 across. Eight Phase 42 documents reference "Phase 42.1" against no entry on this branch. This is that
@@ -3013,6 +3039,99 @@ entry, plus the architectural prerequisite Phase 42's light-mode gate uncovered.
 
 **Goal:** Carry d9's palette from the Writer's Room to the rest of the app — and make the tokens
 themable first, because today they cannot be.
+
+> ## EXECUTED 2026-12-10 — all 7 waves shipped, verified, and gap-closed
+>
+> **Decision contract: D-2 through D-11. D-1 is framing only** — it defines what 42.2 and 42.3
+> are and carries no 42.1 deliverable, so it is not scored.
+>
+> Goal-backward verification (`42.1-VERIFICATION.md`) scored **9/10** and returned
+> `gaps_found` with two WARNING-level gaps, **both since closed** in an eighth plan:
+>
+> 1. **The status-chip contrast baseline measured a copy of the chips, not the chips.**
+>    `scripts/generate-status-contrast-baseline.ts` hand-typed every surface and status hex
+>    with a *comment* citing its origin — and a comment is not a read. Mutating the real
+>    `--green-fg` in `components/admin/console-theme.ts` was caught by **nothing** in the
+>    validate job. The WCAG arithmetic was correct; its inputs were an unverified snapshot.
+>    Now parsed live from `ADMIN_CONSOLE_CSS`, `FNBL_CSS` and `app/globals.css` via
+>    `lib/tailwind-guard/status-contrast-source.ts`, which resolves `var()` indirection
+>    recursively and throws on anything unresolvable rather than defaulting.
+> 2. **`token-inventory.json` reproduced by count where every sibling baseline reproduces by
+>    name.** A one-for-one member swap held all five counts. Now a named-set diff, matching
+>    `token-scope-table.test.ts` and the wave-unplayed allowlist.
+>
+> Both were proven by mutation, failing by name, and restored clean. That matters here more
+> than elsewhere: this phase's deliverable is largely *guards*, and this repository has
+> shipped four structurally-green controls that enforced nothing.
+>
+> **Final gate:** `verify:token-contract` 55/55 named checks · Jest 760 suites / 9,850 tests ·
+> typecheck:strict, lint (0 warnings), security:migrations:verify and audit:gate all clean ·
+> production build exits 0. The verifier count is reported separately from Jest's on purpose.
+>
+> **Still owner-only, not gaps:** the Playbook visual review (four IT-room docs, admin dark
+> plus light), the retention cron check, a pixel-level confirmation on an authenticated
+> Writer's Room page, and **the typeface, deferred by owner decision pending font shopping.**
+
+**Plans: 7 plans across 7 waves, written in 4 chunks. Planning COMPLETE. EXECUTION COMPLETE
+(plus 42.1-08, gap closure).** A single-shot pass
+over the whole phase stalled, so scope was deliberately tight per chunk. The cleanup chunk split
+into two plans because the deletion and D-11's visible colour change overlap on
+`tailwind.config.ts` and must not share a wave — and because a PR that deletes dead CSS and
+changes a rendered colour in one breath makes the colour change unreviewable.
+
+Plans:
+
+- [x] 42.1-01-PLAN.md — wave 0. Settle the verification mechanism: jsdom 31, the runtime floor guard
+  read from jsdom's own engines range, the capability probe that catches a silent downgrade, the real
+  compiled stylesheet, and D-9's sentinel demonstrated failing for the right reason. Writes no token
+  and changes no colour.
+- [x] 42.1-02-PLAN.md — wave 1. Define the canonical contract: `.fncon`'s role vocabulary at `:root`
+  as channel triplets plus derived whole colours, the namespaced `theme-*` Tailwind bridge with the
+  legacy `ink` key frozen at black, and the per-token declare-versus-consume table across seven
+  scoped policies. No consumers migrated, no rendered colour changed. **Wave 5 later reduced that
+  table to five policies**, because D-8 deleted the room-wrapper policy itself rather than merely
+  its effect on individual tokens. Seven is what wave 1 shipped; five is the current contract.
+- [x] 42.1-03-PLAN.md — wave 2. Point the seven d9 Tailwind colour keys at the canonical channel
+  triplets, so `bg-d9sf` resolves through a variable instead of a literal hex. A committed
+  pre-change colour baseline over the full d9 class census, then a paired proof that every colour is
+  identical and every compiled expression changed. The `color-mix` hairline becomes parseable, so a
+  slash modifier on it emits a rule for the first time. No colour value written, no key renamed, no
+  root declaration repointed.
+- [x] 42.1-04-PLAN.md — wave 3. Finish D-9's proof: the provisional artist-light seam as a test
+  fixture rather than a toggle, with its values recorded in a module that survives the cleanup
+  chunk; five route policies — artist dark, buyer light, buyer dark, admin dark, admin light —
+  each resolved in its own document with a ten-pair inequality matrix and a root sentinel proving
+  neither shipped light default moves; and status values measured after compositing over their
+  resolved panels in WCAG relative luminance over linearised sRGB, with Phase 42's BT.709 luma
+  kept only as a discriminator. The people accent sits at a 1.002:1 ratio against pass green, so
+  every production pairing of them must carry a non-colour cue. Touches no file under `app/` or
+  `components/`.
+- [x] 42.1-05-PLAN.md — wave 4. The token inventory on the ruling's model: Source, Reachability and
+  Compilation recorded as separate axes with Effectiveness derived, so a rendered component whose
+  CSS is absent reads as a broken rendered consumer. Production-reachable and not emitted FAILS;
+  an unknown production candidate fails closed. Built on the shipped content-boundary and
+  compiled-output guards, with the gate proved by two reconstructions of real defects from real
+  files. Every historical count is reproducible from a committed named filter — no count enters an
+  acceptance criterion.
+- [x] 42.1-06-PLAN.md — wave 5. Delete the dead d9 ownership per D-8: the room wrapper, both its
+  rules, all eleven zero-consumer custom properties and the two zero-consumer radius keys. Pure
+  subtraction, so the proof is the burden — the absence enumerator is shown returning non-empty for
+  a name that does have consumers, the compiled artifact is diffed before against after for a
+  one-rule delta with layer siblings as positive controls, and every class in the Wave 2 colour
+  baseline is re-resolved identical. The provisional light values move into the contract document
+  before the deletion. The source-text lock that asserted the block is deleted and its one
+  surviving claim — the legacy `:root` declarations are frozen until 42.2 repoints them — is
+  relocated under a true name with drift and truncation must-fail partners. Closes the room's two
+  scope questions in writing: the three unclaimed components stay for 42.2 under D-7, and the two
+  shared components get a mechanism decision routed rather than a recolour.
+- [x] 42.1-07-PLAN.md — wave 6. D-11's waveform, the phase's one deliberate visible change. The
+  unreached part of a waveform becomes a named role over the canonical ink step at the owner's
+  decided alpha, with no new custom property because it would have zero consumers. **Four
+  implementations, not three** — `VersionComparisonPanel.tsx:446` is a fourth site absent from
+  D-11's corrected table, found by enumerating rather than by listing — so two sites move to the
+  decision and the one that already agreed is proved measurably unmoved against the committed
+  baseline. The flat rest-state bars stay untouched at their own value. A committed consumer
+  allowlist with a must-fail partner means a fifth divergence fails a test.
 
 ---
 
@@ -3089,14 +3208,28 @@ have swept in `ProducerInbox.tsx` (103 usages, **not** reachable from the room) 
 
 | file | old-token matches | reached via |
 |---|---|---|
-| `components/catalogue/CopyLyricMenu.tsx` | 11, plus the room's one surviving `bg-grad` | `LyricsPad.tsx` |
+| `components/catalogue/CopyLyricMenu.tsx` | 11 (**no surviving `bg-grad`** — see below) | `LyricsPad.tsx` |
 | `components/catalogue/MicroReactionBar.tsx` | 9 | `LyricCommentsPanel`, `StudioNotes`, `TimedTrackPlayer` |
 | `components/catalogue/TakeMarkerExport.tsx` | 10 | `TimedTrackPlayer.tsx` |
 
 `TakeMarkerExport.tsx` was found only by Phase 42's final plan; an earlier, shallower pass missed it.
 
+**CORRECTED 2026-12-10 (wave 5).** The `bg-grad` this table attributed to `CopyLyricMenu.tsx` does
+not exist and never did. `CopyLyricMenu.tsx:22` is a **comment** explaining that the control
+deliberately does not spend the gradient budget, and `CopyLyricMenu.test.tsx:60` already asserts the
+rendered markup contains none. A raw-text count read the comment's own vocabulary as a usage. **The
+gradient retirement held completely across the room's reachable set** — do not plan a gradient
+removal against this row.
+
 Two further files — `LearnWhy.tsx` and `CollaboratorPicker.tsx` — are reachable from the room but
 shared app-wide, and were deliberately categorised as this phase's job rather than silently dropped.
+**Wave 5 decided them without recolouring them:** the mechanism choice is routed to 42.2
+(`.planning/todos/pending/2026-12-08-shared-component-palette-mechanism.md`), because deleting
+`.d9-room` left the artist surface with **no palette-scoping mechanism at all** —
+`app/(artist)/layout.tsx:138` applies no wrapper. 42.2 must pick one before porting any shared
+component. The three unclaimed components above stay unported under D-7 (port by complete rendered
+surface, never by file); 42.1 owed only that the gap be bounded and mechanically enumerated, which
+`42.1-ROOM-SURFACE-HANDOFF.md` records.
 
 #### Accessibility work this phase owns
 

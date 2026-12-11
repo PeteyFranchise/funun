@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { createServerClient } from '@/lib/supabase/server'
-import { FNBL_CSS } from '@/components/buyer/fnbl-theme'
 import { BriefBuilder } from '@/components/buyer/BriefBuilder'
 import { coerceBrief, isBriefStatus, BRIEF_STATUS_LABELS, type SavedBrief } from '@/lib/buyer/brief'
 
@@ -69,12 +68,21 @@ async function loadMyBriefs(): Promise<{ canSend: boolean; briefs: SavedBrief[] 
   return { canSend: true, briefs }
 }
 
+// NO nested `.fnbl` in this file. app/sync/layout.tsx:85 already opens
+// `<div className="fnbl" data-theme={theme}>` with the theme resolved from
+// the buyer cookie, and this page renders inside it. Re-declaring `.fnbl`
+// opened a SECOND scope carrying no data-theme, so `.fnbl[data-theme="dark"]`
+// did not match it and the block fell back to FNBL_CSS's light defaults -- a
+// white island inside a dark shell for any buyer who had chosen dark. The
+// layout injects FNBL_CSS too; injecting it again re-declared the same custom
+// properties at the same specificity, which is what made the island look
+// deliberate rather than broken.
 export default async function BriefPage() {
   const { canSend, briefs } = await loadMyBriefs()
 
   return (
-    <div className="fnbl">
-      <style>{`${FNBL_CSS}${PAGE_CSS}`}</style>
+    <div>
+      <style>{PAGE_CSS}</style>
 
       <header className="bp-top">
         <Link href="/sync/catalog" className="bp-back">← The Crate</Link>

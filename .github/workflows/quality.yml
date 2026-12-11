@@ -20,11 +20,26 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # 22, not 20. Node 20 is EOL, and Phase 42.1's sentinel proof needs
+          # jsdom 31 to substitute var() inside getComputedStyle -- jsdom 26
+          # through 30 return the unsubstituted string, which would make that
+          # test pass while proving nothing. jsdom 31 declares Node >= 22.22.2.
+          # Bumping here settles it rather than relying on the undeclared
+          # behaviour of jsdom 31 on Node 20.
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Verify security migration package
         run: npm run security:migrations:verify
+      # Standalone Node verification program for D-9's sentinel proof
+      # (42.1-01, AMENDED 2026-12-08). Runs through Node's normal module
+      # loader, never through Jest -- jsdom 31's ESM dependency graph
+      # cannot load under Jest's CJS transform without destabilizing
+      # unrelated suites (CODEX-RESPONSE-261208-harness-blocker.md). Placed
+      # here: after the first security verification step, before the main
+      # Jest run, per that ruling.
+      - name: Verify token contract (D-9 sentinel proof, standalone Node)
+        run: npm run verify:token-contract
       - run: npm run typecheck:strict
       - run: npm run lint
       - run: npm test -- --runInBand

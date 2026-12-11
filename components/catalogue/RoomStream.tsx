@@ -240,7 +240,7 @@ function VoiceNoteBubble({ row }: { row: RoomStreamDisplayRow }) {
             {peaks.map((peak, i) => (
               <span
                 key={i}
-                className={`min-w-[2px] flex-1 rounded-[2px] ${i < playedBars ? 'bg-d9ac' : 'bg-d9mu/[0.45]'}`}
+                className={`min-w-[2px] flex-1 rounded-[2px] ${i < playedBars ? 'bg-d9ac' : 'bg-theme-wave-unplayed'}`}
                 style={{ height: `${Math.max(8, Math.min(100, peak))}%` }}
               />
             ))}

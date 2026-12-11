@@ -10,7 +10,7 @@
 
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { markdownComponents } from '@/lib/playbook/markdown-components'
+import { markdownComponents } from '@/components/playbook/markdown-components'
 import { remarkPlaybookCallouts, remarkPlaybookHeadingIds } from '@/lib/playbook/remark-callouts'
 
 export function MarkdownBody({ content }: { content: string }) {

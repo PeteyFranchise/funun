@@ -1,0 +1,80 @@
+{
+  "searchSpace": "Every file under components/catalogue/ (the Writer's Room / My Catalogue surface — the only surface pairing the people accent d9ac2 #3cc8ff with a success/pass element today), grepped for both 'd9ac2' and one of ('emerald', 'bg-emerald', 'text-emerald') co-occurring in the same file.",
+  "measuredBefore": "2026-12-10",
+  "sites": [
+    {
+      "file": "components/catalogue/WriterRoomPresence.tsx",
+      "pairing": {
+        "peopleAccentLine": 233,
+        "peopleAccentSnippet": "bg-d9ac2/10 text-d9ac2",
+        "passLine": 195,
+        "passSnippet": "connection === 'live' ? 'bg-emerald-400' : 'bg-d9mu/50'"
+      },
+      "cue": {
+        "kind": "text-label",
+        "description": "The presence dot (emerald vs muted) sits beside a text label reading 'Live' / 'Reconnecting…' / 'Connecting…' (line ~196); the people-accent avatar circle (line 233) carries the person's initials as text. Different elements, different shapes (dot vs avatar circle), each with its own text.",
+        "verified": "clean"
+      }
+    },
+    {
+      "file": "components/catalogue/WorkRoster.tsx",
+      "pairing": {
+        "peopleAccentLine": 449,
+        "peopleAccentSnippet": "text-d9ac2",
+        "passLine": 504,
+        "passSnippet": "text-emerald-300"
+      },
+      "cue": {
+        "kind": "text-label",
+        "description": "The people-accent name (line 449) is the collaborator's own name text; the emerald promotion message (line 504) is a sentence ('Added to the Writer's Room...'). Both are text content, not colour-only signals.",
+        "verified": "clean"
+      }
+    },
+    {
+      "file": "components/catalogue/DiaryFeed.tsx",
+      "pairing": {
+        "peopleAccentLine": 152,
+        "peopleAccentSnippet": "ACCENT_TEXT_CLASS['emerald-400'] = 'text-d9ac2' / ACCENT_TEXT_CLASS.money = 'text-d9ac2'",
+        "passLine": 153,
+        "passSnippet": "ACCENT_TEXT_CLASS mapping, same table"
+      },
+      "cue": {
+        "kind": "rail-chip-label",
+        "description": "Diary rail entries carry a railChipLabel (v·, §, AI, ⇢, ...) and an entry-kind-specific sentence; the accent class is never the only signal for which kind of entry it is.",
+        "verified": "clean"
+      }
+    },
+    {
+      "file": "components/catalogue/ProducerHandoffTimeline.tsx",
+      "pairing": {
+        "peopleAccentLine": 234,
+        "peopleAccentSnippet": "text-d9ac2",
+        "passLine": 246,
+        "passSnippet": "text-emerald-300"
+      },
+      "cue": {
+        "kind": "text-label",
+        "description": "The people-accent heading (line 234) is '{senderName} -> {recipientName}'; the emerald status line (line 246) is a full sentence ('{recipientName} marked this round Working on it ...'). Both carry their own text.",
+        "verified": "clean"
+      }
+    },
+    {
+      "file": "components/catalogue/LyricBlockCard.tsx",
+      "pairing": {
+        "peopleAccentLine": 159,
+        "peopleAccentSnippet": "bg-d9ac2/20 text-d9ac2",
+        "passLine": 320,
+        "passSnippet": "bg-emerald-400/10 text-emerald-400"
+      },
+      "cue": {
+        "kind": "text-label",
+        "description": "The people-accent avatar (line 159) carries the author's initials; the emerald status chip (line 320) carries the word 'hold' / lease-status text per the status triad. Both are text-bearing, not colour-only.",
+        "verified": "clean"
+      }
+    }
+  ],
+  "fixtures": {
+    "colourOnlyMustFail": "a <span> pair with no text content, no aria-label, and no distinct glyph/shape, differentiated only by background-color (d9ac2 vs emerald-400) — must be reported a violation",
+    "labeledMustSucceed": "the same fixture with a visible text label added to each span — must pass"
+  }
+}

@@ -25,6 +25,108 @@
   --border-strong: rgba(255, 255, 255, 0.16);
 }
 
+/* ─── Canonical token contract (42.1-02) ───────────────────────────────
+   D-3's role vocabulary, adopted from `.fncon` rather than invented. A
+   SECOND `:root` rule — deliberately not an insertion into the block
+   above. `__tests__/d9-token-scope.test.ts:69-89` holds that whole
+   block as a byte-identical string; this block proves D-8 (no existing
+   root variable repointed) by staying entirely additive — nothing
+   above is read or written here. No name below carries a hue word or a
+   design-version name — nothing called `d9`. Full per-token
+   provenance, the Tailwind bridge, and the per-policy scope table live
+   in
+   `.planning/phases/42.1-the-app-wide-d9-palette-port-and-the-token-architecture-it-n/42.1-TOKEN-CONTRACT.md`.
+
+   Channel triplet is the source of truth — Tailwind's `<alpha-value>`
+   only substitutes into a space-separated triplet — and the whole
+   colour is derived from it, both for the 510+ existing `var(--x)`
+   consumers of root names and for the scoped theme modules
+   (`fnbl-theme.ts`, `console-theme.ts`, `selects-player/theme.ts`) that
+   read root names directly. */
+:root {
+  /* ground / panel / ink family — the governing ruling's own mapping:
+     d9bg -> ground, d9sf -> panel, d9ink -> ink, d9mu -> ink-2,
+     d9ac -> doing, d9ac2 -> people. Hex source: tailwind.config.ts's
+     d9 block. */
+  --ground-rgb: 14 13 11;
+  --panel-rgb: 26 24 21;
+  --ink-rgb: 236 230 218;
+  --ink-2-rgb: 138 130 115;
+  --doing-rgb: 255 154 60;
+  --people-rgb: 60 200 255;
+
+  /* panel-2 / ink-3 / border-2 — d9 has six colour roles plus one
+     derived line and defines NONE of these three: no raised surface,
+     no third ink step, no emphasis border. Carried from today's root
+     value for the same role, per
+     CODEX-RESPONSE-261208-contract-gaps-and-ids.md's ruling 1:
+     legacy-carry, provisional-value, not-from-d9, design-owner: 42.2,
+     visual-change-in-42.1: none. Aliased to the existing authority
+     rather than duplicated where the triplet form allows; see the
+     contract doc's "Open: the three sourceless roles" and
+     lib/tailwind-guard/token-scope.ts's PROVENANCE table for the
+     machine-checked record this comment is the source-adjacent half
+     of. */
+  --panel-2-rgb: 22 22 24; /* == --card-2 (#161618) */
+  --ink-3-rgb: 139 139 151; /* == --lav-dim (#8b8b97) */
+  --border-2-rgb: 255 255 255; /* channel of --border-strong; its .16 alpha is fixed below, not aliased */
+
+  /* --border itself is NOT repointed (D-8) and not re-declared here.
+     Channel form only, so a consumer can do alpha arithmetic on the
+     value --border already carries; the --border declaration above
+     stays untouched. */
+  --border-rgb: 255 255 255; /* channel of the existing --border (rgba(255,255,255,.08)) */
+
+  /* status triplets (D-5) — explicit resolved values, for semantic
+     state only, not every pill-shaped component. success = root's
+     --emerald, danger = root's --rose, same shape the two shipped
+     consoles already prove (console-theme.ts:25): an opaque foreground
+     tuned for legibility, the base hue at one tenth for the
+     background, the base hue at three tenths for the line. warning =
+     the Phase 42 warn-amber lock (#fbbf24, 42.1-CONTEXT.md
+     carried_forward) — a distinct role from admin's own --amber-fg.
+     No contrast ratio is claimed here (D-5); a translucent background
+     must still be composited over its real panel before luminance is
+     measured, which is the proof chunk's work, not this plan's. */
+  --success-rgb: 52 211 153; /* #34d399, root's --emerald */
+  --warning-rgb: 251 191 36; /* #fbbf24, Phase 42 lock */
+  --danger-rgb: 244 63 94; /* #f43f5e, root's --rose */
+  --danger-fg-rgb: 249 168 192; /* lightened rose for legible text — console-theme.ts's own rose-fg */
+
+  /* derived whole colours — what var() consumers and the scoped
+     themes read */
+  --ground: rgb(var(--ground-rgb) / 1);
+  --panel: rgb(var(--panel-rgb) / 1);
+  --panel-2: rgb(var(--panel-2-rgb) / 1);
+  --ink: rgb(var(--ink-rgb) / 1);
+  --ink-2: rgb(var(--ink-2-rgb) / 1);
+  --ink-3: rgb(var(--ink-3-rgb) / 1);
+  --border-2: rgb(var(--border-2-rgb) / 0.16);
+  --doing: rgb(var(--doing-rgb) / 1);
+  --people: rgb(var(--people-rgb) / 1);
+  --earnings-rgb: 45 212 191;
+  --earnings: rgb(var(--earnings-rgb) / 1); /* #2dd4bf, Phase 42 lock — figures only, never chips */
+
+  --success-fg: rgb(var(--success-rgb) / 1);
+  --success-bg: rgb(var(--success-rgb) / 0.11);
+  --success-line: rgb(var(--success-rgb) / 0.3);
+  --warning-fg: rgb(var(--warning-rgb) / 1);
+  --warning-bg: rgb(var(--warning-rgb) / 0.11);
+  --warning-line: rgb(var(--warning-rgb) / 0.3);
+  --danger-fg: rgb(var(--danger-fg-rgb) / 1);
+  --danger-bg: rgb(var(--danger-rgb) / 0.1);
+  --danger-line: rgb(var(--danger-rgb) / 0.3);
+
+  /* the unplayed part of a waveform (D-11, corrected twice) — a role,
+     not "muted grey at an alpha": the part of the song you have not
+     reached yet. Aliased to --ink-2-rgb (not duplicated) at the
+     owner's chosen 45%. This plan changes no component;
+     TimedTrackPlayer.tsx and VersionComparisonPanel.tsx moving to this
+     role at 45% is the d9-wiring chunk's visible change, not this
+     one's. */
+  --wave-unplayed: rgb(var(--ink-2-rgb) / 0.45);
+}
+
 body {
   background-color: var(--bg);
   color: var(--white);
@@ -57,72 +159,5 @@ body {
   /* Tabular figures for scores, durations, times. */
   .tnum {
     font-variant-numeric: tabular-nums;
-  }
-
-  /* ─── d9 room tokens (42-04) — scoped to the Writer's Room, dark ───────
-     Raw CSS custom properties for consumers Tailwind utilities cannot
-     express: the color-mix() hairline, the bubble tails' two asymmetric
-     radius sets (own-message vs. other-message, one 4px tail corner
-     each), and the waveform bar colours (unplayed vs. played).
-
-     These mirror the `d9*` tokens added to tailwind.config.ts in this
-     same plan. See that file's comment for the four-point rationale
-     (temporary fork by decision, literal-hex theme, Phase 42.1's
-     channel-triplet conversion, the accepted two-visual-worlds
-     transition) — it is not repeated here. */
-  .d9-room {
-    --d9-bg: #0e0d0b;
-    --d9-sf: #1a1815;
-    --d9-ink: #ece6da;
-    --d9-mu: #8a8273;
-    --d9-ac: #ff9a3c;
-    --d9-ac2: #3cc8ff;
-    --d9-line: color-mix(in srgb, #ece6da 11%, transparent);
-    --d9-radius-l: 22px 22px 22px 4px; /* other-message bubble, tail bottom-left */
-    --d9-radius-r: 22px 22px 4px 22px; /* own-message bubble, tail bottom-right */
-    --d9-wave-off: color-mix(in srgb, #8a8273 45%, transparent);
-    --d9-wave-on: #ff9a3c;
-  }
-
-  /* Dormant light variant. Nothing in this plan applies `.light` — it is
-     written but unreachable. 42-28-PLAN.md wires the toggle that adds
-     the class; 42-27-PLAN.md gates whether it ships at all, behind a
-     bench chip test. Two separate, measured reasons this is gated
-     rather than simply flipped:
-
-     1. Accent-hue reason: d9's own light defaults (from the installed
-        stylesheet at `private/bench/r3-d9/Funūn · Voice notes_files/d9.css:2-9`)
-        change BOTH accent hues, not just the surfaces — ground #f6f4f0,
-        surface #ffffff, ink #151515, muted #8a8780, doing accent #ff5a36
-        (red-orange), people accent #3b6cff (indigo) — against D-26's
-        locked dark pair of #ff9a3c / #3cc8ff. The values below are d9's
-        own light pair, carried in as the researcher's recommendation;
-        they are PROVISIONAL until 42-27-PLAN.md's gate rules between
-        taking d9's light accents (true to d9, two accent identities)
-        or carrying the dark accents onto a light ground (one identity,
-        untested against #f6f4f0).
-     2. Chip-measurement reason: the 2026-12-05 warm bench test picked
-        warn #fbbf24 and earnings #2dd4bf with separations measured ON
-        #0e0d0b. On #f6f4f0 both the luminance gaps and the chip recipe
-        invert, so a Gate-0-style twelve-up chip test must re-run on the
-        light ground before light mode ships.
-
-     The mechanism, verified: `:root` above sets `color-scheme: dark` on
-     the root element, and `color-scheme` is an inherited property that
-     may be re-set on any descendant — so declaring `light` here, on a
-     room wrapper, is correct and sufficient for form controls,
-     scrollbars and the UA default canvas even though the root says
-     dark. */
-  .d9-room.light {
-    color-scheme: light;
-    --d9-bg: #f6f4f0;
-    --d9-sf: #ffffff;
-    --d9-ink: #151515;
-    --d9-mu: #8a8780;
-    --d9-ac: #ff5a36;
-    --d9-ac2: #3b6cff;
-    --d9-line: color-mix(in srgb, #151515 11%, transparent);
-    --d9-wave-off: color-mix(in srgb, #8a8780 45%, transparent);
-    --d9-wave-on: #ff5a36;
   }
 }

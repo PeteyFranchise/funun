@@ -9,7 +9,7 @@ import { buildDigestTodayRow, type DashboardHealthStatus, type DigestDotColor } 
 
 // WR-01 hardening: 'lavdim' is a DigestDotColor label (lib/playbook/digest.ts),
 // not a literal CSS custom property — it maps to the real --ink-3 token
-// (see the mapping note in lib/playbook/markdown-components.tsx).
+// (see the mapping note in components/playbook/markdown-components.tsx).
 const DOT_HEX: Record<DigestDotColor, string> = {
   emerald: '#34D399',
   rose: '#F43F5E',

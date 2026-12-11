@@ -443,7 +443,7 @@ export function VersionComparisonPanel({
             ? drawnPeaks.map((height, index) => (
                 <span
                   key={index}
-                  className={`min-w-px flex-1 rounded-full ${index / drawnPeaks.length <= positionMs / activeDurationMs ? 'bg-d9ac' : 'bg-d9mu/35'}`}
+                  className={`min-w-px flex-1 rounded-full ${index / drawnPeaks.length <= positionMs / activeDurationMs ? 'bg-d9ac' : 'bg-theme-wave-unplayed'}`}
                   style={{ height: `${height}%` }}
                 />
               ))

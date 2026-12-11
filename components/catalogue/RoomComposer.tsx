@@ -85,15 +85,23 @@ export function RoomComposer({
   return (
     <form
       onSubmit={handleSubmit}
-      // D-28: the 22px signature radius with a 4px tail at bottom left,
+      // D-28: the 18px signature radius with a 4px tail at bottom left,
       // carried onto the composer so it reads as part of the conversation
       // rather than a toolbar sitting under it. Measured from
       // `private/bench/r3-d9/.../d9.css`'s `.n9-compose`: radius
       // 18/18/18/4, padding 8px with 16px on the leading edge, 13.5px
-      // text. The composite corner radius needs a literal arbitrary
-      // value (Tailwind cannot mix a token class with a one-off corner),
-      // so the numbers below are the same ones `d9sq` (4px) already names
-      // in `tailwind.config.ts`, not invented arbitrary ones.
+      // text.
+      //
+      // CORRECTED (42.1-06): this comment's opening line used to call the
+      // radius "the 22px signature" while the className below has always
+      // rendered 18px — the bench measurement this same comment cites. 22px
+      // is the room's message-bubble radius (RoomStream.tsx); the composer
+      // is a deliberate sibling at a smaller radius, not a copy of it. The
+      // label now names the value that actually renders. The composite
+      // corner radius still needs a literal arbitrary value (Tailwind
+      // cannot mix a token class with a one-off corner); the 4px tail
+      // corner below is the same 4px value every other composite radius
+      // recipe in the room also uses, not an invented arbitrary one.
       className="mx-auto flex max-w-[521px] items-center gap-[8px] rounded-[18px_18px_18px_4px] border border-d9hair bg-d9sf py-[8px] pl-[16px] pr-[8px]"
     >
       <input
