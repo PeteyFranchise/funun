@@ -26,6 +26,16 @@ const ROOT = process.env.FUNUN_FETCH_GUARD_ROOT ?? process.cwd()
 // browser-side caller does not own. Adding a file here is how a new
 // component opts into the contract.
 const GUARDED_FILES = [
+  // These two carry the identical defect and were in NO alert. Not because
+  // the scan was stale -- they date to 2026-09-02/03 -- but because every
+  // flagged cluster-A alert reports one taint source, the fs.readFile in
+  // lib/vault/demo-store.ts:42. `workId` here is a plain prop and nothing
+  // upstream touches the filesystem, so CodeQL sees no source and reports
+  // nothing, with a byte-for-byte identical sink. The alert set was a
+  // subset of the defect, never its population -- which is the whole
+  // reason this guard exists instead of a per-alert fix.
+  'components/catalogue/TimedTrackPlayer.tsx',
+  'components/catalogue/VersionComparisonPanel.tsx',
   'components/tools/ToolsPanel.tsx',
   'components/vault/AddTrackForm.tsx',
   'components/vault/AssetUpload.tsx',

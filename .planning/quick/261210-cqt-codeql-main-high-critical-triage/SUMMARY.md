@@ -75,20 +75,61 @@ prove, not because it was exploitable.
 
 ## Verification
 
-CI's `validate` job is five steps, not six. **`npm run verify:token-contract` does not exist in
-this repo** and is not in `.github/workflows/quality.yml` — flagging rather than silently skipping.
+Rebased onto `1879419f` (Phase 42.1) and re-run in full against that commit's lockfile.
 
 | step | result |
 |---|---|
 | `security:migrations:verify` | PASS |
+| `verify:token-contract` | 55/55 named checks |
 | `typecheck:strict` | clean |
 | `lint` (`--max-warnings=0`) | clean |
-| `npm test -- --runInBand` | 746 suites, 9642 tests, all pass |
+| `npm test -- --runInBand` | 762 suites, 9876 tests, all pass |
 | `audit:gate` | clean, no active deferrals |
+
+**A correction to this summary's first draft:** it said `npm run verify:token-contract` does not
+exist in this repo. That was true of the pre-42.1 base and wrong about `main` — 42.1 added it as a
+required step before Jest. It passes 55/55. `main` at 42.1 is 760 suites / 9850 tests, so 762/9876
+is that baseline plus this branch's two suites and 26 tests, which doubles as the check that
+nothing else moved.
 
 `node_modules` was absent in this worktree at the start. Installed before running anything — the
 documented trap that once invented 348 type errors and 38 failing suites by resolving up to the
 parent checkout.
+
+## The alert set was never a census of the defect
+
+Ten further cluster-A call sites sit in `components/catalogue/TimedTrackPlayer.tsx` (8) and
+`VersionComparisonPanel.tsx` (2). None was in the 33, and none is new: both files exist at the
+base `2995cd54`, the counts are 8-vs-8 and 2-vs-2 across the range, the matching lines are
+byte-identical by `shasum`, the range's total change to both files is 2 insertions and 2
+deletions (the waveform `className`), and the files were first added `a34d7eaf` 2026-09-02 and
+`86bf830b` 2026-09-03 — three months ago.
+
+**Why the board omitted them.** All 14 flagged cluster-A alerts report one taint source:
+`lib/vault/demo-store.ts:42`, a `JSON.parse(await fs.readFile(...))`. A filesystem read is
+modelled; a prop is not. `workId` is declared `workId: string` at `TimedTrackPlayer.tsx:102`, no
+catalogue or works page imports `demo-store`, and the only `fs` reads in `components/catalogue/`
+are inside `.test.tsx` files. No modelled source, no alert — with a byte-for-byte identical sink.
+
+So the 14 were not the population of this defect; they were the subset downstream of one
+`fs.readFile` in demo-mode code that cannot run in production at all (`next.config.mjs` throws if
+`NEXT_PUBLIC_VAULT_DEMO=true` under `NODE_ENV=production`). Restructure that one file and the
+count for this defect class moves arbitrarily with no change to real exposure. "21 critical
+`js/request-forgery`" was never 21 problems — it was 14 sinks with a modelled source plus 7
+operator scripts, against at least 24 in shipped client code and 217 interpolated `fetch()` URLs
+repo-wide. `open high/critical alerts` does not mean `outstanding defects`, which is this repo's
+own label-integrity failure mode wearing a security badge.
+
+Fixed all ten; guard now covers 11 files, **fails 11-for-11** against `origin/main` and passes
+21-for-21 here. The justification is not regrowth — nothing regrew — but that the board never
+listed them and would not have at any point in three months.
+
+**Correction.** The first version of this section said 42.1 "regrew the defect within the hour"
+and "added two client components." Wrong. It came from reading `git diff --name-only` — a list of
+**changed** files — and inferring *added*. One `--diff-filter=A`, or the
+`git rev-parse <base>:<file>` existence check I had already run against the other ten files in
+this very task, would have caught it. The 42.1/42.2 session measured it and pushed back before it
+reached a public PR body.
 
 ## Open, and deliberately not done here
 

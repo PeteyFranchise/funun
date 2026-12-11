@@ -307,7 +307,7 @@ export function TimedTrackPlayer({
       .then(async nextPeaks => {
         resolved = true
         try {
-          await fetch(`/api/works/${workId}/versions/${versionId}`, {
+          await fetch(`/api/works/${encodeURIComponent(workId)}/versions/${encodeURIComponent(versionId)}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ peaks: nextPeaks }),
@@ -371,7 +371,7 @@ export function TimedTrackPlayer({
 
   const loadComments = useCallback(async () => {
     if (initialComments !== undefined) return
-    const response = await fetch(`/api/works/${workId}/versions/${versionId}/comments`, { cache: 'no-store' })
+    const response = await fetch(`/api/works/${encodeURIComponent(workId)}/versions/${encodeURIComponent(versionId)}/comments`, { cache: 'no-store' })
     const body = (await response.json().catch(() => ({}))) as CommentsResponse
     if (!response.ok) {
       setError(body.error ?? 'Could not load comments for this take.')
@@ -413,7 +413,7 @@ export function TimedTrackPlayer({
   const loadPins = useCallback(async () => {
     if (initialPins !== undefined) return
     try {
-      const response = await fetch(`/api/works/${workId}/versions/${versionId}/pins`, { cache: 'no-store' })
+      const response = await fetch(`/api/works/${encodeURIComponent(workId)}/versions/${encodeURIComponent(versionId)}/pins`, { cache: 'no-store' })
       if (!response.ok) return
       const body = (await response.json().catch(() => ({}))) as { data?: WorkVersionPinView[] }
       setPins(Array.isArray(body.data) ? body.data : [])
@@ -430,7 +430,7 @@ export function TimedTrackPlayer({
   // is that it costs nothing while the take is still playing.
   async function dropPin() {
     try {
-      const response = await fetch(`/api/works/${workId}/versions/${versionId}/pins`, {
+      const response = await fetch(`/api/works/${encodeURIComponent(workId)}/versions/${encodeURIComponent(versionId)}/pins`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ timestampMs: Math.round(positionMs) }),
@@ -448,7 +448,7 @@ export function TimedTrackPlayer({
   // place in this file that ever calls the pins DELETE route.
   async function deletePin(pinId: string): Promise<boolean> {
     try {
-      const response = await fetch(`/api/works/${workId}/versions/${versionId}/pins/${pinId}`, {
+      const response = await fetch(`/api/works/${encodeURIComponent(workId)}/versions/${encodeURIComponent(versionId)}/pins/${encodeURIComponent(pinId)}`, {
         method: 'DELETE',
       })
       if (response.ok) setPins(current => current.filter(pin => pin.id !== pinId))
@@ -740,7 +740,7 @@ export function TimedTrackPlayer({
     const spanForPost = !replyingToId ? pendingSpan : null
     const timestampMs = spanForPost ? spanForPost.startMs : Math.round(positionMs)
     const endTimestampMs = spanForPost ? spanForPost.endMs : undefined
-    const response = await fetch(`/api/works/${workId}/versions/${versionId}/comments`, {
+    const response = await fetch(`/api/works/${encodeURIComponent(workId)}/versions/${encodeURIComponent(versionId)}/comments`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ body, timestampMs, endTimestampMs, parentCommentId: replyingToId }),
@@ -775,7 +775,7 @@ export function TimedTrackPlayer({
     if (saving) return
     setSaving(true)
     setError(null)
-    const response = await fetch(`/api/works/${workId}/versions/${versionId}/comments/${comment.id}`, {
+    const response = await fetch(`/api/works/${encodeURIComponent(workId)}/versions/${encodeURIComponent(versionId)}/comments/${encodeURIComponent(comment.id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ resolved }),
@@ -793,7 +793,7 @@ export function TimedTrackPlayer({
     if (saving) return
     setSaving(true)
     setError(null)
-    const response = await fetch(`/api/works/${workId}/versions/${versionId}/comments/carry-forward`, {
+    const response = await fetch(`/api/works/${encodeURIComponent(workId)}/versions/${encodeURIComponent(versionId)}/comments/carry-forward`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sourceCommentIds }),

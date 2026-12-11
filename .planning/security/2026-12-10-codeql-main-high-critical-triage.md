@@ -1,6 +1,7 @@
 # CodeQL triage — the 33 open high/critical alerts on `refs/heads/main`
 
-Date: 2026-12-10. Scanned commit: `2995cd54` (PR #250).
+Date: 2026-12-10. Scanned commit: `2995cd54` (PR #250). Rebased onto `1879419f` (Phase 42.1) before
+landing; see "The alert set was never a census of the defect" below.
 
 Found while verifying that PR #251 introduced no new alerts. All 33 are on
 `refs/heads/main` and zero are on `phase-42-execution`, so they were pre-existing and
@@ -300,11 +301,121 @@ suites pass unchanged, which is the behaviour check on the narrowed character cl
 
 ---
 
+## The alert set was never a census of the defect
+
+Ten further call sites of cluster A sit in `components/catalogue/TimedTrackPlayer.tsx` (8) and
+`components/catalogue/VersionComparisonPanel.tsx` (2) — `/api/works/${workId}/versions/${versionId}/…`,
+with `workId` an ordinary prop. **None of the ten appeared in the 33 alerts**, and they are not new:
+
+| check | result |
+|---|---|
+| files exist at the triage base `2995cd54`? | yes, both |
+| call-site count, base vs `origin/main` | 8 vs 8, and 2 vs 2 |
+| those lines byte-identical across the range? | yes (`shasum` of the matching lines) |
+| total change to both files across the range | 2 files, 2 insertions, 2 deletions |
+| first added | `a34d7eaf` 2026-09-02 and `86bf830b` 2026-09-03 |
+
+The two changed lines are the waveform `className` at `TimedTrackPlayer.tsx:942` and
+`VersionComparisonPanel.tsx:446` — which is why `verify-token-contract`'s two assertions sit there.
+The defect is three months old and the recent phase work did not touch it.
+
+### Why the board omitted them
+
+Every one of the 14 flagged cluster-A alerts reports the same taint source: `lib/vault/demo-store.ts:42`,
+`JSON.parse(await fs.readFile(STORE_PATH))`. A filesystem read is a source CodeQL models. The
+catalogue components have no such thing upstream — `workId` is declared `workId: string` as a prop
+(`TimedTrackPlayer.tsx:102`), no page under `app/` in the catalogue or works path imports
+`demo-store`, and the only `fs` reads anywhere in `components/catalogue/` are inside `.test.tsx`
+files. **No modelled source, therefore no alert, despite a byte-for-byte identical sink shape.**
+
+This is the load-bearing conclusion of the whole triage:
+
+> The 14 alerts were not the population of this defect. They were the subset that happened to sit
+> downstream of one `fs.readFile` in demo-mode code that cannot even run in production
+> (`next.config.mjs` throws if `NEXT_PUBLIC_VAULT_DEMO=true` under `NODE_ENV=production`).
+
+Delete or restructure that one demo file and the alert count for this defect class moves
+arbitrarily — in either direction — with no change whatsoever to the real exposure. "21 critical
+`js/request-forgery`" was never 21 problems; it was 14 sinks with a modelled source upstream plus
+7 operator scripts, against a true population of at least 24 in shipped client code and 217
+interpolated `fetch()` URLs repo-wide.
+
+A count that reads like an answer, measuring something other than what its name implies, is the
+exact failure mode this repository already tracks under label integrity. The number here is
+`open high/critical alerts`, and it does not mean `outstanding defects`.
+
+### What this changes
+
+Fixed all ten, and added both files to the guard — which now covers 11 files, **fails 11-for-11**
+against `origin/main`'s sources and passes 21-for-21 here. The justification is not that the board
+would have regrown (nothing regrew); it is that the board never listed them and would not have
+listed them at any point in the last three months.
+
+`components/buyer/BriefBuilder.tsx` has two `fetch` calls, both static literals, needing no change.
+
+**Note for Phase 42.2:** these edits change string literals inside existing `fetch()` calls only.
+No import was added or removed in either file, so neither component's import graph changed and no
+new shared-component edge was introduced. `components/collaborators/CollaboratorPicker.tsx` was
+not touched. `npm run verify:token-contract` passes 55/55, including its two checks on
+`TimedTrackPlayer.tsx:942` and `VersionComparisonPanel.tsx:446`.
+
+### Correction
+
+An earlier version of this section said Phase 42.1 "regrew the defect within the hour" and had
+"added two client components." That was wrong. It came from reading
+`git diff --name-only 2995cd54 origin/main` — a list of **changed** files — and inferring
+*added*. A single `--diff-filter=A`, or the `git rev-parse 2995cd54:<file>` existence check already
+run against the other ten files in this task, would have caught it. The Phase 42.1/42.2 session
+measured it and pushed back before the claim reached a public PR body.
+
+---
+
+## Verification
+
+Run on the rebase onto `1879419f`, against that commit's own `package-lock.json`.
+
+| step | result |
+|---|---|
+| `security:migrations:verify` | PASS |
+| `verify:token-contract` | 55/55 named checks |
+| `typecheck:strict` | clean |
+| `lint` (`--max-warnings=0`) | clean |
+| `npm test -- --runInBand` | 762 suites, 9876 tests, all pass |
+| `audit:gate` | clean, no active deferrals |
+
+`verify:token-contract` is a **required** step, added by Phase 42.1 and running before Jest. An
+earlier note in this task said it did not exist in the repo; that was true of the pre-42.1 base
+this triage started from and wrong about `main`. `main` at 42.1 is 760 suites / 9850 tests, so
+762/9876 is that baseline plus this branch's two new suites and their 26 tests — which doubles as
+the check that nothing else moved.
+
+`node_modules` was absent in this worktree at the start, and reinstalled again after the rebase
+because 42.1 changed `package.json` and added 374 lockfile lines. Running the gate against a
+stale tree is the documented trap that once invented 348 type errors and 38 failing suites by
+resolving up to the parent checkout.
+
+---
+
 ## Open items
 
 1. **Cluster B is a prediction until a CodeQL run confirms it.** Do not record those three as
    fixed before then.
 2. **~200 un-audited interpolated `fetch()` URLs** elsewhere in `app/` and `components/`, against
-   a contract `lib/api/request.ts` already states. Own task.
+   a contract `lib/api/request.ts` already states. Own task — and 42.1 demonstrated that new ones
+   arrive faster than a per-alert triage can clear them, so the guard's file list is a stopgap and
+   the real fix is a lint rule that covers the whole tree by default.
 3. **15 alerts (C–H) await the owner's dismissal decision.** Comments are drafted above. None has
    been dismissed.
+4. **Alert #63 appeared on `main` on 2026-12-10 and is not triaged here.** `js/regex-injection`
+   (high) at `lib/tailwind-guard/decision-contract.ts:59` — `new RegExp(\`\\b${id.replace('-', '\\-')}\\b\`)`,
+   sourced from the `readFileSync` at line 49. It took the open high/critical count from 33 to 34
+   (high 12 → 13). It is **not** from this branch, which is unpushed. It belongs to the
+   Phase 42.1/42.2 area and is left to that session, with two observations handed over:
+   the module is imported only by `__tests__/decision-contract.test.ts`, so its reachability is the
+   same class as clusters F–H; but unlike cluster G it is **not** provably safe, because
+   `parseDecisionIds` applies no charset constraint (`split(',').map(trim).filter(Boolean)`), and
+   `.replace('-', '\\-')` with a string first argument replaces only the FIRST hyphen — while
+   escaping a hyphen outside a character class is a no-op anyway. So any other metacharacter in a
+   requirement id passes through into the pattern and the citation check would silently test
+   something other than what it claims. That is a decision-gate integrity question, not a security
+   one, and it is the same shape as `owner_segment`.
