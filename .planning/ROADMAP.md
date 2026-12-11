@@ -3359,18 +3359,24 @@ Two enumerations again, symmetric difference committed and every difference clas
 — a previously reachable file disappearing without a recorded import-graph explanation
 is a failure, not a cleanup.
 
-Plans: **not yet written.** Wave shape from the ruling:
+Plans: **WRITTEN AND CHECKED.** Four plans, one per wave, at `26a1cd2d`; revised for four
+plan-checker blockers at `eeb514e4`. Two of the checker's findings were refused with
+measurements and the refusals held (see `42.2-04-PLAN.md` and the revision commit).
+**Two owner decisions are open before execution** — the `theme-border-2` hue pairing
+folded into D-7's checkpoint, and whether to accept the `app/profile-preview` colour
+move. **O-1 (`brandindigo`) is still out with Codex**; it gates 9 of 54 in-surface
+usages and no wave blocks on it.
 
-- [ ] wave 0 — define the mechanism: legacy and warm artist policy values, one reusable
+- [ ] **42.2-01-PLAN.md** — wave 0. define the mechanism: legacy and warm artist policy values, one reusable
   scope boundary, computed-style tests for both policies. Applies nothing.
-- [ ] wave 1 — apply **atomically**: legacy policy at the shared artist boundary and
+- [ ] **42.2-02-PLAN.md** — wave 1. apply **atomically**: legacy policy at the shared artist boundary and
   warm policy at the room's content boundary in one change, preserving both the room's
   current computed colours and unported callers' current computed colours.
-- [ ] wave 2 — complete the room: port `CopyLyricMenu.tsx`, `MicroReactionBar.tsx`,
+- [ ] **42.2-03-PLAN.md** — wave 2. complete the room: port `CopyLyricMenu.tsx`, `MicroReactionBar.tsx`,
   `TakeMarkerExport.tsx`; convert `LearnWhy.tsx` and `CollaboratorPicker.tsx` to
   canonical theme consumers, proved under **both** policies, with no palette prop and
   **no caller edits**.
-- [ ] wave 3 — prove and close: the whole reachable-surface gate, computed and visual
+- [ ] **42.2-04-PLAN.md** — wave 3. prove and close: the whole reachable-surface gate, computed and visual
   evidence, the committed named reachable set and zero-intersection result, the five
   mutation proofs, and a reusable handoff template for later clusters.
 
