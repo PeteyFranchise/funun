@@ -3025,6 +3025,42 @@ are an owner design choice and a completed plan whose summary was written late.
 > wiring · 42.2 artist dark port by route-level wave, with legacy deletion as its
 > closure gate · 42.3 artist light activation.
 >
+> **CORRECTED 2026-12-11 — that three-phase framing was wrong on both counts, and the
+> second error made 42.2 impossible as written.** Ruling:
+> `.planning/reviews/CODEX-RESPONSE-261211-phase-42.2-scope.md`.
+>
+> **"Artist dark port" is not one phase.** Measured 2026-12-11: **49 artist routes**,
+> **133 component files** still on legacy `ink`/`card`/`hair`/`lav` keys against 47
+> already on d9, **763 legacy key usages**. That is not reviewable as a single phase at
+> the rigour 42.1 ran at.
+>
+> **"Legacy deletion as the closure gate" cannot fire from inside an artist phase.**
+> Token *definitions* are repository-wide, and **`components/admin` holds 39 legacy key
+> usages across 12 files** (`components/buyer` holds zero). Deleting the keys would
+> break the admin surface, which is nowhere in an artist port's scope. The raw root
+> variables are further out of reach still — `var(--ink)` has **1,161** consumers and
+> `var(--border)` **535**, serving all three surfaces.
+>
+> **The programme is now:**
+>
+> | | |
+> |---|---|
+> | **42.1** | token-contract reconciliation and d9 wiring — **complete** |
+> | **42.2** | artist palette scoping and Writer's Room **content** completion |
+> | **42.x** | remaining artist dark route clusters, each independently closable |
+> | final artist-dark closure | zero artist-reachable legacy consumers |
+> | then | artist light activation — the old "42.3" was a premature promise |
+> | separately owned | global legacy-definition retirement, after admin and the root variables |
+>
+> **Cluster numbers are deliberately not fixed** until the import and shared-component
+> graph determines their natural boundaries. Choosing them by traffic would straddle
+> more shared files at once, which is what D-7 exists to prevent.
+>
+> **Three gates replace the one:** per-surface (zero legacy consumers in the claimed
+> surface's complete reachable graph) · artist-program (zero reachable from any artist
+> surface) · future platform (zero repository-wide, and only then delete definitions).
+> **Neither of the first two deletes a definition.**
+>
 > **The constraint that governs all of it:** `.fnbl` dark and `.fncon` both read the
 > root variables, so a root-token edit is a **three-surface change** and two of those
 > surfaces ship light modes to real users.
@@ -3245,6 +3281,111 @@ surface, never by file); 42.1 owed only that the gap be bounded and mechanically
   `#34d399` — pre-existing in shipped dark mode, not introduced by any Phase 42 work. It is a blocker
   only where colour is the sole distinguishing signal, so confirm pass chips carry text or another
   cue, and that text meets 4.5:1 (3:1 for qualifying large text) with 3:1 for state boundaries.
+
+### Phase 42.2: Artist palette scoping — and the Writer's Room content surface, closed
+
+**Created 2026-12-11.** Phase 42.1 referenced "42.2" in six places against no entry;
+this is that entry. Scope ruled by
+`.planning/reviews/CODEX-RESPONSE-261211-phase-42.2-scope.md` after my own proposal
+(port the vault first) was rejected.
+
+**Goal:** Give the artist surface a palette-scope mechanism it actually applies, prove
+it on the one surface already warm, and establish the reachability gate every later
+route cluster will close on.
+
+**This phase is deliberately small.** It is not the artist dark port. The ruling's
+reason is worth keeping verbatim: *"The first phase should maximize what it proves, not
+maximize how many files it recolors."*
+
+#### Why the Writer's Room and not the vault
+
+I proposed the vault on adjacency grounds. That was wrong. The room is already
+substantially warm, is mechanically bounded by two committed enumerations, carries
+exactly three known unported components **and both** known cross-palette shared
+components, is small enough to review completely, and can be finished **without editing
+`components/vault/MetadataStudio.tsx`** while a separate session holds it for CodeQL XSS
+remediation. The vault holds 71 legacy usages and that file — the hardest file, not the
+most instructive one. It belongs to a later vault-metadata cluster.
+
+#### The mechanism, and why it is not a reversal of D-8
+
+Route/surface **scope inheritance**. A centralized artist policy supplies legacy values
+for unported content; a warm scope at a ported surface's boundary overrides the canonical
+variables; shared components consume only the canonical `theme-*` bridge and follow the
+nearest scope. **No palette props. No duplicated components. Child components never
+apply or remember the wrapper.**
+
+D-8 rejected `.d9-room` because it was **dead** — *"creates a silent requirement that
+every consumer remember a wrapper."* A scope a layout applies once, at an enumerated
+boundary, carries no such requirement. **The distinction is application, not wrappers.**
+
+#### The constraint that makes wave 1 atomic
+
+The d9 keys read canonical triplets (`tailwind.config.ts:91-97` — `d9bg` reads
+`--ground-rgb`, `d9sf` reads `--panel-rgb`). **So applying the outer legacy artist
+policy alone would make the already-warm room inherit legacy values and visibly
+regress.** The outer policy and the room's warm override must land in **one change**;
+no intermediate commit may produce that tree. Verified against the config, not assumed.
+
+#### Surface-boundary honesty
+
+**A warm scope inside the room cannot recolour ancestor navigation or header.** This
+phase closes **"Writer's Room content surface complete"** — not the whole screen. The
+global artist shell stays a separately owned legacy surface for a later cluster, and
+every completion report must state whether it covers route content, shared shell,
+modal/portal roots, or all three. *"Do not use 'route complete' to mean 'the page
+subtree is complete except for the shell' without saying so."*
+
+#### The one check, and both halves must be proved
+
+```
+reachable_modules(surface) ∩ legacy_palette_consumers = ∅
+```
+
+The **surface palette-closure gate**. It must name the surface, entry point, scope
+owner, reachable module set, legacy-consumer set, the exact intersection, the import
+path from entry to each violation, and any unresolved import edge. It must fail on a
+missing entry point, an **empty reachable set**, an unclassifiable import, a missing or
+wrong scope marker, or an unknown candidate.
+
+Five mutation proofs before it is trusted: a legacy key in the **deepest reachable**
+leaf fails and names the import path · restoring passes · the same token in an
+**unreachable** sibling must **not** be claimed reachable while the repo-wide gate still
+fails · removing or disguising an import edge must fail a population assertion rather
+than silently shrinking the set · removing the scope marker must fail **even with a zero
+token intersection**.
+
+Two enumerations again, symmetric difference committed and every difference classified
+— a previously reachable file disappearing without a recorded import-graph explanation
+is a failure, not a cleanup.
+
+Plans: **not yet written.** Wave shape from the ruling:
+
+- [ ] wave 0 — define the mechanism: legacy and warm artist policy values, one reusable
+  scope boundary, computed-style tests for both policies. Applies nothing.
+- [ ] wave 1 — apply **atomically**: legacy policy at the shared artist boundary and
+  warm policy at the room's content boundary in one change, preserving both the room's
+  current computed colours and unported callers' current computed colours.
+- [ ] wave 2 — complete the room: port `CopyLyricMenu.tsx`, `MicroReactionBar.tsx`,
+  `TakeMarkerExport.tsx`; convert `LearnWhy.tsx` and `CollaboratorPicker.tsx` to
+  canonical theme consumers, proved under **both** policies, with no palette prop and
+  **no caller edits**.
+- [ ] wave 3 — prove and close: the whole reachable-surface gate, computed and visual
+  evidence, the committed named reachable set and zero-intersection result, the five
+  mutation proofs, and a reusable handoff template for later clusters.
+
+#### Scope fences
+
+Not the artist shell · not admin (39 usages, separately owned) · not the root variables
+(`var(--ink)` 1,161 consumers, `var(--border)` 535 — **do not repoint them globally
+during artist route waves**) · no legacy definition deletion · no artist light · **no
+concurrent edit to `MetadataStudio.tsx`** while CodeQL remediation holds it.
+
+After the CodeQL work lands: merge it before executing any plan that reads the
+MetadataStudio import graph, re-run the caller and reachability enumeration, and confirm
+it did not change `CollaboratorPicker` ownership or add a shared edge.
+
+---
 
 ### Phase 43: Writer's Room — the musical grid
 
