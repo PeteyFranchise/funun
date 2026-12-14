@@ -66,17 +66,30 @@
 // the test file and in Group J of scripts/verify-token-contract.ts, not
 // merely asserted away.
 //
-// NO ACCENT AND NO STATUS ROLE in `.fnart-legacy` beyond `doing`/`people`
-// (D-6: "unless research finds a genuine legacy artist authority — do not
-// invent mappings to fill the table"). `doing`/`people` ARE declared because
-// O-1 (CLOSED 2026-12-14, `.planning/reviews/CODEX-RESPONSE-261214-brandindigo-mapping.md`)
-// found `brandindigo` fans out to both: 3 usages convert to `doing`
-// (CollaboratorPicker.tsx:258), 6 to `people` (CollaboratorForm.tsx:136/:145,
-// CollaboratorIdentityLabel.tsx:64/:68, and the route's own usage). Only the
-// `-rgb` channel is declared for these two — nothing under this policy reads
-// the derived whole `--doing`/`--people`, only the `theme-doing`/`theme-people`
-// Tailwind utilities, which read the channel directly
-// (`tailwind.config.ts`'s `rgb(var(--doing-rgb) / <alpha-value>)` form).
+// NO ACCENT AND NO STATUS ROLE in EITHER policy. D-6 is explicit: "Semantic
+// accents and status roles retain their current resolved values unless research
+// finds a genuine legacy artist authority for them. Do not invent mappings
+// merely to fill the table." Its "at minimum, preserve" list is exactly the
+// eight STRUCTURAL roles declared below. Accents are absent on purpose, so the
+// accent channels fall through to the canonical `:root` values
+// (`app/globals.css:55-56`) under both policies.
+//
+// CORRECTED 2026-12-14. An earlier version of this module declared the accent
+// channels as brandindigo in `.fnart-legacy`, reasoning that O-1's fan-out made
+// brandindigo their legacy source. That INVERTED O-1's direction: O-1 rules that
+// nine brandindigo usages BECOME doing/people consumers; it does not make
+// brandindigo an authority OVER those roles. Those channels are the room's live
+// canonical accent system, read by the `d9ac`/`d9ac2` bridge keys
+// (`tailwind.config.ts:91-92`) since Phase 42.1 -- 151 usages across 24 files in
+// `components/catalogue/` alone: record buttons, played waveform bars,
+// collaborator avatars, Listening labels. Declaring brandindigo here made every
+// one of them resolve periwinkle instead of orange and blue, because
+// `.fnart-canon` does not declare the accents either, so the room inherited the
+// ancestor override rather than falling back to root.
+//
+// Caught by wave 1's executor, which stopped rather than proceeding, and
+// MEASURED with a Group J2 diagnostic rather than reasoned about. One grep for
+// `d9ac` would have shown 151 consumers before any value was written.
 //
 // MEASURED, DATED, NOT FROZEN: zero d9/`theme-*` colour-utility usages exist
 // outside the Writer's Room's reachable module set today (measured
@@ -137,8 +150,6 @@ export function deriveArtistLegacyValues(colors: TailwindColors): Record<string,
     'ink-3': { rgb: hexToTriplet(colors.lavdim), source: 'tailwind.config.ts lavdim' },
     border: { rgb: rgbaToTriplet(colors.hair), source: 'channel of tailwind.config.ts hair' },
     'border-2': { rgb: rgbaToTriplet(colors.hairstrong), source: 'channel of tailwind.config.ts hairstrong' },
-    doing: { rgb: hexToTriplet(colors.brandindigo), source: 'tailwind.config.ts brandindigo (O-1: 3 doing-domain usages)' },
-    people: { rgb: hexToTriplet(colors.brandindigo), source: 'tailwind.config.ts brandindigo (O-1: 6 people-domain usages)' },
   }
 }
 
@@ -148,6 +159,6 @@ export function deriveArtistLegacyValues(colors: TailwindColors): Record<string,
 export const ARTIST_LEGACY_VALUES = deriveArtistLegacyValues(colorsOf(tailwindConfig))
 
 export const ARTIST_PALETTE_CSS = `
-.fnart-legacy{--ground-rgb:0 0 0;--panel-rgb:18 18 20;--panel-2-rgb:22 22 24;--ink-rgb:255 255 255;--ink-2-rgb:212 212 216;--ink-3-rgb:139 139 151;--border-rgb:255 255 255;--border-2-rgb:255 255 255;--doing-rgb:129 140 248;--people-rgb:129 140 248;--ground:rgb(var(--ground-rgb) / 1);--panel:rgb(var(--panel-rgb) / 1);--panel-2:rgb(var(--panel-2-rgb) / 1);--ink:rgb(var(--ink-rgb) / 1);--ink-2:rgb(var(--ink-2-rgb) / 1);--ink-3:rgb(var(--ink-3-rgb) / 1);--border-2:rgb(var(--border-2-rgb) / 0.16);}
+.fnart-legacy{--ground-rgb:0 0 0;--panel-rgb:18 18 20;--panel-2-rgb:22 22 24;--ink-rgb:255 255 255;--ink-2-rgb:212 212 216;--ink-3-rgb:139 139 151;--border-rgb:255 255 255;--border-2-rgb:255 255 255;--ground:rgb(var(--ground-rgb) / 1);--panel:rgb(var(--panel-rgb) / 1);--panel-2:rgb(var(--panel-2-rgb) / 1);--ink:rgb(var(--ink-rgb) / 1);--ink-2:rgb(var(--ink-2-rgb) / 1);--ink-3:rgb(var(--ink-3-rgb) / 1);--border-2:rgb(var(--border-2-rgb) / 0.16);}
 .fnart-canon{--ground-rgb:14 13 11;--panel-rgb:26 24 21;--panel-2-rgb:39 36 33;--ink-rgb:236 230 218;--ink-2-rgb:138 130 115;--ink-3-rgb:137 129 114;--border-rgb:236 230 218;--border-a:0.11;--border-2-rgb:236 230 218;--ground:rgb(var(--ground-rgb) / 1);--panel:rgb(var(--panel-rgb) / 1);--panel-2:rgb(var(--panel-2-rgb) / 1);--ink:rgb(var(--ink-rgb) / 1);--ink-2:rgb(var(--ink-2-rgb) / 1);--ink-3:rgb(var(--ink-3-rgb) / 1);--border-2:rgb(var(--border-2-rgb) / 0.16);}
 `
