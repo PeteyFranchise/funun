@@ -78,6 +78,7 @@ async function main() {
     probeHexSentinelIsInvalid,
     createStyleDocument,
     computedProperty,
+    normalizeColor,
   } = computedStyleModule
 
   const { compileRealStylesheet, compileSlashOpacityTruthTable, cssClassSelector, assertNonEmptyCompiledOutput, compileStylesheet, emitsSlashVariant } =
@@ -577,13 +578,15 @@ async function main() {
 
   const EXPECTED_INK: Record<string, string> = {
     'artist-dark': 'rgb(236, 230, 218)', // root's canonical --ink
+    'artist-shell-legacy': 'rgb(255, 255, 255)', // 42.2-01: .fnart-legacy --ink-rgb (text-white)
+    'room-content-canon': 'rgb(236, 230, 218)', // 42.2-01: .fnart-canon --ink-rgb (root's canonical --ink)
     'buyer-light': 'rgb(36, 26, 77)', // .fnbl --ink:#241A4D
     'buyer-dark': 'rgb(212, 212, 216)', // .fnbl[data-theme=dark] --ink:var(--lav) -> root --lav:#d4d4d8
     'admin-dark': 'rgb(255, 255, 255)', // .fncon --ink:#FFFFFF
     'admin-light': 'rgb(36, 26, 77)', // .fncon[data-theme=light] --ink:#241A4D
   }
 
-  await check('each of the five policies resolves its own ink value, in its own document, with no other policy present', () => {
+  await check('each of the seven policies resolves its own ink value, in its own document, with no other policy present', () => {
     for (const name of Object.keys(policies) as (keyof typeof policies)[]) {
       const policy = policies[name]
       const css = cssFor(name)
@@ -627,8 +630,16 @@ async function main() {
   })
 
   await check('the ten cross-policy pairs on the shared ink probe: nine of ten are distinct; buyer-light and admin-light coincide BY DESIGN (a named finding, not a bug)', () => {
+    // Scoped to the ORIGINAL five route policies this finding is about
+    // (42.1-04). 42.2-01 added two more EXPECTED_INK entries, one of which
+    // (room-content-canon, root's own --ink) collides with artist-dark BY
+    // CONSTRUCTION — .fnart-canon restores the exact canonical contract, so
+    // of course it agrees with the unwrapped document root on `ink`. That is
+    // Group J's own finding, not this one; this test's fixed `names` list
+    // keeps the two findings from being conflated into a single, drifting
+    // number.
     const values = EXPECTED_INK
-    const names = Object.keys(values)
+    const names = ['artist-dark', 'buyer-light', 'buyer-dark', 'admin-dark', 'admin-light']
     let distinctPairs = 0
     let totalPairs = 0
     const collisions: string[] = []
@@ -815,6 +826,271 @@ async function main() {
     assert.strictEqual(computed, 'rgba(138, 130, 115, 0.45)', 'overriding the unused --wave-unplayed property must not move the role, which reads --ink-2-rgb directly')
   })
 
+  console.log('\n── Group J: the two artist palette policies (42.2-01, D-6/D-7/D-9) ──')
+  // DOM-dependent per the AMENDED banner. This plan applies NEITHER wrapper
+  // class anywhere under app/ or components/ — these checks resolve the
+  // two policies against the real compiled stylesheet purely to prove the
+  // MECHANISM, exactly the way Group H already proves the five route
+  // policies without any of them being "applied" by this repository's own
+  // routes beyond their real, shipped locations.
+
+  const artistThemeModule = await import('../components/artist/artist-theme')
+  const { ARTIST_LEGACY_VALUES: artistLegacyValues, ARTIST_PALETTE_CSS } = artistThemeModule
+
+  // The seven roles with a declared WHOLE colour under both artist
+  // policies (`<cascade_mechanics>`). `border` is excluded from this raw
+  // `var(--role)` probe set on purpose — per the module's own header, the
+  // whole-colour `--border` property is declared by NEITHER rule (root's
+  // literal `rgba(255,255,255,.08)` stays untouched, D-8), so a raw
+  // `var(--border)` probe would read root's value under BOTH policies,
+  // telling us nothing about either rule. `border`'s own channel-masking is
+  // proved separately below, through the `theme-border` bridge key, which
+  // is its only reader.
+  const WHOLE_COLOUR_ROLES = ['ground', 'panel', 'panel-2', 'ink', 'ink-2', 'ink-3', 'border-2'] as const
+
+  const ARTIST_EXPECTED_LEGACY: Record<string, string> = {
+    ground: 'rgb(0, 0, 0)',
+    panel: 'rgb(18, 18, 20)',
+    'panel-2': 'rgb(22, 22, 24)',
+    ink: 'rgb(255, 255, 255)',
+    'ink-2': 'rgb(212, 212, 216)',
+    'ink-3': 'rgb(139, 139, 151)',
+    'border-2': 'rgba(255, 255, 255, 0.16)',
+  }
+  const ARTIST_EXPECTED_CANON: Record<string, string> = {
+    ground: 'rgb(14, 13, 11)',
+    panel: 'rgb(26, 24, 21)',
+    'panel-2': 'rgb(22, 22, 24)', // D-7 pending: cool legacy-carry, unchanged from legacy today
+    ink: 'rgb(236, 230, 218)',
+    'ink-2': 'rgb(138, 130, 115)',
+    'ink-3': 'rgb(139, 139, 151)', // D-7 pending
+    'border-2': 'rgba(255, 255, 255, 0.16)', // D-7 pending
+  }
+  // The roles D-7 has not yet decided resolve identically under both
+  // policies TODAY — that is not a bug in this group, it is the measured
+  // state `<cascade_mechanics>` and D-7's own context describe. Named here
+  // so the paired-inequality check below does not assert a false
+  // inequality for them.
+  const D7_PENDING_ROLES = new Set(['panel-2', 'ink-3', 'border-2'])
+
+  function sanityCheckArtistExpectedAgainstDerivation() {
+    for (const role of ['ground', 'panel', 'panel-2', 'ink', 'ink-2', 'ink-3']) {
+      const triplet = artistLegacyValues[role].rgb
+      const expectedRgb = `rgb(${triplet.split(' ').join(', ')})`
+      assert.strictEqual(ARTIST_EXPECTED_LEGACY[role], expectedRgb, `ARTIST_EXPECTED_LEGACY[${role}] must agree with the module's own derived triplet`)
+    }
+    const border2Triplet = artistLegacyValues['border-2'].rgb
+    assert.strictEqual(ARTIST_EXPECTED_LEGACY['border-2'], `rgba(${border2Triplet.split(' ').join(', ')}, 0.16)`)
+  }
+  sanityCheckArtistExpectedAgainstDerivation()
+
+  function artistCssFor(policyName: 'artist-shell-legacy' | 'room-content-canon'): string {
+    return realCss + '\n' + policyCss(policies[policyName])
+  }
+
+  await check('non-vacuity: every one of the fourteen raw var() probes (seven roles x two policies) resolved to a parseable, non-UNRESOLVED colour before any equality claim is made', () => {
+    for (const policyName of ['artist-shell-legacy', 'room-content-canon'] as const) {
+      const css = artistCssFor(policyName)
+      for (const role of WHOLE_COLOUR_ROLES) {
+        const window = createStyleDocument(css, buildPolicyMarkup(policies[policyName], [role]))
+        const computed = resolvePolicyProbe(window, css, policies[policyName], role)
+        assert.notStrictEqual(computed, UNRESOLVED, `${policyName}/${role} must not be UNRESOLVED`)
+        assert.ok(computed.length > 0, `${policyName}/${role} resolved to an empty string`)
+      }
+    }
+  })
+
+  await check('legacy equality: each of the seven roles resolves, through the real cascade, to the exact value derived from its cited tailwind.config.ts key', () => {
+    const css = artistCssFor('artist-shell-legacy')
+    for (const role of WHOLE_COLOUR_ROLES) {
+      const window = createStyleDocument(css, buildPolicyMarkup(policies['artist-shell-legacy'], [role]))
+      const computed = resolvePolicyProbe(window, css, policies['artist-shell-legacy'], role)
+      assert.strictEqual(computed, ARTIST_EXPECTED_LEGACY[role], `legacy/${role}: expected ${ARTIST_EXPECTED_LEGACY[role]}, got ${computed}`)
+    }
+  })
+
+  await check('canonical equality: each of the seven roles resolves to the value app/globals.css\'s second :root rule declares', () => {
+    const css = artistCssFor('room-content-canon')
+    for (const role of WHOLE_COLOUR_ROLES) {
+      const window = createStyleDocument(css, buildPolicyMarkup(policies['room-content-canon'], [role]))
+      const computed = resolvePolicyProbe(window, css, policies['room-content-canon'], role)
+      assert.strictEqual(computed, ARTIST_EXPECTED_CANON[role], `canon/${role}: expected ${ARTIST_EXPECTED_CANON[role]}, got ${computed}`)
+    }
+  })
+
+  await check('the nesting arm: .fnart-canon nested INSIDE .fnart-legacy, in one document, still resolves the canonical values — the nesting the real DOM will have (not redundant with the arms above: scripts/verify-token-contract.ts:715 already documents a nested-wrapper defect elsewhere in this repo)', () => {
+    const css = artistCssFor('room-content-canon') // same extraCss (ARTIST_PALETTE_CSS) serves both rules
+    for (const role of WHOLE_COLOUR_ROLES) {
+      const innerMarkup = buildPolicyMarkup(policies['room-content-canon'], [role])
+      const nested = `<div class="fnart-legacy" id="wrap-artist-shell-legacy">${innerMarkup}</div>`
+      const window = createStyleDocument(css, nested)
+      const computed = resolvePolicyProbe(window, css, policies['room-content-canon'], role)
+      assert.strictEqual(computed, ARTIST_EXPECTED_CANON[role], `nested canon/${role}: expected ${ARTIST_EXPECTED_CANON[role]}, got ${computed}`)
+    }
+  })
+
+  await check('paired inequality: every role whose legacy and canonical values genuinely differ today resolves to two different tuples — AND the comparator itself can report two identical tuples as equal (the partner that makes the inequality meaningful, D-9: two wrong colours still differ)', () => {
+    const changingRoles = WHOLE_COLOUR_ROLES.filter(r => !D7_PENDING_ROLES.has(r))
+    assert.ok(changingRoles.length > 0, 'sanity: at least one role must be expected to change')
+    for (const role of changingRoles) {
+      assert.notStrictEqual(ARTIST_EXPECTED_LEGACY[role], ARTIST_EXPECTED_CANON[role], `${role} was expected to differ between legacy and canon`)
+    }
+    // the D-7-pending roles are the control: today they do NOT differ, and
+    // asserting inequality for them must itself fail -- proving the
+    // comparator is not vacuously "always true".
+    for (const role of D7_PENDING_ROLES) {
+      assert.throws(
+        () => assert.notStrictEqual(ARTIST_EXPECTED_LEGACY[role], ARTIST_EXPECTED_CANON[role]),
+        assert.AssertionError,
+        `${role} must resolve identically under both policies today (D-7 undecided) -- the inequality assertion must be able to fail`
+      )
+    }
+  })
+
+  await check('must-fail partner: a misspelled wrapper class reports UNRESOLVED rather than falling through to root\'s canonical value', () => {
+    const bogusPolicy = { name: 'bogus-artist' as never, extraCss: ARTIST_PALETTE_CSS, wrapperClass: 'fnart-legacyyyy-typo', themeAttr: null }
+    const css = realCss + '\n' + policyCss(bogusPolicy)
+    assert.strictEqual(wrapperRuleExistsFn(css, 'fnart-legacyyyy-typo'), false)
+    const window = createStyleDocument(css, buildPolicyMarkup(bogusPolicy, ['ink']))
+    const computed = resolvePolicyProbe(window, css, bogusPolicy, 'ink')
+    assert.strictEqual(computed, UNRESOLVED, 'a misspelled wrapper class must report UNRESOLVED, not root\'s canonical --ink')
+  })
+
+  await check('must-fail partner: removing one role\'s declaration from .fnart-legacy makes that role resolve to root\'s canonical value instead, and the legacy-equality assertion fails naming the role', () => {
+    // `ground` (not panel-2/ink-3/border-2 — the D-7-pending roles, whose
+    // legacy and canonical values are IDENTICAL today, which would make
+    // this partner vacuously "pass" by never actually diverging).
+    const legacyBlock = extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-legacy/)
+    const strippedLegacyBlock = legacyBlock.replace('--ground-rgb:0 0 0;', '').replace('--ground:rgb(var(--ground-rgb) / 1);', '')
+    assert.notStrictEqual(strippedLegacyBlock, legacyBlock, 'sanity: the strip must actually remove ground\'s declarations')
+    const strippedCss = ARTIST_PALETTE_CSS.replace(legacyBlock, strippedLegacyBlock)
+    const strippedPolicy = { name: 'artist-shell-legacy' as const, extraCss: strippedCss, wrapperClass: 'fnart-legacy', themeAttr: null }
+    const css = realCss + '\n' + policyCss(strippedPolicy)
+    const window = createStyleDocument(css, buildPolicyMarkup(strippedPolicy, ['ground']))
+    const computed = resolvePolicyProbe(window, css, strippedPolicy, 'ground')
+    assert.strictEqual(computed, ARTIST_EXPECTED_CANON['ground'], 'with ground\'s declaration stripped from .fnart-legacy, it must fall through to root\'s canonical value')
+    assert.throws(
+      () => assert.strictEqual(computed, ARTIST_EXPECTED_LEGACY['ground']),
+      assert.AssertionError,
+      'the legacy-equality assertion for ground must fail once its declaration is removed'
+    )
+  })
+
+  await check('the whole-colour arm (<cascade_mechanics>): a raw var(--role) consumer resolves each policy\'s own value, and a control with ONLY the whole-colour declaration removed (channel left in place) falls through to root — proving a channel-only override does not cover a raw consumer', () => {
+    const legacyBlock = extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-legacy/)
+    const channelOnlyBlock = legacyBlock.replace('--panel-2:rgb(var(--panel-2-rgb) / 1);', '')
+    assert.notStrictEqual(channelOnlyBlock, legacyBlock, 'sanity: the strip must remove only the whole-colour declaration, keeping the channel')
+    assert.ok(channelOnlyBlock.includes('--panel-2-rgb:22 22 24;'), 'sanity: the channel declaration must survive the strip')
+    const controlCss = ARTIST_PALETTE_CSS.replace(legacyBlock, channelOnlyBlock)
+    const controlPolicy = { name: 'artist-shell-legacy' as const, extraCss: controlCss, wrapperClass: 'fnart-legacy', themeAttr: null }
+    const css = realCss + '\n' + policyCss(controlPolicy)
+    const window = createStyleDocument(css, buildPolicyMarkup(controlPolicy, ['panel-2']))
+    const computed = resolvePolicyProbe(window, css, controlPolicy, 'panel-2')
+    assert.strictEqual(
+      computed,
+      ARTIST_EXPECTED_CANON['panel-2'],
+      'with ONLY the whole-colour declaration removed (channel intact), a raw var(--panel-2) consumer must fall through to root\'s canonical value -- if this does NOT fall through, <cascade_mechanics> is wrong and this plan\'s whole shape is built on a false premise'
+    )
+  })
+
+  const WAVE_ROLE_SYNTHETIC_HTML_FOR_BORDER = syntheticRawHtmlFor([{ className: 'bg-theme-border' }, { className: 'bg-d9hair' }])
+  const themeBorderSyntheticConfig = {
+    ...(realTailwindConfig as object),
+    content: [{ raw: WAVE_ROLE_SYNTHETIC_HTML_FOR_BORDER, extension: 'html' }],
+  }
+  const themeBorderCompiledCss = await compileStylesheet(globalsCssSource, themeBorderSyntheticConfig as never, 'verify-token-contract: Group J theme-border compile')
+
+  function themeBorderDocFor(policyName: 'artist-shell-legacy' | 'room-content-canon'): { css: string; markup: string } {
+    const css = themeBorderCompiledCss + '\n' + policyCss(policies[policyName])
+    const wrapperClass = policies[policyName].wrapperClass
+    const markup = `<div class="${wrapperClass}"><div id="theme-border-probe-${policyName}" class="bg-theme-border"></div><div id="d9hair-probe-${policyName}" class="bg-d9hair"></div></div>`
+    return { css, markup }
+  }
+
+  await check('the border bridge — equality, not plausibility: border-theme-border resolves to EXACTLY rgba(255,255,255,0.08) under .fnart-legacy and EXACTLY rgba(236,230,218,0.11) under .fnart-canon', () => {
+    for (const [policyName, expected] of [
+      ['artist-shell-legacy', 'rgba(255, 255, 255, 0.08)'],
+      ['room-content-canon', 'rgba(236, 230, 218, 0.11)'],
+    ] as const) {
+      const { css, markup } = themeBorderDocFor(policyName)
+      const window = createStyleDocument(css, markup)
+      const computed = normalizeColor(computedProperty(window, `#theme-border-probe-${policyName}`, 'backgroundColor'))
+      console.log(`         theme-border under ${policyName} = ${computed} (expected ${expected})`)
+      assert.strictEqual(computed, expected, `theme-border under ${policyName}: expected ${expected}, got ${computed}`)
+    }
+  })
+
+  await check('the paired assertion that gives the border bridge meaning: under .fnart-canon, border-theme-border EQUALS border-d9hair in the same document — one hairline in the room, not two', () => {
+    const { css, markup } = themeBorderDocFor('room-content-canon')
+    const window = createStyleDocument(css, markup)
+    const themeBorder = normalizeColor(computedProperty(window, '#theme-border-probe-room-content-canon', 'backgroundColor'))
+    const d9hair = normalizeColor(computedProperty(window, '#d9hair-probe-room-content-canon', 'backgroundColor'))
+    assert.strictEqual(themeBorder, d9hair, `border-theme-border (${themeBorder}) must equal border-d9hair (${d9hair}) under the canonical policy`)
+  })
+
+  await check('must-fail partner: a third --border-rgb value in .fnart-canon makes the border-bridge equality fail, naming the policy and both tuples', () => {
+    const canonBlock = extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-canon/)
+    const mutatedCanonBlock = canonBlock.replace('--border-rgb:236 230 218;', '--border-rgb:9 9 9;')
+    assert.notStrictEqual(mutatedCanonBlock, canonBlock, 'sanity: the mutation must actually change the block')
+    const mutatedCss = ARTIST_PALETTE_CSS.replace(canonBlock, mutatedCanonBlock)
+    const mutatedPolicy = { name: 'room-content-canon' as const, extraCss: mutatedCss, wrapperClass: 'fnart-canon', themeAttr: null }
+    const css = themeBorderCompiledCss + '\n' + policyCss(mutatedPolicy)
+    const wrapperOpen = `<div class="fnart-canon">`
+    const markup = `${wrapperOpen}<div id="mutated-theme-border-probe" class="bg-theme-border"></div><div id="mutated-d9hair-probe" class="bg-d9hair"></div></div>`
+    const window = createStyleDocument(css, markup)
+    const mutatedThemeBorder = normalizeColor(computedProperty(window, '#mutated-theme-border-probe', 'backgroundColor'))
+    const mutatedD9hair = normalizeColor(computedProperty(window, '#mutated-d9hair-probe', 'backgroundColor'))
+    assert.notStrictEqual(mutatedThemeBorder, 'rgba(236, 230, 218, 0.11)', `policy room-content-canon: mutated theme-border must not still be the correct cream tuple, got ${mutatedThemeBorder}`)
+    assert.throws(
+      () => assert.strictEqual(mutatedThemeBorder, mutatedD9hair),
+      assert.AssertionError,
+      `the border-bridge equality must fail once --border-rgb is mutated: theme-border=${mutatedThemeBorder} d9hair=${mutatedD9hair}`
+    )
+  })
+
+  // doing/people declare ONLY the `-rgb` channel (per the module's header:
+  // nothing under this policy reads the derived whole colour). So the
+  // probe is the TAILWIND UTILITY that actually reads that channel
+  // (`theme-doing`/`theme-people`, `rgb(var(--x-rgb) / <alpha-value>)`),
+  // not a raw `var(--doing)` consumer — a raw probe would read ROOT's own
+  // d9-mapped `--doing`/`--people` (orange/blue), which is a true but
+  // irrelevant fact about a property this policy never declares.
+  const ACCENT_SYNTHETIC_HTML = syntheticRawHtmlFor([{ className: 'bg-theme-doing' }, { className: 'bg-theme-people' }])
+  const accentSyntheticConfig = { ...(realTailwindConfig as object), content: [{ raw: ACCENT_SYNTHETIC_HTML, extension: 'html' }] }
+  const accentCompiledCss = await compileStylesheet(globalsCssSource, accentSyntheticConfig as never, 'verify-token-contract: Group J accent compile')
+
+  function accentDocFor(extraCss: string): { css: string; markup: string } {
+    const css = accentCompiledCss + '\n' + extraCss
+    const markup = '<div class="fnart-legacy"><div id="doing-probe" class="bg-theme-doing"></div><div id="people-probe" class="bg-theme-people"></div></div>'
+    return { css, markup }
+  }
+
+  await check('O-1: both doing and people resolve to the same brandindigo-derived tuple under .fnart-legacy (129, 140, 248) — both accents are needed, verified by import specifier, per the ruling', () => {
+    const { css, markup } = accentDocFor(ARTIST_PALETTE_CSS)
+    const window = createStyleDocument(css, markup)
+    const doing = computedProperty(window, '#doing-probe', 'backgroundColor')
+    const people = computedProperty(window, '#people-probe', 'backgroundColor')
+    assert.strictEqual(doing, 'rgb(129, 140, 248)', `doing: expected rgb(129, 140, 248), got ${doing}`)
+    assert.strictEqual(people, 'rgb(129, 140, 248)', `people: expected rgb(129, 140, 248), got ${people}`)
+  })
+
+  await check('must-fail partner: moving .fnart-legacy\'s --people-rgb away from --doing-rgb\'s value is detected -- the "both equal 129 140 248" assertion can fail', () => {
+    const legacyBlock = extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-legacy/)
+    const mutatedBlock = legacyBlock.replace('--people-rgb:129 140 248;', '--people-rgb:1 2 3;')
+    assert.notStrictEqual(mutatedBlock, legacyBlock, 'sanity: the mutation must actually change the block')
+    const mutatedCss = ARTIST_PALETTE_CSS.replace(legacyBlock, mutatedBlock)
+    const { css, markup } = accentDocFor(mutatedCss)
+    const window = createStyleDocument(css, markup)
+    const doing = computedProperty(window, '#doing-probe', 'backgroundColor')
+    const people = computedProperty(window, '#people-probe', 'backgroundColor')
+    assert.strictEqual(doing, 'rgb(129, 140, 248)')
+    assert.throws(
+      () => assert.strictEqual(people, 'rgb(129, 140, 248)'),
+      assert.AssertionError,
+      `must be able to detect the drift: doing=${doing} people=${people}`
+    )
+  })
+
   console.log('\n── Informational: repository comments asserting jsdom\'s absence ──')
 
   const jsdomAbsenceCount = countJsdomAbsenceComments()
@@ -837,6 +1113,19 @@ async function main() {
  * walks. */
 function stripComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+}
+
+/** Extracts one top-level CSS rule's interior (no braces), matched by
+ * selector pattern. Local to this script (mirrors
+ * lib/tailwind-guard/token-scope.ts's own private helper of the same
+ * shape) -- Group J's must-fail partners need to splice a mutated copy of
+ * one named declaration out of ARTIST_PALETTE_CSS, and this is how they
+ * locate the original block to replace. */
+function extractRuleBodyLocal(css: string, selectorPattern: RegExp): string {
+  const re = new RegExp(selectorPattern.source + '\\{([^}]*)\\}')
+  const m = css.match(re)
+  if (!m) throw new Error(`extractRuleBodyLocal: no match for ${selectorPattern.source}`)
+  return m[1]
 }
 
 function countJsdomAbsenceComments(): number {
