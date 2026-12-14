@@ -1238,6 +1238,164 @@ async function main() {
     assert.ok(!ARTIST_PALETTE_CSS.includes('.d9-room'), 'the artist policy CSS must not contain .d9-room')
   })
 
+  console.log('\n── Group J3: the artist-compat seam (42.2 D-14) — mechanism only, zero components converted ──')
+  // D-14's ruling: ".fnart-legacy { --artist-compat-doing-rgb: 129 140 248;
+  // --artist-compat-people-rgb: 129 140 248; } .fnart-canon { --artist-
+  // compat-doing-rgb: var(--doing-rgb); --artist-compat-people-rgb:
+  // var(--people-rgb); }", surfaced as the Tailwind keys `artist-compat-
+  // doing` / `artist-compat-people`. This wave converts NO component — no
+  // source file outside the theme module, tailwind.config.ts and this
+  // verifier's own synthetic compiles writes either class yet, so every
+  // proof below resolves a SYNTHETIC class against the real policy CSS,
+  // the same technique Group J uses to prove the eight D-6 structural
+  // roles before Plan 02 ever applied either wrapper anywhere.
+
+  const { ARTIST_COMPAT_LEGACY_RGB: artistCompatLegacyRgb } = artistThemeModule
+  const {
+    ARTIST_COMPAT_INVENTORY: compatInventory,
+    ARTIST_DIRECT_CONVERSIONS: directConversions,
+    unknownCompatConsumers,
+    compatSeamStillNeeded,
+    compatSeamRetirementConditionCanBeFalse,
+  } = await import('../lib/tailwind-guard/artist-compat-inventory')
+
+  const COMPAT_CLASS_NAMES = ['text-artist-compat-doing', 'text-artist-compat-people', 'border-artist-compat-people/20', 'bg-artist-compat-people/5'] as const
+
+  const compatSyntheticCss = await compileStylesheet(
+    globalsCssSource,
+    syntheticConfigFor(realTailwindConfig, COMPAT_CLASS_NAMES) as never,
+    'verify-token-contract: Group J3 artist-compat synthetic compile'
+  )
+  const compatCascadeCss = compatSyntheticCss + '\n' + ARTIST_PALETTE_CSS
+
+  /** Resolves one class's declared colour expression against a given
+   * cascade, inside whatever wrapper markup the caller supplies —
+   * deliberately NOT hardcoded to the nested shape the way Group J2's
+   * `resolveClassUnderAppliedRoom` is, because this group needs BOTH the
+   * legacy-alone and the nested arrangements. Returns `null` if the class
+   * has no compiled rule at all, never silently coerced into a false pass. */
+  function resolveClassUnderArtistWrapper(compiledCss: string, cascadeCss: string, className: string, wrapperHtml: (inner: string) => string): string | null {
+    const expression = extractColourExpression(compiledCss, className)
+    if (expression === null) return null
+    const probeId = 'artist-wrapper-probe'
+    const wrapperCss = `${cascadeCss}\n#${probeId}{background-color: ${expression};}`
+    const window = createStyleDocument(wrapperCss, wrapperHtml(`<div id="${probeId}"></div>`))
+    const raw = computedProperty(window, `#${probeId}`, 'backgroundColor')
+    return normalizeColor(raw)
+  }
+
+  const underLegacyAlone = (inner: string) => `<div class="fnart-legacy">${inner}</div>`
+  const underNestedCanon = (inner: string) => `<div class="fnart-legacy"><div class="fnart-canon">${inner}</div></div>`
+
+  const resolveCompat = (className: string, wrapperHtml: (inner: string) => string) => resolveClassUnderArtistWrapper(compatSyntheticCss, compatCascadeCss, className, wrapperHtml)
+  const resolveD9 = (className: string, wrapperHtml: (inner: string) => string) => resolveClassUnderArtistWrapper(postEditSyntheticCss, roomAppliedCascadeCss, className, wrapperHtml)
+
+  await check('non-vacuity: every artist-compat synthetic class resolved under both the legacy-alone and nested-canon arrangements before any equality claim is made', () => {
+    for (const className of COMPAT_CLASS_NAMES) {
+      for (const wrapperHtml of [underLegacyAlone, underNestedCanon]) {
+        const resolved = resolveCompat(className, wrapperHtml)
+        assert.ok(resolved && resolved.length > 0, `${className} resolved to an empty or null value`)
+      }
+    }
+    for (const className of ['bg-d9ac', 'bg-d9ac2']) {
+      for (const wrapperHtml of [underLegacyAlone, underNestedCanon]) {
+        const resolved = resolveD9(className, wrapperHtml)
+        assert.ok(resolved && resolved.length > 0, `${className} resolved to an empty or null value`)
+      }
+    }
+  })
+
+  await check('proof 1/10: compat-doing under .fnart-legacy alone resolves the historical brandindigo triplet, rgb(129, 140, 248)', () => {
+    assert.strictEqual(artistCompatLegacyRgb, '129 140 248', 'sanity: the re-derived brandindigo triplet must match the ruling\'s literal')
+    const resolved = resolveCompat('text-artist-compat-doing', underLegacyAlone)
+    assert.strictEqual(resolved, 'rgb(129, 140, 248)')
+  })
+
+  await check('proof 2/10: compat-doing nested .fnart-legacy > .fnart-canon resolves the real canonical doing accent, rgb(255, 154, 60)', () => {
+    const resolved = resolveCompat('text-artist-compat-doing', underNestedCanon)
+    assert.strictEqual(resolved, 'rgb(255, 154, 60)')
+  })
+
+  await check('proof 3/10: compat-people under .fnart-legacy alone resolves the historical brandindigo triplet, rgb(129, 140, 248)', () => {
+    const resolved = resolveCompat('text-artist-compat-people', underLegacyAlone)
+    assert.strictEqual(resolved, 'rgb(129, 140, 248)')
+  })
+
+  await check('proof 4/10: compat-people nested .fnart-legacy > .fnart-canon resolves the real canonical people accent, rgb(60, 200, 255)', () => {
+    const resolved = resolveCompat('text-artist-compat-people', underNestedCanon)
+    assert.strictEqual(resolved, 'rgb(60, 200, 255)')
+  })
+
+  await check('proof 5/10: the 151 real d9ac/d9ac2 consumers are unchanged under BOTH real DOM arrangements — neither artist policy declares --doing-rgb/--people-rgb, only the differently-named compat channels', () => {
+    for (const wrapperHtml of [underLegacyAlone, underNestedCanon]) {
+      assert.strictEqual(resolveD9('bg-d9ac', wrapperHtml), 'rgb(255, 154, 60)')
+      assert.strictEqual(resolveD9('bg-d9ac2', wrapperHtml), 'rgb(60, 200, 255)')
+    }
+  })
+
+  await check('proof 6/10: the callout\'s alpha variants (/20, /5) resolve to exact expected tuples under both policies, not merely a plausible colour', () => {
+    assert.strictEqual(resolveCompat('border-artist-compat-people/20', underLegacyAlone), 'rgba(129, 140, 248, 0.2)')
+    assert.strictEqual(resolveCompat('border-artist-compat-people/20', underNestedCanon), 'rgba(60, 200, 255, 0.2)')
+    assert.strictEqual(resolveCompat('bg-artist-compat-people/5', underLegacyAlone), 'rgba(129, 140, 248, 0.05)')
+    assert.strictEqual(resolveCompat('bg-artist-compat-people/5', underNestedCanon), 'rgba(60, 200, 255, 0.05)')
+  })
+
+  await check('proof 7/10 (must-fail, run): removing .fnart-canon\'s compat-doing override makes the nested room resolve periwinkle instead of amber, and fails by name', () => {
+    const canonBlock = extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-canon/)
+    const strippedCanonBlock = canonBlock.replace('--artist-compat-doing-rgb:var(--doing-rgb);', '')
+    assert.notStrictEqual(strippedCanonBlock, canonBlock, 'sanity: the strip must actually remove the canonical override')
+    const strippedCss = ARTIST_PALETTE_CSS.replace(canonBlock, strippedCanonBlock)
+    const strippedCascade = compatSyntheticCss + '\n' + strippedCss
+    const resolved = resolveClassUnderArtistWrapper(compatSyntheticCss, strippedCascade, 'text-artist-compat-doing', underNestedCanon)
+    assert.strictEqual(resolved, 'rgb(129, 140, 248)', `with .fnart-canon's override removed, compat-doing must fall through to .fnart-legacy's periwinkle (ancestor declaration), got ${resolved}`)
+    assert.throws(
+      () => assert.strictEqual(resolved, 'rgb(255, 154, 60)'),
+      assert.AssertionError,
+      `the canon-equality assertion for compat-doing must fail once .fnart-canon's override is removed — room resolves periwinkle=${resolved}, not canonical amber`
+    )
+  })
+
+  await check('proof 8/10 (must-fail, run): removing .fnart-legacy\'s compat-doing declaration makes the unported arm fall through to canonical, and fails by name', () => {
+    const legacyBlock = extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-legacy/)
+    const strippedLegacyBlock = legacyBlock.replace(`--artist-compat-doing-rgb:${artistCompatLegacyRgb};`, '')
+    assert.notStrictEqual(strippedLegacyBlock, legacyBlock, 'sanity: the strip must actually remove the legacy declaration')
+    const strippedCss = ARTIST_PALETTE_CSS.replace(legacyBlock, strippedLegacyBlock)
+    const strippedCascade = compatSyntheticCss + '\n' + strippedCss
+    const resolved = resolveClassUnderArtistWrapper(compatSyntheticCss, strippedCascade, 'text-artist-compat-doing', underLegacyAlone)
+    assert.strictEqual(resolved, 'rgb(255, 154, 60)', `with .fnart-legacy's declaration removed, the unported arm must fall through to the Tailwind key's own canonical fallback (var(--artist-compat-doing-rgb, var(--doing-rgb))), got ${resolved}`)
+    assert.throws(
+      () => assert.strictEqual(resolved, 'rgb(129, 140, 248)'),
+      assert.AssertionError,
+      `the legacy-preservation assertion for compat-doing must fail once .fnart-legacy's declaration is removed — the unported arm resolves canonical=${resolved}, not the preserved periwinkle`
+    )
+  })
+
+  await check('proof 9/10: declaring bare --doing-rgb or --people-rgb in either artist policy remains forbidden — only the differently-named --artist-compat-* channels are declared by this amendment', () => {
+    for (const [policyName, block] of [
+      ['fnart-legacy', extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-legacy/)],
+      ['fnart-canon', extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-canon/)],
+    ] as const) {
+      assert.ok(!/--doing-rgb\s*:/.test(block), `${policyName} must not declare --doing-rgb`)
+      assert.ok(!/--people-rgb\s*:/.test(block), `${policyName} must not declare --people-rgb`)
+      assert.ok(/--artist-compat-doing-rgb\s*:/.test(block), `${policyName} must declare --artist-compat-doing-rgb`)
+      assert.ok(/--artist-compat-people-rgb\s*:/.test(block), `${policyName} must declare --artist-compat-people-rgb`)
+    }
+  })
+
+  await check('proof 10/10: a compatibility consumer outside the named inventory fails the inventory gate, by name — and the real inventory (6 compat + 3 direct = 9) closes exactly against O-1', () => {
+    assert.strictEqual(compatInventory.length, 6, 'the named compat inventory must hold exactly six usages')
+    assert.strictEqual(directConversions.length, 3, 'the named direct-conversion set must hold exactly three usages')
+    assert.strictEqual(compatInventory.length + directConversions.length, 9, '6 compat + 3 direct must close exactly against O-1\'s nine')
+    assert.deepStrictEqual(unknownCompatConsumers(compatInventory.map(u => u.component)), [], 'every real inventory component must be found in its own inventory (sanity)')
+    const unknown = unknownCompatConsumers([...compatInventory.map(u => u.component), 'components/vault/TrackList.tsx'])
+    assert.deepStrictEqual(unknown, ['components/vault/TrackList.tsx'], 'a consumer outside the named inventory must fail the gate by name, not by a bare count')
+  })
+
+  await check('the retirement condition (D-14): the seam reports it is still needed while the real inventory is non-empty, and the predicate can report false — a run non-vacuity partner, not prose only', () => {
+    assert.strictEqual(compatSeamStillNeeded(compatInventory), true, 'the real six-usage inventory must still need the seam')
+    assert.strictEqual(compatSeamRetirementConditionCanBeFalse(), true, 'the retirement predicate must be able to report false against an empty inventory')
+  })
+
   console.log('\n── Informational: repository comments asserting jsdom\'s absence ──')
 
   const jsdomAbsenceCount = countJsdomAbsenceComments()

@@ -173,6 +173,51 @@ const config: Config = {
         // `var(--wave-unplayed)` consumers (verified in
         // __tests__/wave-unplayed-role.test.ts).
         'theme-wave-unplayed': 'rgb(var(--ink-2-rgb) / 0.45)',
+
+        // ─── artist-compat-* (42.2 D-14) — a BOUNDED, TEMPORARY migration ──
+        // adapter, not a third palette and not a canonical role. Ruling:
+        // .planning/reviews/CODEX-RESPONSE-261214-shared-component-accent-
+        // conflict.md. Named `artist-compat-*` (not `theme-compat-*`) on
+        // purpose — these are NOT part of the `theme-*` canonical contract
+        // above; they exist only so the four shared components named in
+        // `lib/tailwind-guard/artist-compat-inventory.ts` can keep rendering
+        // their historical `brandindigo` value for an unported caller while
+        // rendering the real canonical accent for a ported one, with NO
+        // prop telling the component which. The names carry `compat` so no
+        // reader mistakes either for a canonical role — never call these
+        // `theme-doing`/`theme-people`, and never name either brandindigo.
+        //
+        // Each reads its OWN channel (`--artist-compat-doing-rgb` /
+        // `--artist-compat-people-rgb`), with a FALLBACK to the real
+        // canonical channel — same two-argument `var(--x, var(--y))` shape
+        // `theme-border` above already uses for `--border-a`, so this is a
+        // proven-to-compile pattern, not a new one. NEITHER channel is
+        // declared at `:root` (that would make it a root-level ALIAS of
+        // `--doing-rgb`/`--people-rgb`, which `__tests__/token-inventory-
+        // classify.test.ts` asserts root channel definitions never are —
+        // deliberately: the fallback belongs in the Tailwind KEY, not in a
+        // third declaration site). The two artist palette policies
+        // (components/artist/artist-theme.ts) are the ONLY place either
+        // channel is ever declared: `.fnart-legacy` sets the literal
+        // historical `brandindigo` triplet; `.fnart-canon` sets a var
+        // reference to the real accent channel. Everywhere else — no
+        // policy at all, or a policy whose declaration was removed — the
+        // fallback resolves the real canonical channel directly, because
+        // `--doing-rgb`/`--people-rgb` themselves ARE literal root
+        // declarations (never aliases). Both take `<alpha-value>`, same as
+        // `theme-doing`/`theme-people`, because the recorded inventory's
+        // usages include slash-modified forms (`/20`, `/5`, `/70`, `/15`).
+        //
+        // RETIREMENT (D-14's own condition, restated here so this file does
+        // not drift from it): this pair may exist only while at least one
+        // named shared component in the inventory has both a canonical-
+        // policy caller and a legacy-policy caller. When every reachable
+        // artist caller is canonical, replace `artist-compat-doing`/
+        // `artist-compat-people` with `theme-doing`/`theme-people` at every
+        // call site, delete both channels from artist-theme.ts, and delete
+        // these two keys.
+        'artist-compat-doing': 'rgb(var(--artist-compat-doing-rgb, var(--doing-rgb)) / <alpha-value>)',
+        'artist-compat-people': 'rgb(var(--artist-compat-people-rgb, var(--people-rgb)) / <alpha-value>)',
       },
       backgroundImage: {
         grad: 'linear-gradient(105deg,#818CF8 0%,#D946EF 100%)',

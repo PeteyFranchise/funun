@@ -99,6 +99,68 @@
 // have no out-of-room reader to preserve YET. That stops holding the moment
 // a later plan gives an out-of-room caller a `theme-*`/`d9*` consumer — this
 // sentence states the substance, not a number that would go stale.
+//
+// D-14 (ruled 2026-12-14, `.planning/reviews/CODEX-RESPONSE-261214-shared-
+// component-accent-conflict.md`): a WAVE 1 MECHANISM AMENDMENT, landed
+// before Wave 2 converts anything. The neighbouring accent correction above
+// is not the only unresolved accent question this phase has. Four shared
+// components straddle BOTH policies at once — one unported caller sits
+// under `.fnart-legacy` (or under no policy at all) while another, ported,
+// caller sits under `.fnart-canon` — and three of them render
+// `brandindigo`. D-6's "unported callers render identically" and the
+// closure gate's "every room consumer is canonical" cannot both hold for
+// the SAME component with NO prop telling it which policy applies. The
+// resolution is a BOUNDED, NAMED, TEMPORARY compatibility seam:
+// `--artist-compat-doing-rgb` / `--artist-compat-people-rgb`. The two
+// policy blocks below are the ONLY place either channel is ever declared
+// — `.fnart-legacy` sets the LITERAL historical brandindigo triplet
+// (129 140 248); `.fnart-canon` sets a VAR REFERENCE to this plan's own
+// real `--doing-rgb`/`--people-rgb` channels (not a copied literal), so it
+// tracks the canonical role rather than forking from it the moment either
+// moves. The CANONICAL FALLBACK for every other caller (no policy at all,
+// or a policy whose declaration was removed) lives in `tailwind.config.ts`'s
+// Tailwind key itself, as a two-argument `var(--artist-compat-doing-rgb,
+// var(--doing-rgb))` fallback — the same shape `theme-border`'s
+// `var(--border-a, 0.08)` already proves compiles and resolves correctly.
+// This is DELIBERATELY not a third `:root` declaration: a root-level var
+// reference to `--doing-rgb`/`--people-rgb` would itself be an ALIAS, which
+// `__tests__/token-inventory-classify.test.ts` asserts root channel
+// definitions never are. Putting the fallback in the Tailwind key instead
+// of at `:root` is what makes the must-fail proofs in Group J3 of
+// `scripts/verify-token-contract.ts` meaningful rather than vacuous: strip
+// `.fnart-legacy`'s override and the unported arm falls through to the
+// Tailwind key's own fallback (canonical, a named failure), not to
+// nothing. Neither property is ever named a canonical role and neither is
+// ever named brandindigo.
+//
+// This keeps the accent-inversion defect from repeating for a different
+// reason than the one above: the 151 `d9ac`/`d9ac2` consumers keep reading
+// `--doing-rgb`/`--people-rgb` directly, and NEITHER artist policy
+// redeclares those two names — only the NEW, differently-named compat
+// channels are declared here, so nothing that already reads the real
+// accent names is touched.
+//
+// THE NAMED SIX-USAGE, THREE-COMPONENT INVENTORY this pair exists to cover
+// — `CollaboratorPicker.tsx`, `CollaboratorForm.tsx`,
+// `CollaboratorIdentityLabel.tsx`, plus the three ROOM-ONLY usages that
+// convert directly to `theme-doing`/`theme-people` with no adapter — is
+// recorded as data in `lib/tailwind-guard/artist-compat-inventory.ts`, not
+// re-typed here. CONVERT NO COMPONENT in this amendment: zero source files
+// outside this module, `tailwind.config.ts` and the inventory/test files
+// reference `artist-compat-doing`/`artist-compat-people` today. Wave 2
+// converts the three named components to consume these keys; the three
+// room-only usages convert directly to the canonical keys, never through
+// this seam (no cross-policy caller to prove for them — Rule 5: no
+// compatibility key without a proven cross-policy caller).
+//
+// RETIREMENT: this pair may exist only while the inventory holds at least
+// one entry with both a canonical-policy caller and a legacy-policy
+// caller. When every reachable artist caller of a named component is
+// canonical, Wave N+1 swaps `artist-compat-doing`/`artist-compat-people`
+// for `theme-doing`/`theme-people` at every call site, deletes both
+// channels below, deletes the two Tailwind keys, and the inventory count
+// must reach zero. `lib/tailwind-guard/artist-compat-inventory.ts` exports
+// the predicate that checks this, rather than leaving it as prose only.
 
 import tailwindConfig from '../../tailwind.config'
 
@@ -158,7 +220,20 @@ export function deriveArtistLegacyValues(colors: TailwindColors): Record<string,
  * it, role by role, rather than trusting the two to stay in sync by hand. */
 export const ARTIST_LEGACY_VALUES = deriveArtistLegacyValues(colorsOf(tailwindConfig))
 
+/**
+ * D-14's compat seam: the HISTORICAL `brandindigo` triplet both compat
+ * channels carry under `.fnart-legacy`, re-derived from the real imported
+ * `tailwind.config.ts` colour rather than typed as a fresh literal — same
+ * discipline as `ARTIST_LEGACY_VALUES` above, for the same reason: a future
+ * edit to `brandindigo` is caught here rather than silently diverging from
+ * the hardcoded CSS string below. This is NOT one of D-6's eight structural
+ * roles and is not added to `deriveArtistLegacyValues` — it has its own
+ * provenance (O-1's `brandindigo`, not a legacy structural key) and its own
+ * retirement condition (D-14), not D-6's.
+ */
+export const ARTIST_COMPAT_LEGACY_RGB = hexToTriplet(colorsOf(tailwindConfig).brandindigo)
+
 export const ARTIST_PALETTE_CSS = `
-.fnart-legacy{--ground-rgb:0 0 0;--panel-rgb:18 18 20;--panel-2-rgb:22 22 24;--ink-rgb:255 255 255;--ink-2-rgb:212 212 216;--ink-3-rgb:139 139 151;--border-rgb:255 255 255;--border-2-rgb:255 255 255;--ground:rgb(var(--ground-rgb) / 1);--panel:rgb(var(--panel-rgb) / 1);--panel-2:rgb(var(--panel-2-rgb) / 1);--ink:rgb(var(--ink-rgb) / 1);--ink-2:rgb(var(--ink-2-rgb) / 1);--ink-3:rgb(var(--ink-3-rgb) / 1);--border-2:rgb(var(--border-2-rgb) / 0.16);}
-.fnart-canon{--ground-rgb:14 13 11;--panel-rgb:26 24 21;--panel-2-rgb:39 36 33;--ink-rgb:236 230 218;--ink-2-rgb:138 130 115;--ink-3-rgb:137 129 114;--border-rgb:236 230 218;--border-a:0.11;--border-2-rgb:236 230 218;--ground:rgb(var(--ground-rgb) / 1);--panel:rgb(var(--panel-rgb) / 1);--panel-2:rgb(var(--panel-2-rgb) / 1);--ink:rgb(var(--ink-rgb) / 1);--ink-2:rgb(var(--ink-2-rgb) / 1);--ink-3:rgb(var(--ink-3-rgb) / 1);--border-2:rgb(var(--border-2-rgb) / 0.16);}
+.fnart-legacy{--ground-rgb:0 0 0;--panel-rgb:18 18 20;--panel-2-rgb:22 22 24;--ink-rgb:255 255 255;--ink-2-rgb:212 212 216;--ink-3-rgb:139 139 151;--border-rgb:255 255 255;--border-2-rgb:255 255 255;--artist-compat-doing-rgb:${ARTIST_COMPAT_LEGACY_RGB};--artist-compat-people-rgb:${ARTIST_COMPAT_LEGACY_RGB};--ground:rgb(var(--ground-rgb) / 1);--panel:rgb(var(--panel-rgb) / 1);--panel-2:rgb(var(--panel-2-rgb) / 1);--ink:rgb(var(--ink-rgb) / 1);--ink-2:rgb(var(--ink-2-rgb) / 1);--ink-3:rgb(var(--ink-3-rgb) / 1);--border-2:rgb(var(--border-2-rgb) / 0.16);}
+.fnart-canon{--ground-rgb:14 13 11;--panel-rgb:26 24 21;--panel-2-rgb:39 36 33;--ink-rgb:236 230 218;--ink-2-rgb:138 130 115;--ink-3-rgb:137 129 114;--border-rgb:236 230 218;--border-a:0.11;--border-2-rgb:236 230 218;--artist-compat-doing-rgb:var(--doing-rgb);--artist-compat-people-rgb:var(--people-rgb);--ground:rgb(var(--ground-rgb) / 1);--panel:rgb(var(--panel-rgb) / 1);--panel-2:rgb(var(--panel-2-rgb) / 1);--ink:rgb(var(--ink-rgb) / 1);--ink-2:rgb(var(--ink-2-rgb) / 1);--ink-3:rgb(var(--ink-3-rgb) / 1);--border-2:rgb(var(--border-2-rgb) / 0.16);}
 `

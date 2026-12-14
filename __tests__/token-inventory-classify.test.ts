@@ -169,11 +169,11 @@ describe('the alias detector is defined and exercised (MUST SUCCEED)', () => {
     expect(channelAliases).toEqual([])
   })
 
-  it('run over the REAL imported config, the detector finds the d9-to-canonical short-lived mapping (D-6-sanctioned) and the D-11 wave-unplayed alias — not a hollow zero, a real measured population', () => {
+  it('run over the REAL imported config, the detector finds the d9-to-canonical short-lived mapping (D-6-sanctioned), the D-11 wave-unplayed alias, and the two 42.2 D-14 artist-compat bridge keys (each referencing a DIFFERENT role\'s channel name, same shape as d9ac/d9ac2) — not a hollow zero, a real measured population', () => {
     const configDefinitions = extractConfigDefinitions(realTailwindConfig as Config)
     const configAliases = configDefinitions.filter(d => d.isAlias).map(d => d.key)
     expect(configAliases.sort()).toEqual(
-      ['d9ac', 'd9ac2', 'd9bg', 'd9hair', 'd9ink', 'd9mu', 'd9sf', 'theme-wave-unplayed'].sort()
+      ['artist-compat-doing', 'artist-compat-people', 'd9ac', 'd9ac2', 'd9bg', 'd9hair', 'd9ink', 'd9mu', 'd9sf', 'theme-wave-unplayed'].sort()
     )
   })
 })
