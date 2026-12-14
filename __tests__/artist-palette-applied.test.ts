@@ -23,6 +23,16 @@ const ROUTE_PATH = path.join(ROOT, 'app/(artist)/vault/works/[workId]/page.tsx')
 const LAYOUT_REL = 'app/(artist)/layout.tsx'
 const ROUTE_REL = "app/(artist)/vault/works/[workId]/page.tsx"
 
+// CORRECTED 2026-12-14: this file originally referenced `HEAD` and `HEAD~1`
+// to mean "the atomic application commit" and "the commit immediately
+// before it". That holds only as long as NOTHING is committed afterward --
+// the same transient-vs-durable flaw __tests__/artist-palette-policy.test.ts's
+// decide-now check had. Task 2's own commits (and this plan's cleanup
+// commits) land AFTER Task 1's, so `HEAD` stops being Task 1's commit the
+// moment any of them lands. Pinning to the real, named commit hash makes
+// the assertion durable regardless of what lands on top of it later.
+const ATOMIC_APPLICATION_COMMIT = '9958b573'
+
 /** Same shape as the repository's other TS-source comment strippers
  * (`__tests__/artist-palette-policy.test.ts`'s own `stripComments`,
  * `scripts/verify-token-contract.ts:1105`) — a comment occurrence must not
@@ -117,8 +127,8 @@ describe('Task 1 — the atomic application: .fnart-legacy at the shell, .fnart-
     expect(subtree).not.toMatch(/<Topbar/)
   })
 
-  it("the route file's total JSX element-open count is unchanged from the pre-edit (git HEAD) text — only a className string was extended, no element added or removed", () => {
-    const preEditSrc = execSync(`git show HEAD~1:"${ROUTE_REL}"`, { cwd: ROOT }).toString()
+  it("the route file's total JSX element-open count is unchanged from the pre-edit (the commit immediately before the atomic application) text — only a className string was extended, no element added or removed", () => {
+    const preEditSrc = execSync(`git show ${ATOMIC_APPLICATION_COMMIT}^:"${ROUTE_REL}"`, { cwd: ROOT }).toString()
     const preCount = countJsxElementOpens(preEditSrc)
     const postCount = countJsxElementOpens(routeSrc)
     expect(postCount).toBe(preCount)
@@ -160,10 +170,12 @@ describe('Task 1 — the atomic application: .fnart-legacy at the shell, .fnart-
     }
 
     // Forbidden pair: real layout (legacy applied) + the PRE-EDIT route text
-    // (canon absent, from the commit immediately before this wave's own
-    // atomic commit — HEAD~1, not HEAD: HEAD is now this wave's own commit,
-    // which already carries fnart-canon on the route file).
-    const preEditRouteSrc = execSync(`git show HEAD~1:"${ROUTE_REL}"`, { cwd: ROOT }).toString()
+    // (canon absent, from the commit immediately before the atomic
+    // application commit, pinned by hash rather than by `HEAD~1` — later
+    // commits on top of the atomic application, including this plan's own
+    // cleanup and Task 2 commits, would otherwise move `HEAD` away from
+    // the atomic commit and silently break this comparison).
+    const preEditRouteSrc = execSync(`git show ${ATOMIC_APPLICATION_COMMIT}^:"${ROUTE_REL}"`, { cwd: ROOT }).toString()
     const forbidden = atomicityPredicate(layoutSrc, preEditRouteSrc)
     expect(forbidden.valid).toBe(false)
     expect(forbidden.reason).toContain(LAYOUT_REL)
@@ -174,19 +186,20 @@ describe('Task 1 — the atomic application: .fnart-legacy at the shell, .fnart-
     expect(real.valid).toBe(true)
   })
 
-  it('both edited files are listed in the same commit at HEAD (the atomicity rule, proved by git history rather than by this session\'s own bookkeeping)', () => {
-    const output = execSync('git show --stat --name-only --format="" HEAD', { cwd: ROOT }).toString()
+  it('both edited files are listed in the same commit (the atomic application, proved by git history rather than by this session\'s own bookkeeping)', () => {
+    const output = execSync(`git show --stat --name-only --format="" ${ATOMIC_APPLICATION_COMMIT}`, { cwd: ROOT }).toString()
     const files = output.split('\n').map(l => l.trim()).filter(Boolean)
     expect(files).toContain(LAYOUT_REL)
     expect(files).toContain(ROUTE_REL)
   })
 
-  it('zero legacy classes were converted in this wave: neither edited file\'s diff against HEAD~1 touches a legacy vocabulary token beyond the two new policy classes themselves', () => {
+  it('zero legacy classes were converted in the atomic application: neither edited file\'s diff against the commit before it touches a legacy vocabulary token beyond the two new policy classes themselves', () => {
     // A narrow, named sanity check -- NOT the full closure gate (that is
-    // Plan 04's job). This only guards against this wave accidentally
-    // converting a class while making its one-line edit.
-    const layoutDiff = execSync(`git diff HEAD~1 -- "${LAYOUT_REL}"`, { cwd: ROOT }).toString()
-    const routeDiff = execSync(`git diff HEAD~1 -- "${ROUTE_REL}"`, { cwd: ROOT }).toString()
+    // Plan 04's job). This only guards against the atomic application
+    // commit itself accidentally converting a class while making its
+    // one-line edit; pinned by hash for the same reason as the arms above.
+    const layoutDiff = execSync(`git diff ${ATOMIC_APPLICATION_COMMIT}^ ${ATOMIC_APPLICATION_COMMIT} -- "${LAYOUT_REL}"`, { cwd: ROOT }).toString()
+    const routeDiff = execSync(`git diff ${ATOMIC_APPLICATION_COMMIT}^ ${ATOMIC_APPLICATION_COMMIT} -- "${ROUTE_REL}"`, { cwd: ROOT }).toString()
     const addedLines = (layoutDiff + routeDiff)
       .split('\n')
       .filter(l => l.startsWith('+') && !l.startsWith('+++'))
