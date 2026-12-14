@@ -13,7 +13,7 @@
 // both classes land in the SAME commit, and a tree with one applied without
 // the other is detectable by a named predicate, not merely assumed away.
 
-import { readFileSync } from 'fs'
+import { readFileSync, existsSync, statSync } from 'fs'
 import { execSync } from 'child_process'
 import path from 'path'
 
@@ -194,5 +194,168 @@ describe('Task 1 — the atomic application: .fnart-legacy at the shell, .fnart-
     // No d9/theme-* class literal was introduced by this wave's edit.
     expect(addedLines).not.toMatch(/\bd9(?:bg|sf|ink|mu|ac2|ac|hair)\b/)
     expect(addedLines).not.toMatch(/\btheme-(?:ground|panel|panel-2|ink|ink-2|ink-3|border|border-2|doing|people)\b/)
+  })
+})
+
+// ─── Task 2 — the raw-var trap, closed ────────────────────────────────────
+// Structural half only (no DOM resolution here — the DOM-dependent arms,
+// applied-room-unchanged, unported-side, fixed-overlay and both must-fail
+// partners, live in scripts/verify-token-contract.ts's Group J2, which this
+// plan also extended). This block proves the population claim: which files
+// consume a canonical role as a raw var(--role) form, and that NONE of them
+// sit in the artist import graph today — plus the one prop that is one
+// change away from making that false.
+
+const REPO_ROOT = ROOT
+const CANONICAL_ROLE_VAR_RE = /var\(--(?:ground|panel-2|panel|ink-3|ink-2|ink|border-2|border)\)/
+
+/** Every tracked, non-test `.ts`/`.tsx` file under app/, components/ or lib/
+ * that consumes a canonical role through a raw `var(--role)` form, comments
+ * stripped. Excludes the theme module itself (it DECLARES the var, it does
+ * not consume it) and __tests__ (assertion text, not rendered markup). */
+function enumerateRawVarConsumers(): string[] {
+  const tracked = execSync(
+    'git ls-files -- "app/**/*.ts" "app/**/*.tsx" "components/**/*.ts" "components/**/*.tsx" "lib/**/*.ts" "lib/**/*.tsx"',
+    { cwd: REPO_ROOT }
+  )
+    .toString()
+    .split('\n')
+    .filter(Boolean)
+    .filter(f => !f.includes('__tests__') && !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'))
+
+  const found: string[] = []
+  for (const file of tracked) {
+    if (file === 'components/artist/artist-theme.ts') continue
+    const content = stripComments(readFileSync(path.join(REPO_ROOT, file), 'utf8'))
+    if (CANONICAL_ROLE_VAR_RE.test(content)) found.push(file)
+  }
+  return found.sort()
+}
+
+/** Minimal import-graph walker (ad hoc for this plan; Plan 04 builds the
+ * shared one). Resolves `@/`-prefixed and relative specifiers against
+ * app/, components/, lib/ and types/ with the extension order this
+ * repository actually uses, and stays inside the repo — node_modules /
+ * bare package specifiers are not followed. */
+function resolveSpecifier(fromFile: string, specifier: string): string | null {
+  let base: string
+  if (specifier.startsWith('@/')) {
+    base = path.join(REPO_ROOT, specifier.slice(2))
+  } else if (specifier.startsWith('.')) {
+    base = path.join(path.dirname(fromFile), specifier)
+  } else {
+    return null // bare package specifier — not followed
+  }
+  const candidates = [base, `${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts'), path.join(base, 'index.tsx')]
+  for (const candidate of candidates) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate
+  }
+  return null
+}
+
+function importSpecifiers(source: string): string[] {
+  const stripped = stripComments(source)
+  const specs: string[] = []
+  const importRe = /\bimport\s+(?:[\s\S]*?\sfrom\s+)?['"]([^'"]+)['"]/g
+  let m: RegExpExecArray | null
+  while ((m = importRe.exec(stripped)) !== null) specs.push(m[1])
+  return specs
+}
+
+function walkImportGraph(entryFile: string): Set<string> {
+  const visited = new Set<string>()
+  const queue = [entryFile]
+  while (queue.length > 0) {
+    const current = queue.pop()!
+    if (visited.has(current)) continue
+    visited.add(current)
+    let source: string
+    try {
+      source = readFileSync(current, 'utf8')
+    } catch {
+      continue
+    }
+    for (const specifier of importSpecifiers(source)) {
+      const resolved = resolveSpecifier(current, specifier)
+      if (resolved && !visited.has(resolved)) queue.push(resolved)
+    }
+  }
+  return visited
+}
+
+describe('Task 2 — the raw-var trap: zero raw var(--canonical-role) consumers render under the artist shell', () => {
+  const rawVarConsumers = enumerateRawVarConsumers()
+
+  // `components/auth/AccountContextSwitch.tsx` is BOTH a raw-var consumer
+  // (its `appearance === 'team'` branch) AND reachable from the artist
+  // shell (ArtistNav imports it directly, unconditionally, for every
+  // account — artist and non-artist alike). That reachability is correct
+  // and not itself a defect: the component is legitimately shared. What
+  // must never happen is the shell rendering it with `appearance="team"`,
+  // which is a SEPARATE, narrower claim than "is this file imported" — and
+  // it has its own dedicated, named guard below. The general
+  // intersection check's population therefore excludes this one known,
+  // separately-guarded file so that check stays a trip-wire for a NEW,
+  // unguarded raw-var consumer entering the import graph, not a
+  // permanently-red assertion over a file this plan has already reasoned
+  // about and fenced off by name.
+  const KNOWN_GUARDED_EXCEPTIONS = new Set(['components/auth/AccountContextSwitch.tsx'])
+
+  it('non-vacuity: the raw-var enumeration finds the known admin and buyer consumers, named', () => {
+    expect(rawVarConsumers.length).toBeGreaterThan(5)
+    expect(rawVarConsumers).toContain('components/admin/console-theme.ts')
+    expect(rawVarConsumers).toContain('components/buyer/fnbl-theme.ts')
+    expect(rawVarConsumers).toContain('components/auth/AccountContextSwitch.tsx')
+  })
+
+  it('the artist import graph (walked from app/(artist)/layout.tsx) intersects the raw-var consumer set in exactly zero UNGUARDED files (the one known, prop-guarded exception is named and excluded here, and separately asserted below)', () => {
+    const reachable = walkImportGraph(LAYOUT_PATH)
+    const reachableRel = new Set(
+      [...reachable].map(f => path.relative(REPO_ROOT, f).split(path.sep).join('/'))
+    )
+    const violations = rawVarConsumers.filter(f => reachableRel.has(f) && !KNOWN_GUARDED_EXCEPTIONS.has(f))
+    expect(violations).toEqual([])
+    // Non-vacuity partner: the known exception really is in the reachable
+    // set today, so the exclusion above is doing real work, not filtering
+    // an empty set.
+    expect(reachableRel.has('components/auth/AccountContextSwitch.tsx')).toBe(true)
+  })
+
+  it('must-fail partner: if a currently non-artist raw-var consumer (components/admin/console-theme.ts) became reachable from the artist shell, the intersection check above would name it', () => {
+    const reachable = walkImportGraph(LAYOUT_PATH)
+    const reachableRel = new Set(
+      [...reachable].map(f => path.relative(REPO_ROOT, f).split(path.sep).join('/'))
+    )
+    // console-theme.ts is NOT reachable from the artist shell today.
+    expect(reachableRel.has('components/admin/console-theme.ts')).toBe(false)
+    // Simulate it becoming reachable and confirm the same predicate used
+    // above would then report it as a violation.
+    const simulatedReachable = new Set([...reachableRel, 'components/admin/console-theme.ts'])
+    const simulatedViolations = rawVarConsumers.filter(
+      f => simulatedReachable.has(f) && !KNOWN_GUARDED_EXCEPTIONS.has(f)
+    )
+    expect(simulatedViolations).toEqual(['components/admin/console-theme.ts'])
+  })
+
+  it("the specific trap, named: components/nav/ArtistNav.tsx passes AccountContextSwitch no `appearance` prop (or passes 'member'), so the component's `appearance === 'team'` raw-var branch never renders under the artist shell", () => {
+    const artistNavSrc = stripComments(
+      readFileSync(path.join(REPO_ROOT, 'components/nav/ArtistNav.tsx'), 'utf8')
+    )
+    const callMatch = artistNavSrc.match(/<AccountContextSwitch\b([^/>]*)\/?>/)
+    expect(callMatch).not.toBeNull()
+    const callAttrs = callMatch![1]
+    const appearanceMatch = callAttrs.match(/appearance=(?:\{?['"]?([a-zA-Z]+)['"]?\}?)/)
+    if (appearanceMatch) {
+      expect(appearanceMatch[1]).toBe('member')
+    } else {
+      expect(callAttrs).not.toMatch(/appearance=/)
+    }
+  })
+
+  it("must-fail partner: a synthetic ArtistNav call passing appearance=\"team\" would be caught by the same assertion shape", () => {
+    const syntheticCallAttrs = ' currentContext="personal" collapsed={collapsed} appearance="team" '
+    const appearanceMatch = syntheticCallAttrs.match(/appearance=(?:\{?['"]?([a-zA-Z]+)['"]?\}?)/)
+    expect(appearanceMatch).not.toBeNull()
+    expect(() => expect(appearanceMatch![1]).toBe('member')).toThrow()
   })
 })
