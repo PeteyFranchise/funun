@@ -207,7 +207,7 @@ describe('app/globals.css — decide-now (D-7, 42.2-01 Task 3): only the second 
   })
 })
 
-describe('zero files outside components/artist/artist-theme.ts reference either wrapper class — this plan applies nothing', () => {
+describe('42.2-02 (Wave 1) applied both wrapper classes at exactly two named sites — no other file references either class', () => {
   const MODULE_PATH = path.join(ROOT, 'components/artist/artist-theme.ts')
   const SEARCH_ROOTS = ['app', 'components']
   const EXCLUDE_DIRS = new Set(['node_modules', '.next', '.git'])
@@ -246,8 +246,19 @@ describe('zero files outside components/artist/artist-theme.ts reference either 
     return offenders
   }
 
-  it('no tracked file under app/ or components/, other than the module itself, mentions either wrapper class', () => {
-    expect(findAppliers()).toEqual([])
+  it('exactly the two 42.2-02 application sites mention either wrapper class — no other tracked file under app/ or components/ does', () => {
+    // This test previously asserted an empty list ("this plan applies
+    // nothing") -- true for Plan 01 (Wave 0), which defined the mechanism
+    // only. 42.2-02 (Wave 1) is the plan that applies it, atomically, at
+    // exactly these two sites: the shared artist shell boundary and the
+    // Writer's Room's content boundary. A list other than these two named
+    // files is the real regression this test exists to catch.
+    expect(findAppliers().sort()).toEqual(
+      [
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/layout.tsx')),
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/vault/works/[workId]/page.tsx')),
+      ].sort()
+    )
   })
 
   it('must-fail partner: a synthetic file referencing a wrapper class is reported as an application, naming the path', () => {

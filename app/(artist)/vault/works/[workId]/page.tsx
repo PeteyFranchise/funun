@@ -995,7 +995,7 @@ export default async function WorkComposerPage({
           ← Sound Vault
         </Link>
       </Topbar>
-      <div className="mx-auto max-w-5xl px-6 py-8 sm:px-9">
+      <div className="fnart-canon mx-auto max-w-5xl px-6 py-8 sm:px-9">
         {visibleOriginIdeas.length > 0 && (
           <div className="mb-5 flex flex-wrap items-center gap-[9px] rounded-[10px] border border-hair bg-lav/[.03] px-[13px] py-[9px]">
             <span className="text-[9px] font-bold uppercase tracking-[0.08em] text-lavdim">From an idea</span>

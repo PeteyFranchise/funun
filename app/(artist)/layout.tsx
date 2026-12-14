@@ -15,6 +15,7 @@ import { redirect } from 'next/navigation'
 import { getStaffRoles } from '@/lib/admin/staff-role'
 import { resolveAccountContext } from '@/lib/accounts/account-context'
 import { SessionIdentityGuard } from '@/components/auth/SessionIdentityGuard'
+import { ARTIST_PALETTE_CSS } from '@/components/artist/artist-theme'
 import {
   loadWorkspaceSwitcherOptions,
 } from '@/lib/workspaces/active-context'
@@ -135,7 +136,8 @@ export default async function ArtistLayout({ children }: { children: React.React
   }
 
   const body = (
-    <div className="flex min-h-screen bg-ink text-white">
+    <div className="fnart-legacy flex min-h-screen bg-ink text-white">
+      <style>{ARTIST_PALETTE_CSS}</style>
       <ArtistNav
         hasSyncLibraryAccess={hasSyncLibraryAccess}
         clientPartner={clientPartner}

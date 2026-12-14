@@ -1,0 +1,198 @@
+// ─── The two artist palette policies — APPLIED (42.2-02, Wave 1) ─────────
+// Structural arms only. No import of `lib/tailwind-guard/computed-style.ts`,
+// not even transitively — that module breaks Jest's whole suite when loaded
+// under the CJS loader (see `scripts/assert-no-jest-computed-style.ts`). The
+// DOM-dependent half (resolving the applied markup against the real compiled
+// stylesheet) lives in `scripts/verify-token-contract.ts`'s Group J.
+//
+// This plan APPLIES both wrapper classes for the first time: `.fnart-legacy`
+// at the shared artist shell boundary (`app/(artist)/layout.tsx:138`'s div)
+// and `.fnart-canon` at the Writer's Room's content boundary
+// (`app/(artist)/vault/works/[workId]/page.tsx:998`'s existing div). The
+// atomicity rule (`<atomicity>` in the plan) is this file's central claim:
+// both classes land in the SAME commit, and a tree with one applied without
+// the other is detectable by a named predicate, not merely assumed away.
+
+import { readFileSync } from 'fs'
+import { execSync } from 'child_process'
+import path from 'path'
+
+const ROOT = process.cwd()
+const LAYOUT_PATH = path.join(ROOT, 'app/(artist)/layout.tsx')
+const ROUTE_PATH = path.join(ROOT, 'app/(artist)/vault/works/[workId]/page.tsx')
+const LAYOUT_REL = 'app/(artist)/layout.tsx'
+const ROUTE_REL = "app/(artist)/vault/works/[workId]/page.tsx"
+
+/** Same shape as the repository's other TS-source comment strippers
+ * (`__tests__/artist-palette-policy.test.ts`'s own `stripComments`,
+ * `scripts/verify-token-contract.ts:1105`) — a comment occurrence must not
+ * satisfy a structural assertion that is really asking about live JSX. */
+function stripComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '')
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+}
+
+/** Finds the `className="..."` or `className={...}` STRING attribute on the
+ * element whose className also contains `mustAlsoContain` — i.e. parses the
+ * attribute value rather than grepping the whole file, so an occurrence of
+ * the class name in a comment or in an unrelated element cannot satisfy the
+ * assertion. Returns null if no such element is found. Only handles the
+ * plain-string className form (`className="a b c"`), which is what both
+ * edited elements use. */
+function classNameAttrContaining(source: string, mustAlsoContain: string): string | null {
+  const re = /className="([^"]*)"/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(source)) !== null) {
+    if (m[1].includes(mustAlsoContain)) return m[1]
+  }
+  return null
+}
+
+/** Rough JSX element-opening-tag counter: matches `<Name` or `<name` tag
+ * opens (not closing tags, not generic-type angle brackets inside
+ * `<T>`-style calls, which never appear immediately before a capital/lower
+ * identifier followed by whitespace/`/`/`>` in this file's real usage).
+ * Applied IDENTICALLY to the pre-edit and post-edit text, so the absolute
+ * accuracy of the regex matters less than its consistency between the two
+ * runs — the assertion is "the count did not change", not "the count is
+ * exactly N". */
+function countJsxElementOpens(source: string): number {
+  const stripped = stripComments(source)
+  const matches = stripped.match(/<[A-Za-z][A-Za-z0-9.]*(?=[\s/>])/g) ?? []
+  return matches.length
+}
+
+describe('Task 1 — the atomic application: .fnart-legacy at the shell, .fnart-canon at the room content boundary', () => {
+  const layoutSrc = readFileSync(LAYOUT_PATH, 'utf8')
+  const routeSrc = readFileSync(ROUTE_PATH, 'utf8')
+
+  it('app/(artist)/layout.tsx: the legacy policy class sits on the SAME element as bg-ink and text-white, parsed from the className attribute, not grepped', () => {
+    const className = classNameAttrContaining(layoutSrc, 'fnart-legacy')
+    expect(className).not.toBeNull()
+    expect(className).toContain('bg-ink')
+    expect(className).toContain('text-white')
+  })
+
+  it('the layout renders exactly one <style> element, rendering the imported ARTIST_PALETTE_CSS constant with no `${` interpolation at the injection site', () => {
+    const stripped = stripComments(layoutSrc)
+    const styleOpens = stripped.match(/<style>/g) ?? []
+    expect(styleOpens.length).toBe(1)
+    const m = stripped.match(/<style>\{([^}]*)\}<\/style>/)
+    expect(m).not.toBeNull()
+    expect(m![1].trim()).toBe('ARTIST_PALETTE_CSS')
+    expect(stripped).not.toMatch(/<style>\{`[^`]*\$\{/)
+  })
+
+  it('the layout imports ARTIST_PALETTE_CSS from the real theme module, never retypes it', () => {
+    expect(stripComments(layoutSrc)).toMatch(
+      /import\s*\{\s*ARTIST_PALETTE_CSS\s*\}\s*from\s*['"]@\/components\/artist\/artist-theme['"]/
+    )
+  })
+
+  it("app/(artist)/vault/works/[workId]/page.tsx: the canonical policy class sits on the SAME element as max-w-5xl, parsed from the className attribute", () => {
+    const className = classNameAttrContaining(routeSrc, 'fnart-canon')
+    expect(className).not.toBeNull()
+    expect(className).toContain('max-w-5xl')
+    expect(className).toContain('mx-auto')
+  })
+
+  it('Topbar and the marked content div are siblings in the returned fragment: Topbar opens before the marked div, and the marked div\'s own subtree does not contain a Topbar open tag', () => {
+    const stripped = stripComments(routeSrc)
+    const fragmentOpenIdx = stripped.indexOf('<>')
+    const topbarOpenIdx = stripped.indexOf('<Topbar')
+    const markedDivIdx = stripped.search(/<div className="fnart-canon[^"]*">/)
+    expect(fragmentOpenIdx).toBeGreaterThanOrEqual(0)
+    expect(topbarOpenIdx).toBeGreaterThan(fragmentOpenIdx)
+    expect(markedDivIdx).toBeGreaterThan(topbarOpenIdx)
+
+    // The marked div's own subtree (from its open tag to the matching
+    // top-level close before the fragment's own close) must not contain a
+    // second Topbar open tag — Topbar is a preceding sibling, not an
+    // ancestor or a descendant.
+    const afterMarkedDiv = stripped.slice(markedDivIdx)
+    const fragmentCloseIdx = afterMarkedDiv.indexOf('</>')
+    const subtree = fragmentCloseIdx >= 0 ? afterMarkedDiv.slice(0, fragmentCloseIdx) : afterMarkedDiv
+    expect(subtree).not.toMatch(/<Topbar/)
+  })
+
+  it("the route file's total JSX element-open count is unchanged from the pre-edit (git HEAD) text — only a className string was extended, no element added or removed", () => {
+    const preEditSrc = execSync(`git show HEAD~1:"${ROUTE_REL}"`, { cwd: ROOT }).toString()
+    const preCount = countJsxElementOpens(preEditSrc)
+    const postCount = countJsxElementOpens(routeSrc)
+    expect(postCount).toBe(preCount)
+  })
+
+  it('exactly two tracked files under app/ or components/ (comments stripped) reference either policy class, and they are these two', () => {
+    const tracked = execSync(
+      'git ls-files -- "app/**/*.ts" "app/**/*.tsx" "components/**/*.ts" "components/**/*.tsx"',
+      { cwd: ROOT }
+    )
+      .toString()
+      .split('\n')
+      .filter(Boolean)
+    const appliers: string[] = []
+    for (const file of tracked) {
+      if (file === 'components/artist/artist-theme.ts') continue
+      const content = stripComments(readFileSync(path.join(ROOT, file), 'utf8'))
+      if (content.includes('fnart-legacy') || content.includes('fnart-canon')) appliers.push(file)
+    }
+    expect(appliers.sort()).toEqual([LAYOUT_REL, ROUTE_REL].sort())
+  })
+
+  it('must-fail partner (the forbidden-intermediate predicate): a tree with .fnart-legacy present and .fnart-canon absent is reported invalid, naming both files; the real pair is reported valid', () => {
+    /** The atomicity predicate itself, checkable independently of this
+     * session's own edits: given the two files' SOURCE TEXT, is the legacy
+     * class present in the layout AND the canonical class present in the
+     * route? Both-or-neither is valid; legacy-without-canon (the hazard
+     * `<atomicity>` names — the d9 bridge keys would read the canonical
+     * triplets while the outer wrapper overrides them to legacy, regressing
+     * the already-warm room) is the one invalid half-applied shape this
+     * predicate must catch. */
+    function atomicityPredicate(layoutText: string, routeText: string): { valid: boolean; reason: string } {
+      const hasLegacy = classNameAttrContaining(stripComments(layoutText), 'fnart-legacy') !== null
+      const hasCanon = classNameAttrContaining(stripComments(routeText), 'fnart-canon') !== null
+      if (hasLegacy && !hasCanon) {
+        return { valid: false, reason: `${LAYOUT_REL} carries fnart-legacy but ${ROUTE_REL} does not carry fnart-canon — forbidden intermediate state` }
+      }
+      return { valid: true, reason: 'both present or both absent' }
+    }
+
+    // Forbidden pair: real layout (legacy applied) + the PRE-EDIT route text
+    // (canon absent, from the commit immediately before this wave's own
+    // atomic commit — HEAD~1, not HEAD: HEAD is now this wave's own commit,
+    // which already carries fnart-canon on the route file).
+    const preEditRouteSrc = execSync(`git show HEAD~1:"${ROUTE_REL}"`, { cwd: ROOT }).toString()
+    const forbidden = atomicityPredicate(layoutSrc, preEditRouteSrc)
+    expect(forbidden.valid).toBe(false)
+    expect(forbidden.reason).toContain(LAYOUT_REL)
+    expect(forbidden.reason).toContain(ROUTE_REL)
+
+    // The real, landed pair must be accepted.
+    const real = atomicityPredicate(layoutSrc, routeSrc)
+    expect(real.valid).toBe(true)
+  })
+
+  it('both edited files are listed in the same commit at HEAD (the atomicity rule, proved by git history rather than by this session\'s own bookkeeping)', () => {
+    const output = execSync('git show --stat --name-only --format="" HEAD', { cwd: ROOT }).toString()
+    const files = output.split('\n').map(l => l.trim()).filter(Boolean)
+    expect(files).toContain(LAYOUT_REL)
+    expect(files).toContain(ROUTE_REL)
+  })
+
+  it('zero legacy classes were converted in this wave: neither edited file\'s diff against HEAD~1 touches a legacy vocabulary token beyond the two new policy classes themselves', () => {
+    // A narrow, named sanity check -- NOT the full closure gate (that is
+    // Plan 04's job). This only guards against this wave accidentally
+    // converting a class while making its one-line edit.
+    const layoutDiff = execSync(`git diff HEAD~1 -- "${LAYOUT_REL}"`, { cwd: ROOT }).toString()
+    const routeDiff = execSync(`git diff HEAD~1 -- "${ROUTE_REL}"`, { cwd: ROOT }).toString()
+    const addedLines = (layoutDiff + routeDiff)
+      .split('\n')
+      .filter(l => l.startsWith('+') && !l.startsWith('+++'))
+      .join('\n')
+    // No d9/theme-* class literal was introduced by this wave's edit.
+    expect(addedLines).not.toMatch(/\bd9(?:bg|sf|ink|mu|ac2|ac|hair)\b/)
+    expect(addedLines).not.toMatch(/\btheme-(?:ground|panel|panel-2|ink|ink-2|ink-3|border|border-2|doing|people)\b/)
+  })
+})
