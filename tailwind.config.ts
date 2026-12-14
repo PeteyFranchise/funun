@@ -20,16 +20,23 @@ const config: Config = {
         // place turns that into cream-on-white. The canonical, TEXT
         // meaning of "ink" lives at the namespaced `theme-ink` key
         // below. RETIREMENT GATE: this key is removed when its
-        // reachable consumer count reaches zero — that is 42.2's
-        // closure gate, not this plan's. Never two Tailwind definitions
-        // named `ink` with different meanings.
+        // reachable consumer count reaches zero — that is a PER-SURFACE
+        // gate each surface wave owns as it ports off this key, not a
+        // single phase's closure gate. 42.2 is one such surface wave: it
+        // defines two artist palette policies and, once applied, ports
+        // the Writer's Room content surface off this key for its own
+        // reachable usages — it deletes no repository-wide definition
+        // (scope ruling, "The gate, replaced";
+        // __tests__/palette-single-source.test.ts carries the twin of
+        // this correction). Never two Tailwind definitions named `ink`
+        // with different meanings.
         ink: '#000000', // page background (pure black, neutral ground) — frozen
         card: '#121214', // card / panel surface
         card2: '#161618', // raised surface (nav active, chips, icon tiles)
         lav: '#d4d4d8', // secondary text (neutral grey)
         lavdim: '#8b8b97', // tertiary / muted / inactive nav
-        brandindigo: '#818CF8', // gradient start
-        brandfuchsia: '#D946EF', // gradient end
+        brandindigo: '#818CF8', // legacy brand-gradient start; also overloaded as a general accent
+        brandfuchsia: '#D946EF', // legacy brand-gradient end; still used by surviving gradients
         money: '#F59E0B', // money / earnings
         money2: '#F4C77B',
         hair: 'rgba(255,255,255,.08)', // hairline border
@@ -106,9 +113,25 @@ const config: Config = {
         // instead — `<alpha-value>` would make them fully opaque with no
         // modifier, and `color-mix()` cannot take a `/NN` modifier at all
         // (42.1-RESEARCH.md §3.2(b); proved in
-        // __tests__/token-contract-bridge.test.ts). `theme-border` does NOT
-        // exist here — `--border` is canonical but not bridged in this wave
-        // (D-8; see 42.1-TOKEN-CONTRACT.md §3).
+        // __tests__/token-contract-bridge.test.ts).
+        //
+        // `theme-border` (42.2-01, D-6/D-7/D-9): added here because the
+        // Writer's Room's two artist palette policies
+        // (components/artist/artist-theme.ts) need ONE bridge key whose
+        // CHANNEL differs per policy, not merely its alpha. `--border`
+        // itself stays a literal at app/globals.css:24, never repointed
+        // (D-8; 535 raw consumers) — this key reads the channel instead, and
+        // is that channel's only reader today (verified: `--border-rgb`
+        // occurs exactly once across app/, components/, lib/, scripts/ and
+        // this file — its own declaration at app/globals.css:78). The
+        // `var(--border-a, 0.08)` fallback makes `.fnart-legacy` (which sets
+        // no `--border-a`) resolve exactly `hair`'s `.08`, while
+        // `.fnart-canon` sets `--border-a: 0.11` and a cream `--border-rgb`
+        // to resolve exactly `d9hair` — one hairline in the room, not a
+        // cream one and a white one. No `<alpha-value>` placeholder, so this
+        // key takes no slash modifier, same constraint as `theme-border-2`
+        // directly below.
+        'theme-border': 'rgb(var(--border-rgb) / var(--border-a, 0.08))',
         'theme-ground': 'rgb(var(--ground-rgb) / <alpha-value>)',
         'theme-panel': 'rgb(var(--panel-rgb) / <alpha-value>)',
         'theme-panel-2': 'rgb(var(--panel-2-rgb) / <alpha-value>)',

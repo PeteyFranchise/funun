@@ -32,17 +32,31 @@ function themeBridgeKeys(): string[] {
   return Object.keys(getConfiguredColors()).filter(key => key.startsWith('theme-'))
 }
 
+// 42.2-01 added `theme-border` (21st key): `rgb(var(--border-rgb) / var(--border-a, 0.08))`.
+// Compiled and checked directly (not reasoned about, per this file's own
+// rule): its nested `var(--border-a, 0.08)` fallback, with a comma inside
+// the colour value's own argument list, makes Tailwind 3.4.19 emit NO rule
+// at all for the `/50` slash variant, while the base utility still emits
+// fine. `theme-border-2` (fixed `/0.16`, no nested `var()` fallback) does
+// NOT share this failure — its `/50` selector emits (functionally a no-op,
+// since there is no `<alpha-value>` to substitute, but the selector is
+// present). `theme-border` is therefore a NAMED, verified exception to "every
+// bridge key emits both forms" — the same shape as the color-mix() must-fail
+// partner below, not an assumption.
+const KNOWN_NO_SLASH_VARIANT_KEYS = new Set(['theme-border'])
+
 describe('token contract bridge — every theme-* key emits both the base rule and the /NN variant', () => {
   it('non-vacuity: the bridge key list is read from the imported config object, not a text scan, and is above a floor', () => {
     const keys = themeBridgeKeys()
-    // 20 canonical roles get a bridge key in this wave (42.1-TOKEN-CONTRACT.md
-    // §1) — theme-border does not exist yet (D-8, §3). A regex that stops
-    // matching tailwind.config.ts's source text would still return a
-    // non-empty array here, because this reads the imported object.
-    expect(keys.length).toBe(20)
+    // 21 canonical roles get a bridge key as of 42.2-01 (20 from
+    // 42.1-TOKEN-CONTRACT.md §1, plus `theme-border`, D-8 §3's prior
+    // exclusion lifted by 42.2-01). A regex that stops matching
+    // tailwind.config.ts's source text would still return a non-empty array
+    // here, because this reads the imported object.
+    expect(keys.length).toBe(21)
   })
 
-  it('every bridge key compiles both its base utility and its /50 slash-opacity variant in one run', async () => {
+  it('every bridge key compiles its base utility, and every key except the named exception also compiles its /50 slash-opacity variant', async () => {
     const colors = getConfiguredColors()
     const keys = themeBridgeKeys()
     const entries = keys.map(key => ({ key, colorValue: colors[key] }))
@@ -55,7 +69,9 @@ describe('token contract bridge — every theme-* key emits both the base rule a
         continue
       }
       if (!result.baseEmits) failures.push(`${key}: base utility did not emit`)
-      if (!result.slashEmits) failures.push(`${key}: /50 slash-opacity variant did not emit`)
+      const expectSlash = !KNOWN_NO_SLASH_VARIANT_KEYS.has(key)
+      if (expectSlash && !result.slashEmits) failures.push(`${key}: /50 slash-opacity variant did not emit`)
+      if (!expectSlash && result.slashEmits) failures.push(`${key}: expected the named no-slash-variant exception to still fail, but it emitted — the exception list is stale`)
     }
     expect(failures).toEqual([])
   })
@@ -72,10 +88,15 @@ describe('token contract bridge — every theme-* key emits both the base rule a
     expect(probe.slashEmits).toBe(false)
     // and the must-succeed arms in the same compile still hold — this is
     // what makes the predicate a discriminator rather than a function that
-    // always answers "emits" or always answers "absent".
+    // always answers "emits" or always answers "absent". `theme-border` is
+    // the one named, verified exception (see above).
     for (const key of keys) {
       expect(table[key].baseEmits).toBe(true)
-      expect(table[key].slashEmits).toBe(true)
+      if (!KNOWN_NO_SLASH_VARIANT_KEYS.has(key)) {
+        expect(table[key].slashEmits).toBe(true)
+      } else {
+        expect(table[key].slashEmits).toBe(false)
+      }
     }
   })
 
@@ -108,7 +129,14 @@ describe('token contract bridge — every theme-* key emits both the base rule a
 })
 
 describe('42.1-TOKEN-CONTRACT.md bridge column matches tailwind.config.ts', () => {
-  it('every theme-* key in the config appears in the contract document, and the role count (20) matches', () => {
+  // 42.1-TOKEN-CONTRACT.md is Phase 42.1's own locked contract document —
+  // this plan (42.2-01) does not edit it. `theme-border` is a 42.2 addition
+  // the 42.1 document was written before and never claims to cover, so it
+  // is named and excluded here rather than silently making this assertion
+  // vacuous (the other 20 keys still must appear, individually).
+  const KEYS_NOT_IN_421_CONTRACT = new Set(['theme-border'])
+
+  it('every theme-* key the 42.1 contract document covers still appears in it, plus the one 42.2 addition it predates (named, not silently dropped)', () => {
     const fs = require('fs')
     const path = require('path')
     const contractPath = path.join(
@@ -117,8 +145,23 @@ describe('42.1-TOKEN-CONTRACT.md bridge column matches tailwind.config.ts', () =
     )
     const contract = fs.readFileSync(contractPath, 'utf8') as string
     const keys = themeBridgeKeys()
-    expect(keys.length).toBe(20)
-    const missing = keys.filter(key => !contract.includes(key))
+    expect(keys.length).toBe(21)
+    const coveredKeys = keys.filter(key => !KEYS_NOT_IN_421_CONTRACT.has(key))
+    expect(coveredKeys.length).toBe(20)
+    const missing = coveredKeys.filter(key => !contract.includes(key))
     expect(missing).toEqual([])
+    // the named exception really is absent from the locked document — if it
+    // ever appears there, the exclusion above is stale and must be removed.
+    // Not "absent from the document" — the 42.1 doc's own §5 names
+    // `theme-border` in prose ("does not exist yet, deliberately", :200) as
+    // the key D-8 left for a later wave. It is excluded from the per-key
+    // "appears in the contract" loop above because it is not one of the
+    // 20 roles THAT loop's contract table actually defines a bridge-column
+    // entry for — asserted directly against the table row, not a substring
+    // search that a prose mention would satisfy vacuously.
+    for (const key of KEYS_NOT_IN_421_CONTRACT) {
+      expect(keys).toContain(key)
+      expect(contract).not.toMatch(new RegExp(`\\| \`${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\` \\|`))
+    }
   })
 })

@@ -43,6 +43,7 @@
 import { FNBL_CSS } from '../../components/buyer/fnbl-theme'
 import { ADMIN_CONSOLE_CSS } from '../../components/admin/console-theme'
 import { SELP_CSS } from '../../components/selects-player/theme'
+import { ARTIST_PALETTE_CSS } from '../../components/artist/artist-theme'
 
 export type Classification = 'DECLARES' | 'CONSUMES' | 'ABSENT'
 
@@ -76,7 +77,14 @@ export const CANONICAL_TOKENS = [
 ] as const
 export type CanonicalToken = (typeof CANONICAL_TOKENS)[number]
 
+// 42.2-01: two artist palette policies added (5 -> 7) -- the highest-
+// consequence masking entry in this whole table, since each one masks all
+// eight of D-6's roles at the shell boundary. This list is independent of
+// `lib/tailwind-guard/route-policies.ts`'s own `POLICY_NAMES` (a different
+// list, the jsdom probe set) -- do not conflate the two.
 export const POLICY_NAMES = [
+  'artist-shell-legacy',
+  'room-content-canon',
   'buyer-light-base',
   'buyer-dark-override',
   'admin-dark-base',
@@ -167,6 +175,8 @@ export type PolicyBlocks = Record<PolicyName, string>
  */
 export function extractPolicyBlocks(): PolicyBlocks {
   return {
+    'artist-shell-legacy': extractRuleBody(ARTIST_PALETTE_CSS, /\.fnart-legacy/),
+    'room-content-canon': extractRuleBody(ARTIST_PALETTE_CSS, /\.fnart-canon/),
     'buyer-light-base': extractRuleBody(FNBL_CSS, /\.fnbl/),
     'buyer-dark-override': extractRuleBody(FNBL_CSS, /\.fnbl\[data-theme="dark"\]/),
     'admin-dark-base': extractRuleBody(ADMIN_CONSOLE_CSS, /\.fncon/),

@@ -2,148 +2,190 @@
   "border": {
     "admin-dark-base": "DECLARES",
     "admin-light-override": "DECLARES",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "CONSUMES",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "DECLARES"
   },
   "border-2": {
     "admin-dark-base": "DECLARES",
     "admin-light-override": "DECLARES",
+    "artist-shell-legacy": "DECLARES",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "DECLARES",
     "selp-dark": "ABSENT"
   },
   "danger-bg": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "danger-fg": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "danger-line": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "doing": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "earnings": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "ground": {
     "admin-dark-base": "DECLARES",
     "admin-light-override": "DECLARES",
+    "artist-shell-legacy": "DECLARES",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "DECLARES",
     "selp-dark": "DECLARES"
   },
   "ink": {
     "admin-dark-base": "DECLARES",
     "admin-light-override": "DECLARES",
+    "artist-shell-legacy": "DECLARES",
     "buyer-dark-override": "DECLARES",
     "buyer-light-base": "DECLARES",
+    "room-content-canon": "DECLARES",
     "selp-dark": "DECLARES"
   },
   "ink-2": {
     "admin-dark-base": "DECLARES",
     "admin-light-override": "DECLARES",
+    "artist-shell-legacy": "DECLARES",
     "buyer-dark-override": "DECLARES",
     "buyer-light-base": "DECLARES",
+    "room-content-canon": "DECLARES",
     "selp-dark": "ABSENT"
   },
   "ink-3": {
     "admin-dark-base": "DECLARES",
     "admin-light-override": "DECLARES",
+    "artist-shell-legacy": "DECLARES",
     "buyer-dark-override": "DECLARES",
     "buyer-light-base": "DECLARES",
+    "room-content-canon": "DECLARES",
     "selp-dark": "ABSENT"
   },
   "panel": {
     "admin-dark-base": "DECLARES",
     "admin-light-override": "DECLARES",
+    "artist-shell-legacy": "DECLARES",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "DECLARES",
     "selp-dark": "DECLARES"
   },
   "panel-2": {
     "admin-dark-base": "DECLARES",
     "admin-light-override": "DECLARES",
+    "artist-shell-legacy": "DECLARES",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "DECLARES",
     "selp-dark": "ABSENT"
   },
   "people": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "success-bg": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "success-fg": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "success-line": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "warning-bg": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "warning-fg": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "warning-line": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   },
   "wave-unplayed": {
     "admin-dark-base": "ABSENT",
     "admin-light-override": "ABSENT",
+    "artist-shell-legacy": "ABSENT",
     "buyer-dark-override": "ABSENT",
     "buyer-light-base": "ABSENT",
+    "room-content-canon": "ABSENT",
     "selp-dark": "ABSENT"
   }
 }

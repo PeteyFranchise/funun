@@ -35,7 +35,7 @@ describe('token scope table — computed against the baseline', () => {
     expect(computedSorted).toEqual(baseline)
   })
 
-  it('non-vacuity: the table is not uniform — all three classifications appear, the token count matches the contract document\'s role count (21: 20 new roles + border), and the policy count is five (42.1-06: room-dark/room-light dropped — D-8 deleted the policy itself, not merely a cell in it)', () => {
+  it('non-vacuity: all three classifications appear, the token count matches the contract document\'s role count (21: 20 new roles + border), and every registered policy has a real, non-empty extracted block (42.2-01, W-3: the title no longer states a policy count, because the assertions below carry it)', () => {
     const seen = new Set<Classification>()
     for (const token of CANONICAL_TOKENS) {
       for (const policy of POLICY_NAMES) {
@@ -44,7 +44,37 @@ describe('token scope table — computed against the baseline', () => {
     }
     expect(seen).toEqual(new Set<Classification>(['DECLARES', 'CONSUMES', 'ABSENT']))
     expect(CANONICAL_TOKENS.length).toBe(21)
-    expect(POLICY_NAMES.length).toBe(5)
+
+    // The real non-vacuity arms (42.2-01, W-9's correction): neither can be
+    // satisfied by a list whose length equals its own length.
+    // 1. Key-set equality across the two independently-maintained lists.
+    //    extractPolicyBlocks() returns a hand-written object literal, keyed
+    //    separately from POLICY_NAMES -- add a policy to POLICY_NAMES and
+    //    forget extractPolicyBlocks, and blocks[policy] is undefined, which
+    //    classifyToken would read as a uniformly ABSENT column rather than
+    //    failing loudly.
+    expect(Object.keys(blocks).sort()).toEqual([...POLICY_NAMES].sort())
+
+    // 2. Every extracted block body is real: non-empty, and contains at
+    //    least one custom-property declaration. A selector regex matching
+    //    nothing returns '' and would produce a fully-ABSENT column that
+    //    looks like a finding rather than a parser failure.
+    for (const policy of POLICY_NAMES) {
+      const body = blocks[policy]
+      expect(typeof body).toBe('string')
+      expect(body.trim().length).toBeGreaterThan(0)
+      expect(body).toMatch(/--[a-z0-9-]+\s*:/)
+    }
+  })
+
+  it('must-fail partner: key-set equality can fail — a POLICY_NAMES entry with no matching extracted block is detected, not silently read as ABSENT', () => {
+    const driftedPolicyNames = [...POLICY_NAMES, 'a-policy-nobody-extracts'] as unknown as typeof POLICY_NAMES
+    expect(() => expect(Object.keys(blocks).sort()).toEqual([...driftedPolicyNames].sort())).toThrow()
+  })
+
+  it('must-fail partner: a selector matching nothing (empty block body) fails the non-empty assertion rather than passing as a quiet ABSENT column', () => {
+    const emptyBody = ''
+    expect(() => expect(emptyBody.trim().length).toBeGreaterThan(0)).toThrow()
   })
 
   it('the known masking case is detected: the admin base policy DECLARES the hairline token', () => {

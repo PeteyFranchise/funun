@@ -27,8 +27,23 @@
 import type { DOMWindow } from 'jsdom'
 import { FNBL_CSS } from '../../components/buyer/fnbl-theme'
 import { ADMIN_CONSOLE_CSS } from '../../components/admin/console-theme'
+import { ARTIST_PALETTE_CSS } from '../../components/artist/artist-theme'
 
-export const POLICY_NAMES = ['artist-dark', 'buyer-light', 'buyer-dark', 'admin-dark', 'admin-light'] as const
+// 42.2-01: two artist palette policies added (5 -> 7). `ARTIST_PALETTE_CSS`
+// is IMPORTED from the real theme module, never retyped, same discipline as
+// FNBL_CSS and ADMIN_CONSOLE_CSS above. `artist-dark` is left exactly as it
+// was -- "document root, no wrapper at all" -- which stays true for the
+// curator portal and the auth routes; Group H in
+// scripts/verify-token-contract.ts depends on that remaining true.
+export const POLICY_NAMES = [
+  'artist-dark',
+  'artist-shell-legacy',
+  'room-content-canon',
+  'buyer-light',
+  'buyer-dark',
+  'admin-dark',
+  'admin-light',
+] as const
 export type PolicyName = (typeof POLICY_NAMES)[number]
 
 export type PolicyDef = {
@@ -43,6 +58,22 @@ export type PolicyDef = {
 
 export const POLICIES: Record<PolicyName, PolicyDef> = {
   'artist-dark': { name: 'artist-dark', extraCss: null, wrapperClass: null, themeAttr: null },
+  // 42.2-01: the Writer's Room's two artist palette policies. Neither is
+  // applied anywhere yet (this plan is Wave 0 of the ruling -- "define the
+  // mechanism... do not apply"); registering them here only makes them
+  // provable against the real compiled stylesheet.
+  'artist-shell-legacy': {
+    name: 'artist-shell-legacy',
+    extraCss: ARTIST_PALETTE_CSS,
+    wrapperClass: 'fnart-legacy',
+    themeAttr: null,
+  },
+  'room-content-canon': {
+    name: 'room-content-canon',
+    extraCss: ARTIST_PALETTE_CSS,
+    wrapperClass: 'fnart-canon',
+    themeAttr: null,
+  },
   'buyer-light': {
     name: 'buyer-light',
     extraCss: FNBL_CSS,
