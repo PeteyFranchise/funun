@@ -71,8 +71,6 @@ describe('.fnart-legacy — D-6\'s eight roles, each derived from the imported t
     ['ink-3', 'ink-3-rgb'],
     ['border', 'border-rgb'],
     ['border-2', 'border-2-rgb'],
-    ['doing', 'doing-rgb'],
-    ['people', 'people-rgb'],
   ]
 
   it.each(ROLE_CHANNELS)('%s: the declared --%s triplet equals the derived value from tailwind.config.ts', (role, cssVar) => {
@@ -81,19 +79,20 @@ describe('.fnart-legacy — D-6\'s eight roles, each derived from the imported t
     expect(m![1]).toBe(derived[role].rgb)
   })
 
-  it('declares both the channel and the whole-colour form for every D-6 role except border (fifteen declarations: 8 channels + 7 whole colours), plus the two accent channels from O-1', () => {
+  it('declares both the channel and the whole-colour form for every D-6 role except border (eight declarations: 8 channels, no accent channels)', () => {
     const channelCount = (legacyBody.match(/--[a-z0-9-]+-rgb:/g) ?? []).length
     // 8 D-6 roles (ground, panel, panel-2, ink, ink-2, ink-3, border,
-    // border-2) + 2 O-1 accent channels (doing, people) = 10.
-    expect(channelCount).toBe(10)
+    // border-2). No accent channel: the earlier brandindigo mapping
+    // inverted O-1's direction (see artist-theme.ts's header) and was
+    // removed, so doing/people fall through to :root under both policies.
+    expect(channelCount).toBe(8)
     for (const whole of ['ground', 'panel', 'panel-2', 'ink', 'ink-2', 'ink-3', 'border-2']) {
       expect(legacyBody).toMatch(new RegExp(`--${whole}:rgb\\(var\\(--${whole}-rgb\\)`))
     }
     expect(legacyBody).not.toMatch(/--border:rgb/)
-    // the accent roles declare ONLY the channel — nothing under this policy
-    // reads a derived whole --doing/--people (see the module header)
-    expect(legacyBody).not.toMatch(/--doing:rgb/)
-    expect(legacyBody).not.toMatch(/--people:rgb/)
+    // no accent role is declared at all — not even the channel
+    expect(legacyBody).not.toMatch(/--doing-rgb:/)
+    expect(legacyBody).not.toMatch(/--people-rgb:/)
   })
 
   it('must-fail partner: a deliberately altered legacy triplet is reported as NOT matching its cited source, naming the role and both values', () => {
@@ -187,8 +186,17 @@ describe('app/globals.css — decide-now (D-7, 42.2-01 Task 3): only the second 
   // LEGACY_ROOT_BLOCK comparator) is untouched. Parses `git diff`'s own
   // hunk headers rather than asserting a plausibility string, so a stray
   // edit anywhere else in the file is caught by line number, not missed.
-  it('decide-now: every git-diff hunk against app/globals.css starts after line 26 (the first :root rule\'s closing brace) — the first :root rule is untouched by this plan', () => {
-    const diff = execSync('git diff --unified=0 -- app/globals.css', { cwd: ROOT }).toString()
+  //
+  // CORRECTED 2026-12-14: this originally diffed against the WORKING TREE,
+  // which was only non-empty while 42.2-01 Task 3's commit (de87d2c8) was
+  // mid-flight. Once that commit landed, the working-tree diff against
+  // app/globals.css is permanently empty and this check can never pass
+  // again -- a transient fact asserted as if durable. Diffing against
+  // de87d2c8's PARENT instead asserts the durable fact this check actually
+  // means: D-7's edit changed only the second :root rule, and that edit is
+  // the one in history, not whatever happens to be uncommitted right now.
+  it('decide-now: every git-diff hunk against app/globals.css (measured from before D-7\'s commit de87d2c8 to HEAD) starts after line 26 (the first :root rule\'s closing brace) — the first :root rule is untouched by this plan', () => {
+    const diff = execSync('git diff --unified=0 de87d2c8^ HEAD -- app/globals.css', { cwd: ROOT }).toString()
     const hunkHeaders = [...diff.matchAll(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/gm)]
     // Non-vacuity: this branch MUST have a real, non-empty diff to assert
     // over -- an empty diff here would mean D-7's edit never landed.

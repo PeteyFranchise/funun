@@ -314,7 +314,7 @@ async function main() {
   console.log('\n── Group F: the d9 census, resolved through the real post-edit cascade (42.1-03) ──')
 
   const { enumerateD9Classes, syntheticRawHtmlFor } = await import('../lib/tailwind-guard/d9-census')
-  const { resolveCensusColours, tuplesEqual, extractColourExpression } = await import(
+  const { resolveCensusColours, tuplesEqual, extractColourExpression, parseColourTuple } = await import(
     '../lib/tailwind-guard/d9-colour-resolve'
   )
   const realTailwindConfig = (await import('../tailwind.config')).default
@@ -1039,47 +1039,203 @@ async function main() {
     )
   })
 
-  // doing/people declare ONLY the `-rgb` channel (per the module's header:
-  // nothing under this policy reads the derived whole colour). So the
-  // probe is the TAILWIND UTILITY that actually reads that channel
-  // (`theme-doing`/`theme-people`, `rgb(var(--x-rgb) / <alpha-value>)`),
-  // not a raw `var(--doing)` consumer — a raw probe would read ROOT's own
-  // d9-mapped `--doing`/`--people` (orange/blue), which is a true but
-  // irrelevant fact about a property this policy never declares.
-  const ACCENT_SYNTHETIC_HTML = syntheticRawHtmlFor([{ className: 'bg-theme-doing' }, { className: 'bg-theme-people' }])
-  const accentSyntheticConfig = { ...(realTailwindConfig as object), content: [{ raw: ACCENT_SYNTHETIC_HTML, extension: 'html' }] }
-  const accentCompiledCss = await compileStylesheet(globalsCssSource, accentSyntheticConfig as never, 'verify-token-contract: Group J accent compile')
+  // RETIRED 2026-12-14: Group J previously declared `doing`/`people` accent
+  // channels as brandindigo in `.fnart-legacy` (O-1) and asserted both
+  // resolved to the brandindigo tuple. That inverted O-1's direction (see
+  // `components/artist/artist-theme.ts`'s header) and has been removed along
+  // with the accent-only synthetic compile it required. No accent or status
+  // role is declared by either policy; both fall through to `:root`.
 
-  function accentDocFor(extraCss: string): { css: string; markup: string } {
-    const css = accentCompiledCss + '\n' + extraCss
-    const markup = '<div class="fnart-legacy"><div id="doing-probe" class="bg-theme-doing"></div><div id="people-probe" class="bg-theme-people"></div></div>'
-    return { css, markup }
+  console.log('\n── Group J2: the APPLIED arms (42.2-02, Wave 1) — the mechanism, run against the real nesting ──')
+  // Group J above proves the MECHANISM: the two policies, resolved against
+  // the real compiled stylesheet, in isolation. This section proves the
+  // APPLICATION: `.fnart-legacy` is now really on
+  // `app/(artist)/layout.tsx:138` and `.fnart-canon` is now really on
+  // `app/(artist)/vault/works/[workId]/page.tsx:998` (Task 1), nested the
+  // way the real DOM nests them. "The policy declares the right values" and
+  // "the applied policy produces the right colours in the real nesting" are
+  // two different claims; only the first one is cheap.
+
+  const { censusSearchSpace, stripVariants, PREFIX_GROUP, VARIANT_CHAIN, MODIFIER_GROUP } = await import(
+    '../lib/tailwind-guard/d9-census'
+  )
+
+  /** Resolves ONE class's declared colour expression (lifted verbatim from
+   * `compiledCss`, same technique as `resolveCensusColours`) against a
+   * document where the probe sits `.fnart-legacy` > `.fnart-canon` — the
+   * real nesting Task 1 produced, not the document root Group F resolves
+   * against. Returns `null` if the class has no rule in `compiledCss` at
+   * all (never silently coerced into a false "pass"). */
+  function resolveClassUnderAppliedRoom(compiledCss: string, cascadeCss: string, className: string): string | null {
+    const expression = extractColourExpression(compiledCss, className)
+    if (expression === null) return null
+    const wrapperCss = `${cascadeCss}\n.room-applied-probe-wrapper{background-color: ${expression};}`
+    const window = createStyleDocument(
+      wrapperCss,
+      '<div class="fnart-legacy"><div class="fnart-canon"><div class="room-applied-probe-wrapper" id="room-applied-probe"></div></div></div>'
+    )
+    const raw = computedProperty(window, '#room-applied-probe', 'backgroundColor')
+    return normalizeColor(raw)
   }
 
-  await check('O-1: both doing and people resolve to the same brandindigo-derived tuple under .fnart-legacy (129, 140, 248) — both accents are needed, verified by import specifier, per the ruling', () => {
-    const { css, markup } = accentDocFor(ARTIST_PALETTE_CSS)
-    const window = createStyleDocument(css, markup)
-    const doing = computedProperty(window, '#doing-probe', 'backgroundColor')
-    const people = computedProperty(window, '#people-probe', 'backgroundColor')
-    assert.strictEqual(doing, 'rgb(129, 140, 248)', `doing: expected rgb(129, 140, 248), got ${doing}`)
-    assert.strictEqual(people, 'rgb(129, 140, 248)', `people: expected rgb(129, 140, 248), got ${people}`)
+  const roomAppliedCascadeCss = postEditSyntheticCss + '\n' + ARTIST_PALETTE_CSS
+
+  // The theme-* half of the room-unchanged arm's population. `d9-census.ts`
+  // only enumerates the seven `d9*` token names (Group F already covers
+  // those via the shared `census`/`classNames` built above); the Tailwind
+  // `theme-*` bridge keys are a DISTINCT, separately-named population this
+  // plan's `<d7_branch_note>` requires covering too. Token NAMES are read
+  // from the real `tailwind.config.ts` colours object (every key beginning
+  // `theme-`) rather than hand-listed, and the SEARCH itself reuses
+  // `d9-census.ts`'s own exported `PREFIX_GROUP`/`VARIANT_CHAIN`/
+  // `MODIFIER_GROUP` pieces rather than a hand-written matcher — the same
+  // "never a hand-written class list" discipline the plan names by name.
+  function themeTokenSuffixes(): string[] {
+    const colors = (realTailwindConfig.theme?.extend?.colors ?? {}) as Record<string, string>
+    return Object.keys(colors)
+      .filter(k => k.startsWith('theme-'))
+      .map(k => k.slice('theme-'.length))
+  }
+
+  function escapeRegExp(s: string): string {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  }
+
+  function enumerateThemeClasses(): Array<{ className: string; files: string[] }> {
+    const suffixes = themeTokenSuffixes()
+    assert.ok(suffixes.length > 0, 'sanity: the real tailwind.config.ts must declare at least one theme-* key')
+    const alternation = [...suffixes].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|')
+    const regexStr = `(?<![\\w:-])${VARIANT_CHAIN}${PREFIX_GROUP}-theme-(?:${alternation})${MODIFIER_GROUP}(?![\\w])`
+    const regex = new RegExp(regexStr, 'g')
+    const byClass = new Map<string, Set<string>>()
+    for (const file of censusSearchSpace()) {
+      const content = readFileSync(file, 'utf8')
+      const re = new RegExp(regex.source, regex.flags)
+      let m: RegExpExecArray | null
+      while ((m = re.exec(content)) !== null) {
+        const bare = stripVariants(m[0])
+        if (!byClass.has(bare)) byClass.set(bare, new Set())
+        byClass.get(bare)!.add(path.relative(process.cwd(), file))
+      }
+    }
+    return [...byClass.entries()]
+      .map(([className, files]) => ({ className, files: [...files].sort() }))
+      .sort((a, b) => a.className.localeCompare(b.className))
+  }
+
+  const themeCensus = enumerateThemeClasses()
+  const themeClassNames = themeCensus.map(e => e.className)
+  const themeSyntheticCss = await compileStylesheet(
+    globalsCssSource,
+    syntheticConfigFor(realTailwindConfig, themeClassNames) as never,
+    'verify-token-contract: Group J2 theme-* synthetic compile'
+  )
+
+  await check('non-vacuity: the room-unchanged enumeration (d9 census + theme-* census) found a realistic population, and every probe resolved to a parseable colour', () => {
+    assert.ok(census.length >= 40, `d9 census of ${census.length} is implausibly small`)
+    assert.ok(themeCensus.length >= 1, 'the theme-* census must find at least one real usage (bg-theme-wave-unplayed)')
+    for (const className of classNames) {
+      const resolved = resolveClassUnderAppliedRoom(postEditSyntheticCss, roomAppliedCascadeCss, className)
+      assert.ok(resolved && resolved.length > 0, `${className}: resolved to an empty or null value under the applied room`)
+    }
+    for (const className of themeClassNames) {
+      const resolved = resolveClassUnderAppliedRoom(themeSyntheticCss, themeSyntheticCss + '\n' + ARTIST_PALETTE_CSS, className)
+      assert.ok(resolved && resolved.length > 0, `${className}: resolved to an empty or null value under the applied room`)
+    }
   })
 
-  await check('must-fail partner: moving .fnart-legacy\'s --people-rgb away from --doing-rgb\'s value is detected -- the "both equal 129 140 248" assertion can fail', () => {
-    const legacyBlock = extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-legacy/)
-    const mutatedBlock = legacyBlock.replace('--people-rgb:129 140 248;', '--people-rgb:1 2 3;')
-    assert.notStrictEqual(mutatedBlock, legacyBlock, 'sanity: the mutation must actually change the block')
-    const mutatedCss = ARTIST_PALETTE_CSS.replace(legacyBlock, mutatedBlock)
-    const { css, markup } = accentDocFor(mutatedCss)
-    const window = createStyleDocument(css, markup)
-    const doing = computedProperty(window, '#doing-probe', 'backgroundColor')
-    const people = computedProperty(window, '#people-probe', 'backgroundColor')
-    assert.strictEqual(doing, 'rgb(129, 140, 248)')
-    assert.throws(
-      () => assert.strictEqual(people, 'rgb(129, 140, 248)'),
-      assert.AssertionError,
-      `must be able to detect the drift: doing=${doing} people=${people}`
+  await check('the room-unchanged arm (baseline-keyed, not enumeration-keyed): every d9 census class with a committed baseline entry resolves, nested .fnart-legacy > .fnart-canon the real way, to that SAME baseline tuple', () => {
+    const mismatches: string[] = []
+    for (const className of classNames) {
+      const base = baselineByClass.get(className)
+      if (!base) continue // the unmatched-report check below is the one that asserts on this population
+      const resolved = resolveClassUnderAppliedRoom(postEditSyntheticCss, roomAppliedCascadeCss, className)
+      const tuple = resolved ? parseColourTuple(resolved) : null
+      if (!tuplesEqual(tuple, base.tuple)) {
+        mismatches.push(`${className}: baseline=${JSON.stringify(base.tuple)} applied=${resolved}`)
+      }
+    }
+    assert.deepStrictEqual(mismatches, [], 'every baseline-covered class must resolve, under the real applied nesting, to its committed pre-change tuple')
+  })
+
+  await check('the enumeration vs. baseline gap, named: the ONLY enumerated d9/theme-* classes with no baseline entry are the three theme-wave-unplayed sites — a silent skip here would report green over exactly the classes Plan 03 is about to create', () => {
+    const unmatchedD9 = classNames.filter(c => !baselineByClass.has(c))
+    assert.deepStrictEqual(unmatchedD9, [], 'every d9 census class is expected to have a baseline entry (42.1-03 generated the baseline from this exact census)')
+    assert.deepStrictEqual(themeClassNames, ['bg-theme-wave-unplayed'], 'the only theme-* class in the room today must be bg-theme-wave-unplayed — any other name is a NEW surface this check must not silently pass over')
+    const waveUnplayed = themeCensus.find(e => e.className === 'bg-theme-wave-unplayed')
+    assert.ok(waveUnplayed, 'sanity: the enumerator must have found bg-theme-wave-unplayed at all')
+    assert.deepStrictEqual(
+      waveUnplayed!.files,
+      [
+        'components/catalogue/RoomStream.tsx',
+        'components/catalogue/TimedTrackPlayer.tsx',
+        'components/catalogue/VersionComparisonPanel.tsx',
+      ].sort(),
+      'bg-theme-wave-unplayed must be found at exactly the three cited call sites, by name'
     )
+  })
+
+  await check('must-fail partner: stripping panel\'s declaration out of .fnart-canon makes at least one room class\'s resolved tuple diverge from its baseline, and the comparator names the class and both tuples', () => {
+    const canonBlock = extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-canon/)
+    const strippedCanonBlock = canonBlock.replace('--panel-rgb:26 24 21;', '').replace('--panel:rgb(var(--panel-rgb) / 1);', '')
+    assert.notStrictEqual(strippedCanonBlock, canonBlock, 'sanity: the strip must actually remove panel\'s declarations')
+    const strippedCss = ARTIST_PALETTE_CSS.replace(canonBlock, strippedCanonBlock)
+    const strippedCascadeCss = postEditSyntheticCss + '\n' + strippedCss
+    // REPOINTED 2026-12-14: this arm stripped --panel-2-rgb, which NO census
+    // class reads. The census is the d9 bridge keys and they read ground,
+    // panel, ink, ink-2, doing and people only (tailwind.config.ts:98-104), so
+    // the arm was structurally vacuous and its own sanity assertion caught
+    // that, which is that assertion doing its job.
+    const candidateClasses = classNames.filter(c => {
+      const expr = extractColourExpression(postEditSyntheticCss, c)
+      return expr !== null && expr.includes('--panel-rgb')
+    })
+    assert.ok(candidateClasses.length > 0, 'sanity: at least one census class must read --panel-rgb for this must-fail arm to mean anything')
+    const mismatches: string[] = []
+    for (const className of candidateClasses) {
+      const base = baselineByClass.get(className)
+      if (!base) continue
+      const resolved = resolveClassUnderAppliedRoom(postEditSyntheticCss, strippedCascadeCss, className)
+      const tuple = resolved ? parseColourTuple(resolved) : null
+      if (!tuplesEqual(tuple, base.tuple)) {
+        mismatches.push(`${className}: baseline=${JSON.stringify(base.tuple)} applied=${resolved}`)
+      }
+    }
+    assert.ok(mismatches.length > 0, 'stripping --panel-2-rgb from .fnart-canon must move at least one room class away from its baseline')
+    assert.throws(() => assert.deepStrictEqual(mismatches, []), assert.AssertionError, `the room-unchanged assertion must be able to fail, naming: ${mismatches.join('; ')}`)
+  })
+
+  await check('must-fail partner: the unchanged-colour comparator (tuplesEqual) itself can report a difference when handed a deliberately shifted tuple, naming both tuples', () => {
+    const real = { r: 39, g: 36, b: 33, a: 1 }
+    const shifted = { r: 1, g: 2, b: 3, a: 1 }
+    assert.ok(!tuplesEqual(real, shifted), `tuplesEqual must be able to report these as different: ${JSON.stringify(real)} vs ${JSON.stringify(shifted)}`)
+  })
+
+  await check('the unported-side arm: the eight masked roles resolve to their legacy values inside .fnart-legacy ALONE (no .fnart-canon descendant) — standing for the 14 other Topbar routes and everything else under the shell', () => {
+    for (const role of WHOLE_COLOUR_ROLES) {
+      const css = artistCssFor('artist-shell-legacy')
+      const window = createStyleDocument(css, buildPolicyMarkup(policies['artist-shell-legacy'], [role]))
+      const computed = resolvePolicyProbe(window, css, policies['artist-shell-legacy'], role)
+      assert.strictEqual(computed, ARTIST_EXPECTED_LEGACY[role], `unported-side/${role}: expected ${ARTIST_EXPECTED_LEGACY[role]}, got ${computed}`)
+    }
+    // border (no whole-colour form) via its only reader, theme-border.
+    const { css, markup } = themeBorderDocFor('artist-shell-legacy')
+    const window = createStyleDocument(css, markup)
+    const computed = normalizeColor(computedProperty(window, '#theme-border-probe-artist-shell-legacy', 'backgroundColor'))
+    assert.strictEqual(computed, 'rgba(255, 255, 255, 0.08)', `unported-side/border: expected the legacy hairline, got ${computed}`)
+  })
+
+  await check('D-5\'s inheritance claim, resolved rather than reasoned about: a position:fixed descendant of .fnart-canon (nested inside .fnart-legacy, the real DOM shape) still resolves the canonical panel-2 value', () => {
+    const css = artistCssFor('room-content-canon')
+    const fixedMarkup = '<div class="fnart-legacy"><div class="fnart-canon"><div id="fixed-overlay-probe" style="position:fixed;background-color:var(--panel-2)"></div></div></div>'
+    const window = createStyleDocument(css, fixedMarkup)
+    const computed = normalizeColor(computedProperty(window, '#fixed-overlay-probe', 'backgroundColor'))
+    assert.strictEqual(computed, ARTIST_EXPECTED_CANON['panel-2'], `fixed-overlay probe: expected ${ARTIST_EXPECTED_CANON['panel-2']}, got ${computed}`)
+  })
+
+  await check('.d9-room has not reappeared under any name the real compiled stylesheet or the artist policy CSS would carry', () => {
+    assert.ok(!realCss.includes('.d9-room'), 'the real compiled stylesheet must not contain .d9-room')
+    assert.ok(!ARTIST_PALETTE_CSS.includes('.d9-room'), 'the artist policy CSS must not contain .d9-room')
   })
 
   console.log('\n── Informational: repository comments asserting jsdom\'s absence ──')
