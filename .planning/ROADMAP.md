@@ -3121,18 +3121,21 @@ Plans:
   read from jsdom's own engines range, the capability probe that catches a silent downgrade, the real
   compiled stylesheet, and D-9's sentinel demonstrated failing for the right reason. Writes no token
   and changes no colour.
+
 - [x] 42.1-02-PLAN.md — wave 1. Define the canonical contract: `.fncon`'s role vocabulary at `:root`
   as channel triplets plus derived whole colours, the namespaced `theme-*` Tailwind bridge with the
   legacy `ink` key frozen at black, and the per-token declare-versus-consume table across seven
   scoped policies. No consumers migrated, no rendered colour changed. **Wave 5 later reduced that
   table to five policies**, because D-8 deleted the room-wrapper policy itself rather than merely
   its effect on individual tokens. Seven is what wave 1 shipped; five is the current contract.
+
 - [x] 42.1-03-PLAN.md — wave 2. Point the seven d9 Tailwind colour keys at the canonical channel
   triplets, so `bg-d9sf` resolves through a variable instead of a literal hex. A committed
   pre-change colour baseline over the full d9 class census, then a paired proof that every colour is
   identical and every compiled expression changed. The `color-mix` hairline becomes parseable, so a
   slash modifier on it emits a rule for the first time. No colour value written, no key renamed, no
   root declaration repointed.
+
 - [x] 42.1-04-PLAN.md — wave 3. Finish D-9's proof: the provisional artist-light seam as a test
   fixture rather than a toggle, with its values recorded in a module that survives the cleanup
   chunk; five route policies — artist dark, buyer light, buyer dark, admin dark, admin light —
@@ -3142,6 +3145,7 @@ Plans:
   kept only as a discriminator. The people accent sits at a 1.002:1 ratio against pass green, so
   every production pairing of them must carry a non-colour cue. Touches no file under `app/` or
   `components/`.
+
 - [x] 42.1-05-PLAN.md — wave 4. The token inventory on the ruling's model: Source, Reachability and
   Compilation recorded as separate axes with Effectiveness derived, so a rendered component whose
   CSS is absent reads as a broken rendered consumer. Production-reachable and not emitted FAILS;
@@ -3149,6 +3153,7 @@ Plans:
   compiled-output guards, with the gate proved by two reconstructions of real defects from real
   files. Every historical count is reproducible from a committed named filter — no count enters an
   acceptance criterion.
+
 - [x] 42.1-06-PLAN.md — wave 5. Delete the dead d9 ownership per D-8: the room wrapper, both its
   rules, all eleven zero-consumer custom properties and the two zero-consumer radius keys. Pure
   subtraction, so the proof is the burden — the absence enumerator is shown returning non-empty for
@@ -3160,6 +3165,7 @@ Plans:
   relocated under a true name with drift and truncation must-fail partners. Closes the room's two
   scope questions in writing: the three unclaimed components stay for 42.2 under D-7, and the two
   shared components get a mechanism decision routed rather than a recolour.
+
 - [x] 42.1-07-PLAN.md — wave 6. D-11's waveform, the phase's one deliberate visible change. The
   unreached part of a waveform becomes a named role over the canonical ink step at the owner's
   decided alpha, with no new custom property because it would have zero consumers. **Four
@@ -3359,7 +3365,7 @@ Two enumerations again, symmetric difference committed and every difference clas
 — a previously reachable file disappearing without a recorded import-graph explanation
 is a failure, not a cleanup.
 
-Plans: **WRITTEN AND CHECKED.** Four plans, one per wave, at `26a1cd2d`; revised for four
+Plans: 2/4 plans executed
 plan-checker blockers at `eeb514e4`. Two of the checker's findings were refused with
 measurements and the refusals held (see `42.2-04-PLAN.md` and the revision commit).
 **Two owner decisions are open before execution** — the `theme-border-2` hue pairing
@@ -3367,15 +3373,18 @@ folded into D-7's checkpoint, and whether to accept the `app/profile-preview` co
 move. **O-1 (`brandindigo`) is still out with Codex**; it gates 9 of 54 in-surface
 usages and no wave blocks on it.
 
-- [ ] **42.2-01-PLAN.md** — wave 0. define the mechanism: legacy and warm artist policy values, one reusable
+- [x] **42.2-01-PLAN.md** — wave 0. define the mechanism: legacy and warm artist policy values, one reusable
   scope boundary, computed-style tests for both policies. Applies nothing.
-- [ ] **42.2-02-PLAN.md** — wave 1. apply **atomically**: legacy policy at the shared artist boundary and
+
+- [x] **42.2-02-PLAN.md** — wave 1. apply **atomically**: legacy policy at the shared artist boundary and
   warm policy at the room's content boundary in one change, preserving both the room's
   current computed colours and unported callers' current computed colours.
+
 - [ ] **42.2-03-PLAN.md** — wave 2. complete the room: port `CopyLyricMenu.tsx`, `MicroReactionBar.tsx`,
   `TakeMarkerExport.tsx`; convert `LearnWhy.tsx` and `CollaboratorPicker.tsx` to
   canonical theme consumers, proved under **both** policies, with no palette prop and
   **no caller edits**.
+
 - [ ] **42.2-04-PLAN.md** — wave 3. prove and close: the whole reachable-surface gate, computed and visual
   evidence, the committed named reachable set and zero-intersection result, the five
   mutation proofs, and a reusable handoff template for later clusters.
