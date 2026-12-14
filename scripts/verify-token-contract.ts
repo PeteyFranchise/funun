@@ -860,18 +860,12 @@ async function main() {
   const ARTIST_EXPECTED_CANON: Record<string, string> = {
     ground: 'rgb(14, 13, 11)',
     panel: 'rgb(26, 24, 21)',
-    'panel-2': 'rgb(22, 22, 24)', // D-7 pending: cool legacy-carry, unchanged from legacy today
+    'panel-2': 'rgb(39, 36, 33)', // D-7 DECIDED 2026-12-14 (decide-now): warm raised surface
     ink: 'rgb(236, 230, 218)',
     'ink-2': 'rgb(138, 130, 115)',
-    'ink-3': 'rgb(139, 139, 151)', // D-7 pending
-    'border-2': 'rgba(255, 255, 255, 0.16)', // D-7 pending
+    'ink-3': 'rgb(137, 129, 114)', // D-7 DECIDED: warm tertiary text, min 4.5:1 vs panel
+    'border-2': 'rgba(236, 230, 218, 0.16)', // D-7 DECIDED: cream emphasis boundary, paired with theme-border's cream .11
   }
-  // The roles D-7 has not yet decided resolve identically under both
-  // policies TODAY — that is not a bug in this group, it is the measured
-  // state `<cascade_mechanics>` and D-7's own context describe. Named here
-  // so the paired-inequality check below does not assert a false
-  // inequality for them.
-  const D7_PENDING_ROLES = new Set(['panel-2', 'ink-3', 'border-2'])
 
   function sanityCheckArtistExpectedAgainstDerivation() {
     for (const role of ['ground', 'panel', 'panel-2', 'ink', 'ink-2', 'ink-3']) {
@@ -929,22 +923,19 @@ async function main() {
     }
   })
 
-  await check('paired inequality: every role whose legacy and canonical values genuinely differ today resolves to two different tuples — AND the comparator itself can report two identical tuples as equal (the partner that makes the inequality meaningful, D-9: two wrong colours still differ)', () => {
-    const changingRoles = WHOLE_COLOUR_ROLES.filter(r => !D7_PENDING_ROLES.has(r))
-    assert.ok(changingRoles.length > 0, 'sanity: at least one role must be expected to change')
-    for (const role of changingRoles) {
+  await check('paired inequality: every role whose legacy and canonical values genuinely differ resolves to two different tuples — AND the comparator itself can report two identical tuples as equal (the partner that makes the inequality meaningful, D-9: two wrong colours still differ). D-7 DECIDED 2026-12-14: panel-2/ink-3/border-2 now differ too, same as the other four roles', () => {
+    assert.strictEqual(WHOLE_COLOUR_ROLES.length, 7, 'sanity: all seven roles are expected to differ post-D-7')
+    for (const role of WHOLE_COLOUR_ROLES) {
       assert.notStrictEqual(ARTIST_EXPECTED_LEGACY[role], ARTIST_EXPECTED_CANON[role], `${role} was expected to differ between legacy and canon`)
     }
-    // the D-7-pending roles are the control: today they do NOT differ, and
-    // asserting inequality for them must itself fail -- proving the
-    // comparator is not vacuously "always true".
-    for (const role of D7_PENDING_ROLES) {
-      assert.throws(
-        () => assert.notStrictEqual(ARTIST_EXPECTED_LEGACY[role], ARTIST_EXPECTED_CANON[role]),
-        assert.AssertionError,
-        `${role} must resolve identically under both policies today (D-7 undecided) -- the inequality assertion must be able to fail`
-      )
-    }
+    // must-fail partner: the comparator itself can detect two identical
+    // tuples as NOT differing -- proving the inequality assertion above
+    // isn't vacuously true for any input.
+    assert.throws(
+      () => assert.notStrictEqual('rgb(1, 2, 3)', 'rgb(1, 2, 3)'),
+      assert.AssertionError,
+      'notStrictEqual must be able to fail when the two values are identical'
+    )
   })
 
   await check('must-fail partner: a misspelled wrapper class reports UNRESOLVED rather than falling through to root\'s canonical value', () => {

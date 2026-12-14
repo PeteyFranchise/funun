@@ -175,12 +175,48 @@ describe('D-8: the only compiled delta is the removal of one rule', () => {
     expect(liveGlobalsCss).not.toContain('.d9-room')
   })
 
-  it('exactly one rule is removed, it is the dormant .d9-room.light rule, and nothing else differs', () => {
+  // 42.2-01 Task 3 (D-7, DECIDED 2026-12-14): a second, intentional delta
+  // now exists between this frozen fixture and today's live globals.css —
+  // the second :root rule's panel-2/ink-3/border-2 channel triplets moved
+  // from their 42.1 legacy-carry values to D-7's decided warm values
+  // (CODEX-RESPONSE-261214-d7-warm-steps.md). Because postcss's rule
+  // signature is the WHOLE rule text, that one-role-triplet-level change
+  // surfaces here as "the entire second :root rule's signature changed" —
+  // one removed (the old text), one added (the new text), alongside the
+  // pre-existing, unrelated .d9-room.light removal. Named explicitly
+  // rather than loosening the assertion to "something changed": a widening
+  // match here would stop catching a THIRD, unexpected rule-level drift.
+  it('exactly two rules differ from the frozen fixture — the dormant .d9-room.light removal (42.1-06, D-8) and the second :root rule\'s D-7 value update (42.2-01) — and nothing else', () => {
     const diff = diffCompiledRules(beforeCss, afterCss)
-    expect(diff.added).toEqual([])
-    expect(diff.removed).toHaveLength(1)
-    expect(diff.removed[0]).toContain('.d9-room.light')
-    expect(diff.removed[0]).toContain('--d9-bg: #f6f4f0')
+    expect(diff.removed).toHaveLength(2)
+    expect(diff.added).toHaveLength(1)
+
+    const d9RoomLightRemoval = diff.removed.find(r => r.includes('.d9-room.light'))
+    expect(d9RoomLightRemoval).toBeDefined()
+    expect(d9RoomLightRemoval).toContain('--d9-bg: #f6f4f0')
+
+    const oldSecondRoot = diff.removed.find(r => r !== d9RoomLightRemoval)
+    expect(oldSecondRoot).toBeDefined()
+    expect(oldSecondRoot).toContain(':root')
+    // the OLD (pre-D-7) legacy-carry values, confirming the removed
+    // signature is genuinely the stale one, not a false match
+    expect(oldSecondRoot).toContain('--panel-2-rgb: 22 22 24')
+    expect(oldSecondRoot).toContain('--ink-3-rgb: 139 139 151')
+    expect(oldSecondRoot).toContain('--border-2-rgb: 255 255 255')
+
+    const newSecondRoot = diff.added[0]
+    expect(newSecondRoot).toContain(':root')
+    // the NEW (D-7 decided) values, confirming the added signature is the
+    // live one, not a coincidental re-match of the old text
+    expect(newSecondRoot).toContain('--panel-2-rgb: 39 36 33')
+    expect(newSecondRoot).toContain('--ink-3-rgb: 137 129 114')
+    expect(newSecondRoot).toContain('--border-2-rgb: 236 230 218')
+  })
+
+  it('must-fail partner: a third, unaccounted-for rule-level change would push removed/added past the two expected entries, and the length assertions above would catch it', () => {
+    const syntheticBefore = beforeCss + '\n.synthetic-before-only { color: red; }'
+    const diff = diffCompiledRules(syntheticBefore, afterCss)
+    expect(diff.removed.length).toBeGreaterThan(2)
   })
 
   it('the dark .d9-room rule contributes NOTHING to the delta -- it was already absent from the compiled output before this plan, confirming the one removed rule is the light half, not the dark half', () => {

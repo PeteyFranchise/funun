@@ -143,7 +143,7 @@ describe('.fnart-canon — restores the canonical contract, parsed from app/glob
   })
 
   it('must-fail partner: a canonical triplet edited away from globals.css is reported as a divergence, naming the role', () => {
-    const mutatedBody = canonBody.replace('--ink-3-rgb:139 139 151;', '--ink-3-rgb:9 9 9;')
+    const mutatedBody = canonBody.replace('--ink-3-rgb:137 129 114;', '--ink-3-rgb:9 9 9;')
     expect(mutatedBody).not.toBe(canonBody)
     const m = mutatedBody.match(/--ink-3-rgb:([^;]+);/)
     expect(m![1]).not.toBe(canonicalChannelFromGlobals('ink-3-rgb'))
@@ -159,7 +159,7 @@ describe('.fnart-canon — restores the canonical contract, parsed from app/glob
   })
 })
 
-describe('app/globals.css is unmodified by this plan', () => {
+describe('app/globals.css — decide-now (D-7, 42.2-01 Task 3): only the second :root rule\'s three sourceless-role declarations change', () => {
   const globalsCss = readFileSync(path.join(ROOT, 'app/globals.css'), 'utf8')
 
   it('the first :root rule still carries its frozen hairline declarations verbatim', () => {
@@ -168,14 +168,42 @@ describe('app/globals.css is unmodified by this plan', () => {
     expect(globalsCss).toContain('--bg: #000000;')
   })
 
-  it('the second :root rule\'s derived whole-colour declarations (:98-104) are unedited', () => {
+  it('the second :root rule\'s derived whole-colour declarations (:98-104) are unedited (the formulas, not the underlying -rgb values, are what this asserts)', () => {
     expect(globalsCss).toContain('--ground: rgb(var(--ground-rgb) / 1);')
     expect(globalsCss).toContain('--border-2: rgb(var(--border-2-rgb) / 0.16);')
   })
 
-  it('git reports no diff for app/globals.css', () => {
-    const diff = execSync('git diff -- app/globals.css', { cwd: ROOT }).toString()
-    expect(diff.trim()).toBe('')
+  it('carries D-7\'s three decided channel triplets, exactly', () => {
+    expect(globalsCss).toContain('--panel-2-rgb: 39 36 33;')
+    expect(globalsCss).toContain('--ink-3-rgb: 137 129 114;')
+    expect(globalsCss).toContain('--border-2-rgb: 236 230 218;')
+  })
+
+  // The plan's own <option_gates>: decide-now SUSPENDS the unconditional
+  // "git diff is empty" assertion and REPLACES it with this narrower pair
+  // — the diff touches only the second :root rule's sourceless-role
+  // declarations (and their doc comment), and the first :root rule
+  // (lines 8-26, frozen by __tests__/palette-single-source.test.ts's own
+  // LEGACY_ROOT_BLOCK comparator) is untouched. Parses `git diff`'s own
+  // hunk headers rather than asserting a plausibility string, so a stray
+  // edit anywhere else in the file is caught by line number, not missed.
+  it('decide-now: every git-diff hunk against app/globals.css starts after line 26 (the first :root rule\'s closing brace) — the first :root rule is untouched by this plan', () => {
+    const diff = execSync('git diff --unified=0 -- app/globals.css', { cwd: ROOT }).toString()
+    const hunkHeaders = [...diff.matchAll(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/gm)]
+    // Non-vacuity: this branch MUST have a real, non-empty diff to assert
+    // over -- an empty diff here would mean D-7's edit never landed.
+    expect(hunkHeaders.length).toBeGreaterThan(0)
+    for (const [, oldStart, newStart] of hunkHeaders) {
+      expect(Number(oldStart)).toBeGreaterThan(26)
+      expect(Number(newStart)).toBeGreaterThan(26)
+    }
+  })
+
+  it('must-fail partner: a hunk starting inside the frozen first :root rule (line 10) would be caught by the line-number assertion above', () => {
+    const syntheticHeader = '@@ -10,1 +10,1 @@'
+    const m = syntheticHeader.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/)
+    expect(m).not.toBeNull()
+    expect(Number(m![1])).not.toBeGreaterThan(26)
   })
 })
 

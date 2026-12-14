@@ -57,19 +57,32 @@
 
   /* panel-2 / ink-3 / border-2 — d9 has six colour roles plus one
      derived line and defines NONE of these three: no raised surface,
-     no third ink step, no emphasis border. Carried from today's root
-     value for the same role, per
-     CODEX-RESPONSE-261208-contract-gaps-and-ids.md's ruling 1:
-     legacy-carry, provisional-value, not-from-d9, design-owner: 42.2,
-     visual-change-in-42.1: none. Aliased to the existing authority
-     rather than duplicated where the triplet form allows; see the
-     contract doc's "Open: the three sourceless roles" and
-     lib/tailwind-guard/token-scope.ts's PROVENANCE table for the
-     machine-checked record this comment is the source-adjacent half
-     of. */
-  --panel-2-rgb: 22 22 24; /* == --card-2 (#161618) */
-  --ink-3-rgb: 139 139 151; /* == --lav-dim (#8b8b97) */
-  --border-2-rgb: 255 255 255; /* channel of --border-strong; its .16 alpha is fixed below, not aliased */
+     no third ink step, no emphasis border. 42.1 carried the cool
+     legacy values here as provisional; that carry expired in Phase
+     42.2 D-7, which DECIDED all three (not deferred), per
+     CODEX-RESPONSE-261214-d7-warm-steps.md:
+       - panel-2 — warm raised surface, lifted ~6% toward canonical
+         cream ink (the inherited cool, darker carry contradicted its
+         own "raised" role on a dark ground).
+       - ink-3 — warm tertiary text, minimum 4.5:1 against the room
+         panel (measured 4.59:1; the floor for any darker third step
+         holding 4.5:1 is ~4.53:1, so this sits one channel step above
+         it — a shallow, constrained step, not a compromise).
+       - border-2 — cream emphasis boundary, paired with theme-border
+         (tailwind.config.ts) so the room has one hairline hue
+         (cream) at two strengths (.11 quiet / .16 emphasis) rather
+         than a cream-versus-white seam. Supplemental only: none of
+         the six room usages relies on it alone to meet WCAG 1.4.11's
+         3:1 — each is already identified by label, fill, geometry,
+         grouping or shadow. border-2 must never become the sole
+         focus/selection/validation/status indicator.
+     No public variable name carries the retired lifecycle marks
+     (provisional-value / design-owner: 42.2) — see
+     lib/tailwind-guard/token-scope.ts's PROVENANCE table, which now
+     records `kind: 'decided'` for all three, citing this checkpoint. */
+  --panel-2-rgb: 39 36 33; /* #272421 — decided D-7, warm raised surface */
+  --ink-3-rgb: 137 129 114; /* #898172 — decided D-7, warm tertiary text, min 4.5:1 vs panel */
+  --border-2-rgb: 236 230 218; /* decided D-7, cream — its .16 alpha is fixed below, not aliased */
 
   /* --border itself is NOT repointed (D-8) and not re-declared here.
      Channel form only, so a consumer can do alpha arithmetic on the
