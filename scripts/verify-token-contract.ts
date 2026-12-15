@@ -1158,10 +1158,39 @@ async function main() {
     assert.deepStrictEqual(mismatches, [], 'every baseline-covered class must resolve, under the real applied nesting, to its committed pre-change tuple')
   })
 
-  await check('the enumeration vs. baseline gap, named: the ONLY enumerated d9/theme-* classes with no baseline entry are the three theme-wave-unplayed sites — a silent skip here would report green over exactly the classes Plan 03 is about to create', () => {
+  await check('the enumeration vs. baseline gap, named: the ONLY enumerated d9 classes with no baseline entry are none; the theme-* population now ALSO carries 42.2-03\'s own converted roles, named explicitly rather than silently absorbed', () => {
     const unmatchedD9 = classNames.filter(c => !baselineByClass.has(c))
     assert.deepStrictEqual(unmatchedD9, [], 'every d9 census class is expected to have a baseline entry (42.1-03 generated the baseline from this exact census)')
-    assert.deepStrictEqual(themeClassNames, ['bg-theme-wave-unplayed'], 'the only theme-* class in the room today must be bg-theme-wave-unplayed — any other name is a NEW surface this check must not silently pass over')
+    // UPDATED 2026-12-14 (42.2-03, Wave 2): this check's ORIGINAL assertion —
+    // "the only theme-* class in the room today is bg-theme-wave-unplayed" —
+    // was written before this plan converted 45 structural + 3 direct usages
+    // to real theme-* classes. Its own comment names exactly this moment
+    // ("a silent skip here would report green over exactly the classes Plan
+    // 03 is about to create") — so the fix is to NAME the new population,
+    // not to loosen the assertion into an inequality or a count. Every entry
+    // below is a real class this plan's own conversions in `<the_closure_set>`
+    // introduced (Task 1/2/3), plus the one pre-existing `theme-wave-unplayed`
+    // role this check already covered.
+    const EXPECTED_THEME_CLASSES_POST_PLAN_03 = [
+      'bg-theme-ground/85',
+      'bg-theme-ink/[.03]',
+      'bg-theme-ink/[.06]',
+      'bg-theme-ink/10',
+      'bg-theme-ink/5',
+      'bg-theme-panel',
+      'bg-theme-panel-2',
+      'bg-theme-people/15',
+      'bg-theme-wave-unplayed',
+      'border-theme-border',
+      'border-theme-border-2',
+      'border-theme-ink/20',
+      'border-theme-people/70',
+      'text-theme-doing',
+      'text-theme-ink-2',
+      'text-theme-ink-2/80',
+      'text-theme-ink-3',
+    ].sort((a, b) => a.localeCompare(b))
+    assert.deepStrictEqual(themeClassNames, EXPECTED_THEME_CLASSES_POST_PLAN_03, 'the theme-* population must be exactly this plan\'s named conversions plus the one pre-existing wave-unplayed role — any other name is a NEW surface this check must not silently pass over')
     const waveUnplayed = themeCensus.find(e => e.className === 'bg-theme-wave-unplayed')
     assert.ok(waveUnplayed, 'sanity: the enumerator must have found bg-theme-wave-unplayed at all')
     assert.deepStrictEqual(
@@ -1394,6 +1423,155 @@ async function main() {
   await check('the retirement condition (D-14): the seam reports it is still needed while the real inventory is non-empty, and the predicate can report false — a run non-vacuity partner, not prose only', () => {
     assert.strictEqual(compatSeamStillNeeded(compatInventory), true, 'the real six-usage inventory must still need the seam')
     assert.strictEqual(compatSeamRetirementConditionCanBeFalse(), true, 'the retirement predicate must be able to report false against an empty inventory')
+  })
+
+  console.log('\n── Group J4: the four shared components (42.2-03, Wave 2) — every converted non-compat role, tied to the real source, under both policies plus the one root-only arm ──')
+  // Group J3 already proves the artist-compat-* class MECHANISM generically
+  // (proofs 1-10). This group ties the mechanism to the REAL source of the
+  // four shared components this plan converts — extracting each component's
+  // literal className attribute from its real file (never a hand-typed
+  // approximation) and resolving the NON-compat theme-* roles each one now
+  // carries, under .fnart-legacy alone, nested .fnart-legacy > .fnart-canon,
+  // and — for LearnWhy's one policy-less caller (<policy_coverage> Arm 3) —
+  // with no wrapper at all.
+
+  const SHARED_COMPONENT_PATHS = {
+    learnWhy: 'components/ui/LearnWhy.tsx',
+    collaboratorPicker: 'components/collaborators/CollaboratorPicker.tsx',
+    collaboratorForm: 'components/collaborators/CollaboratorForm.tsx',
+    collaboratorIdentityLabel: 'components/collaborators/CollaboratorIdentityLabel.tsx',
+  } as const
+
+  function readComponentSource(key: keyof typeof SHARED_COMPONENT_PATHS): string {
+    return readFileSync(path.join(process.cwd(), SHARED_COMPONENT_PATHS[key]), 'utf8')
+  }
+
+  /** Same discipline as the Jest suite's `classNameAttrContaining`: finds the
+   * `className="..."` STRING attribute value that contains `mustAlsoContain`,
+   * so a proof reads the REAL attribute off the REAL file rather than a
+   * retyped guess. Returns null if no such attribute exists — never
+   * silently coerced into a pass. */
+  function classNameAttrContainingLocal(source: string, mustAlsoContain: string): string | null {
+    const re = /className="([^"]*)"/g
+    let m: RegExpExecArray | null
+    while ((m = re.exec(source)) !== null) {
+      if (m[1].includes(mustAlsoContain)) return m[1]
+    }
+    return null
+  }
+
+  // J4_ROLES: one entry per converted (non-compat) role this group proves.
+  // `realClass` is the LITERAL class the real source file carries (proved
+  // present, verbatim, below) -- `probeClass` is the `bg-*` form of the SAME
+  // Tailwind colour key, used ONLY to pick the computed-value property this
+  // repository's own guard has proven resolves `var()` substitution
+  // correctly (`background-color`, via every other group in this script --
+  // Group J/J2/J3 never resolve through `color`/`outlineColor`/
+  // `borderTopColor`, because this repo's own jsdom-floor research only
+  // establishes substitution-correctness for `background-color`). Since
+  // `bg-*` and the real prefix share the identical `var()` expression for
+  // the same colour key, the computed VALUE is identical by construction --
+  // only the CSS property differs, and that is exactly the proven-safe one.
+  const J4_ROLES = [
+    { key: 'learnWhyColor', component: 'learnWhy', realClass: 'text-theme-ink-2/80', probeClass: 'bg-theme-ink-2/80', legacy: 'rgba(212, 212, 216, 0.8)', canon: 'rgba(138, 130, 115, 0.8)' },
+    { key: 'learnWhyOutline', component: 'learnWhy', realClass: 'outline-theme-ink-2/50', probeClass: 'bg-theme-ink-2/50', legacy: 'rgba(212, 212, 216, 0.5)', canon: 'rgba(138, 130, 115, 0.5)' },
+    { key: 'pickerPanelBorder', component: 'collaboratorPicker', realClass: 'border-theme-border-2', probeClass: 'bg-theme-border-2', legacy: 'rgba(255, 255, 255, 0.16)', canon: 'rgba(236, 230, 218, 0.16)' },
+    { key: 'pickerPanelSurface', component: 'collaboratorPicker', realClass: 'bg-theme-panel', probeClass: 'bg-theme-panel', legacy: 'rgb(18, 18, 20)', canon: 'rgb(26, 24, 21)' },
+    { key: 'pickerEyebrow', component: 'collaboratorPicker', realClass: 'text-theme-ink-3', probeClass: 'bg-theme-ink-3', legacy: 'rgb(139, 139, 151)', canon: 'rgb(137, 129, 114)' },
+    { key: 'pickerDivider', component: 'collaboratorPicker', realClass: 'border-theme-border', probeClass: 'bg-theme-border', legacy: 'rgba(255, 255, 255, 0.08)', canon: 'rgba(236, 230, 218, 0.11)' },
+    { key: 'formLegalBorder', component: 'collaboratorForm', realClass: 'border-theme-ink/20', probeClass: 'bg-theme-ink/20', legacy: 'rgba(255, 255, 255, 0.2)', canon: 'rgba(236, 230, 218, 0.2)' },
+    { key: 'formLegalFill', component: 'collaboratorForm', realClass: 'bg-theme-ink/5', probeClass: 'bg-theme-ink/5', legacy: 'rgba(255, 255, 255, 0.05)', canon: 'rgba(236, 230, 218, 0.05)' },
+  ] as const
+
+  const J4_PROBE_CLASSES = J4_ROLES.map(r => r.probeClass)
+  const j4SyntheticCss = await compileStylesheet(
+    globalsCssSource,
+    syntheticConfigFor(realTailwindConfig, J4_PROBE_CLASSES) as never,
+    'verify-token-contract: Group J4 shared-component synthetic compile'
+  )
+  const j4CascadeCss = j4SyntheticCss + '\n' + ARTIST_PALETTE_CSS
+
+  function resolveJ4(probeClass: string, wrapperHtml: (inner: string) => string, cascadeCss = j4CascadeCss): string {
+    const probeId = 'j4-probe'
+    const markup = wrapperHtml(`<div id="${probeId}" class="${probeClass}"></div>`)
+    const window = createStyleDocument(cascadeCss, markup)
+    return normalizeColor(computedProperty(window, `#${probeId}`, 'backgroundColor'))
+  }
+
+  await check('non-vacuity: every J4 role\'s REAL class (not the bg-probe substitute) is found, verbatim, inside a real className attribute of the component the inventory names it under', () => {
+    for (const role of J4_ROLES) {
+      const source = readComponentSource(role.component)
+      const attr = classNameAttrContainingLocal(source, role.realClass)
+      assert.ok(attr, `${SHARED_COMPONENT_PATHS[role.component]}: expected a className attribute containing ${role.realClass}, found none`)
+    }
+  })
+
+  await check('non-vacuity: every J4 probe resolves to a parseable colour under legacy-alone, nested-canon, and (where applicable) root-only, before any equality claim is made', () => {
+    for (const role of J4_ROLES) {
+      for (const wrapperHtml of [underLegacyAlone, underNestedCanon]) {
+        const resolved = resolveJ4(role.probeClass, wrapperHtml)
+        assert.ok(resolved && resolved.length > 0, `${role.key}: resolved to an empty value`)
+      }
+    }
+    for (const role of J4_ROLES.filter(r => r.component === 'learnWhy')) {
+      const resolved = resolveJ4(role.probeClass, inner => inner, j4SyntheticCss)
+      assert.ok(resolved && resolved.length > 0, `${role.key} (root-only): resolved to an empty value`)
+    }
+  })
+
+  await check('legacy equality: every J4 role, resolved under .fnart-legacy alone, equals its pre-port baseline tuple — the exact value its cited legacy key carried before this plan converted it', () => {
+    const mismatches: string[] = []
+    for (const role of J4_ROLES) {
+      const resolved = resolveJ4(role.probeClass, underLegacyAlone)
+      if (resolved !== role.legacy) mismatches.push(`${role.key} (${SHARED_COMPONENT_PATHS[role.component]}): expected ${role.legacy}, got ${resolved}`)
+    }
+    assert.deepStrictEqual(mismatches, [], `every J4 role must preserve its legacy baseline under .fnart-legacy alone: ${mismatches.join('; ')}`)
+  })
+
+  await check('canonical equality: every J4 role, resolved nested .fnart-legacy > .fnart-canon (the real DOM shape), equals its canonical warm value', () => {
+    const mismatches: string[] = []
+    for (const role of J4_ROLES) {
+      const resolved = resolveJ4(role.probeClass, underNestedCanon)
+      if (resolved !== role.canon) mismatches.push(`${role.key} (${SHARED_COMPONENT_PATHS[role.component]}): expected ${role.canon}, got ${resolved}`)
+    }
+    assert.deepStrictEqual(mismatches, [], `every J4 role must resolve its canonical value under the nested room policy: ${mismatches.join('; ')}`)
+  })
+
+  await check('paired inequality: every J4 role\'s legacy and canonical tuples genuinely differ, paired with the comparator\'s own must-fail partner (D-9: two wrong colours still differ)', () => {
+    for (const role of J4_ROLES) {
+      assert.notStrictEqual(role.legacy, role.canon, `${role.key} was expected to differ between legacy and canon`)
+    }
+    assert.throws(() => assert.notStrictEqual('rgb(1, 2, 3)', 'rgb(1, 2, 3)'), assert.AssertionError, 'notStrictEqual must be able to fail when the two values are identical')
+  })
+
+  await check('must-fail partner (named by component and role): stripping .fnart-legacy\'s ink-2 declaration moves LearnWhy\'s resolved label colour away from its pre-port baseline', () => {
+    const legacyBlock = extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-legacy/)
+    const stripped = legacyBlock.replace('--ink-2-rgb:212 212 216;', '').replace('--ink-2:rgb(var(--ink-2-rgb) / 1);', '')
+    assert.notStrictEqual(stripped, legacyBlock, 'sanity: the strip must actually remove ink-2\'s declarations')
+    const strippedCss = j4SyntheticCss + '\n' + ARTIST_PALETTE_CSS.replace(legacyBlock, stripped)
+    const role = J4_ROLES.find(r => r.key === 'learnWhyColor')!
+    const resolved = resolveJ4(role.probeClass, underLegacyAlone, strippedCss)
+    assert.notStrictEqual(resolved, role.legacy, `LearnWhy's ${role.realClass} must move once .fnart-legacy's ink-2 declaration is removed, but still reads ${resolved}`)
+    assert.throws(
+      () => assert.strictEqual(resolved, role.legacy),
+      assert.AssertionError,
+      `the legacy-equality assertion for LearnWhy/${role.realClass} must fail once the declaration is removed, naming LearnWhy and the ink-2 role — got ${resolved}`
+    )
+  })
+
+  await check('the root-only arm (<policy_coverage> Arm 3): LearnWhy\'s two converted roles, resolved with NO policy wrapper at all, equal the canonical values parsed from app/globals.css\'s second :root rule — the one surface this plan\'s conversion genuinely moves a colour, standing for app/profile-preview/page.tsx', () => {
+    const ROOT_ONLY_EXPECTED: Record<string, string> = {
+      learnWhyColor: 'rgba(138, 130, 115, 0.8)',
+      learnWhyOutline: 'rgba(138, 130, 115, 0.5)',
+    }
+    for (const role of J4_ROLES.filter(r => r.component === 'learnWhy')) {
+      const resolved = resolveJ4(role.probeClass, inner => inner, j4SyntheticCss)
+      assert.strictEqual(resolved, ROOT_ONLY_EXPECTED[role.key], `root-only/${role.key}: expected ${ROOT_ONLY_EXPECTED[role.key]}, got ${resolved}`)
+      // Paired inequality: the root-only value differs from the legacy value
+      // this same role carried before conversion — both numbers in the record.
+      assert.notStrictEqual(ROOT_ONLY_EXPECTED[role.key], role.legacy, `root-only/${role.key} must differ from the pre-port legacy value — this IS the accepted colour change`)
+    }
+    console.log(`         LearnWhy root-only: ${J4_ROLES[0].realClass} was ${J4_ROLES[0].legacy}, now ${ROOT_ONLY_EXPECTED.learnWhyColor} (app/profile-preview/page.tsx, dev-gated, mock data)`)
   })
 
   console.log('\n── Informational: repository comments asserting jsdom\'s absence ──')

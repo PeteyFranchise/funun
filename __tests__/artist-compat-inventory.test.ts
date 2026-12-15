@@ -100,7 +100,17 @@ describe('the retirement condition (D-14) — a real predicate, not prose only',
   })
 })
 
-describe('the mechanism-only scope fence — this amendment converts no component', () => {
+describe('the scope fence, UPDATED for Wave 2 (42.2-03): the seam now has real consumers, named exactly, and nothing unnamed', () => {
+  // RETITLED 2026-12-14 (42.2-03, Wave 2): this describe block originally
+  // asserted "this amendment converts no component" (Plan 02's own claim,
+  // still true AT THAT TIME). Wave 2 is the plan that converts the three
+  // named components through the seam — so the correct update is not to
+  // delete this scope fence but to flip it to the NEW true claim: the only
+  // files referencing artist-compat-doing/people are the three named
+  // inventory components (plus the theme module that declares the
+  // channels), and NONE of the six named compat sites still reads
+  // brandindigo. The gate this gives up is a real one: an UNNAMED file
+  // picking up a compat class would still fail the first check below.
   const SEARCH_ROOTS = ['app', 'components']
   const EXCLUDE_DIRS = new Set(['node_modules', '.next', '.git'])
   const EXEMPT_FILES = new Set([path.join(ROOT, 'components/artist/artist-theme.ts')])
@@ -127,25 +137,33 @@ describe('the mechanism-only scope fence — this amendment converts no componen
     return out
   }
 
-  it('zero tracked files under app/ or components/ (other than the theme module itself) reference artist-compat-doing or artist-compat-people', () => {
-    const offenders: string[] = []
+  it('every tracked file under app/ or components/ (other than the theme module itself) that references artist-compat-doing or artist-compat-people is one of the three named inventory components — nothing unnamed picked it up', () => {
+    const EXPECTED_CONSUMERS = new Set(
+      [...new Set(ARTIST_COMPAT_INVENTORY.map(u => u.component))].map(p => path.join(ROOT, p))
+    )
+    const found = new Set<string>()
     for (const root of SEARCH_ROOTS) {
       for (const file of walkAllFiles(path.join(ROOT, root))) {
         if (EXEMPT_FILES.has(file)) continue
         const content = stripComments(readFileSync(file, 'utf8'))
         if (content.includes('artist-compat-doing') || content.includes('artist-compat-people')) {
-          offenders.push(path.relative(ROOT, file))
+          found.add(file)
         }
       }
     }
-    expect(offenders).toEqual([])
+    const unnamed = [...found].filter(f => !EXPECTED_CONSUMERS.has(f)).map(f => path.relative(ROOT, f))
+    expect(unnamed).toEqual([])
+    // Non-vacuity partner: the three named consumers really are in the
+    // found set today (Wave 2 converted them) — this isn't comparing two
+    // empty sets.
+    expect([...found].sort()).toEqual([...EXPECTED_CONSUMERS].sort())
   })
 
-  it('none of the six named inventory sites\' files have been edited to use the compat classes yet — each still reads a brandindigo class, named per usage', () => {
+  it('all six named inventory sites now read artist-compat-doing/people, and brandindigo no longer appears in any of the three named components (42.2-03, Wave 2 conversion)', () => {
     for (const componentRelPath of new Set(ARTIST_COMPAT_INVENTORY.map(u => u.component))) {
       const content = stripComments(readFileSync(path.join(ROOT, componentRelPath), 'utf8'))
-      expect(content).toMatch(/brandindigo/)
-      expect(content).not.toMatch(/artist-compat-(doing|people)/)
+      expect(content).not.toMatch(/brandindigo/)
+      expect(content).toMatch(/artist-compat-(doing|people)/)
     }
   })
 })

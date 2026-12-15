@@ -163,3 +163,171 @@ describe('Task 2 — CopyLyricMenu, MicroReactionBar, TakeMarkerExport', () => {
     expect(microSrc).toMatch(/border-theme-border-2 bg-theme-panel-2 text-theme-ink-2 hover:text-white/)
   })
 })
+
+describe('Task 3 — the four shared components, converted with no prop and no caller edit', () => {
+  const LEARN_WHY_REL = 'components/ui/LearnWhy.tsx'
+  const PICKER_REL = 'components/collaborators/CollaboratorPicker.tsx'
+  const FORM_REL = 'components/collaborators/CollaboratorForm.tsx'
+  const IDENTITY_LABEL_REL = 'components/collaborators/CollaboratorIdentityLabel.tsx'
+
+  const learnWhySrc = readFileSync(path.join(ROOT, LEARN_WHY_REL), 'utf8')
+  const pickerSrc = readFileSync(path.join(ROOT, PICKER_REL), 'utf8')
+  const formSrc = readFileSync(path.join(ROOT, FORM_REL), 'utf8')
+  const identityLabelSrc = readFileSync(path.join(ROOT, IDENTITY_LABEL_REL), 'utf8')
+
+  it('LearnWhy, CollaboratorPicker, CollaboratorForm: zero legacy-vocabulary usages survive — both brandindigo sites per file convert through the artist-compat seam, not left blocked', () => {
+    expect(countLegacyUsages(learnWhySrc).matches).toEqual([])
+    expect(countLegacyUsages(pickerSrc).matches).toEqual([])
+    expect(countLegacyUsages(formSrc).matches).toEqual([])
+  })
+
+  it('CollaboratorIdentityLabel: zero legacy-vocabulary usages survive — CORRECTED from PLAN.md\'s original "byte-identical, both BLOCKED(O-1)" framing, which predates O-1\'s closure. Both usages now route through artist-compat-people, matching lib/tailwind-guard/artist-compat-inventory.ts\'s named six-usage inventory', () => {
+    expect(countLegacyUsages(identityLabelSrc).matches).toEqual([])
+    expect(identityLabelSrc).not.toContain('brandindigo')
+    const occurrences = (identityLabelSrc.match(/text-artist-compat-people/g) ?? []).length
+    expect(occurrences).toBe(2)
+  })
+
+  it('every surviving brandindigo-adjacent class in CollaboratorPicker and CollaboratorForm is now the named artist-compat-* form, matching the D-14 inventory exactly', () => {
+    expect((pickerSrc.match(/artist-compat-doing/g) ?? []).length).toBe(1)
+    expect((formSrc.match(/artist-compat-people/g) ?? []).length).toBe(2) // one className attribute, two utilities (border-...  + bg-...)
+    expect((formSrc.match(/artist-compat-doing/g) ?? []).length).toBe(1)
+    expect(formSrc).toContain('border-artist-compat-people/20 bg-artist-compat-people/5')
+  })
+
+  it('non-vacuity partner, RUN: the enumerator reports the true pre-edit legacy classes by name for all four files, from the plan\'s recorded base commit', () => {
+    for (const rel of [LEARN_WHY_REL, PICKER_REL, FORM_REL, IDENTITY_LABEL_REL]) {
+      const preEdit = execSync(`git show ${BASE_SHA}:"${rel}"`, { cwd: ROOT }).toString()
+      const result = countLegacyUsages(preEdit)
+      expect(result.count).toBeGreaterThan(0)
+    }
+  })
+
+  it('D-10: CollaboratorForm\'s known seam is named in source location, not silently overlooked — the invite-nudge compat callout (:136) and the legal-name structural callout (:154) are two structurally parallel blocks on two different palettes today', () => {
+    const inviteCallout = classNameAttrContaining(formSrc, 'artist-compat-people/20')
+    const legalCallout = classNameAttrContaining(formSrc, 'border-theme-ink/20')
+    expect(inviteCallout).not.toBeNull()
+    expect(legalCallout).not.toBeNull()
+    expect(inviteCallout).toContain('rounded-lg border')
+    expect(legalCallout).toContain('rounded-lg border')
+  })
+
+  it('D-10: CollaboratorForm\'s own markup (the ONLY state in which its callouts exist at all — the picker\'s add-new branch mounts this component unconditionally rendering both) contains both callouts in one static render', () => {
+    // CollaboratorForm has no internal open/closed concept of its own — it
+    // is CONDITIONALLY MOUNTED by CollaboratorPicker's `addingNew` branch
+    // (CollaboratorPicker.tsx:256). Once mounted, both callouts render
+    // unconditionally (the invite-nudge one is gated only by `!isEditing`,
+    // which is the add-new/create-mode default). This IS exercising the
+    // add-new state: there is no narrower markup to produce for it.
+    expect(formSrc).toContain('!isEditing')
+    expect(classNameAttrContaining(formSrc, 'artist-compat-people/20')).not.toBeNull()
+    expect(classNameAttrContaining(formSrc, 'border-theme-ink/20')).not.toBeNull()
+  })
+
+  it('D-10: the "open, grouped roster" state\'s three group eyebrows and the add-new divider all exist in CollaboratorPicker\'s source, gated by `open &&` and rendered when `addingNew` is false — the grouped-roster branch this state refers to', () => {
+    expect(pickerSrc).toContain('{open && (')
+    expect(pickerSrc).toContain('FAVORITES')
+    expect(pickerSrc).toContain('RECENTLY ADDED')
+    expect(pickerSrc).toContain('ALL COLLABORATORS')
+    expect(classNameAttrContaining(pickerSrc, 'text-theme-ink-3')).not.toBeNull()
+    const dividerClass = classNameAttrContaining(pickerSrc, 'border-t border-theme-border')
+    expect(dividerClass).not.toBeNull()
+  })
+
+  it('D-10: the "closed" state is the trigger alone — the dropdown panel\'s entire markup (including both compat and structural roles) is gated behind `{open && (`, so none of CollaboratorPicker\'s converted roles render when closed', () => {
+    const openGateIdx = pickerSrc.indexOf('{open && (')
+    const triggerIdx = pickerSrc.indexOf('<button')
+    expect(openGateIdx).toBeGreaterThan(0)
+    expect(triggerIdx).toBeGreaterThan(0)
+    expect(triggerIdx).toBeLessThan(openGateIdx)
+  })
+
+  it('no shared component gained a prop: each of the four components\' exported function signature has the same parameter destructure as its version at the recorded base SHA', () => {
+    const SIGNATURES: Array<{ rel: string; re: RegExp }> = [
+      { rel: LEARN_WHY_REL, re: /export function LearnWhy\(\{\s*label = 'Learn why',\s*children,\s*\}:/ },
+      { rel: PICKER_REL, re: /export function CollaboratorPicker\(\{\s*onSelect,\s*excludeIds = \[\],?\s*\}: Props\)/ },
+      { rel: FORM_REL, re: /export function CollaboratorForm\(\{\s*initial,\s*onSaved,\s*onCancel,\s*onSwitchToInvite,?\s*\}: Props\)/ },
+      { rel: IDENTITY_LABEL_REL, re: /export function CollaboratorIdentityLabel\(\{/ },
+    ]
+    for (const { rel, re } of SIGNATURES) {
+      const preEdit = execSync(`git show ${BASE_SHA}:"${rel}"`, { cwd: ROOT }).toString()
+      const current = readFileSync(path.join(ROOT, rel), 'utf8')
+      expect(preEdit).toMatch(re)
+      expect(current).toMatch(re)
+    }
+  })
+
+  it('the no-edit path list holds exactly nine paths, and git diff from the recorded base across this whole plan touches none of them', () => {
+    const NO_EDIT_PATHS = [
+      'components/profile/RightsContractsSections.tsx',
+      'components/collaborators/CollaboratorRoster.tsx',
+      'components/collaborators/CollaboratorCard.tsx',
+      'components/split-sheets/PartyPicker.tsx',
+      'components/vault/MetadataStudio.tsx',
+      'components/vault/TrackList.tsx',
+      'components/catalogue/WorkRoster.tsx',
+      'components/catalogue/WorkHeader.tsx',
+      'components/catalogue/HumFirstMoment.tsx',
+    ]
+    expect(NO_EDIT_PATHS.length).toBe(9)
+    const diffOutput = execSync(
+      `git diff ${BASE_SHA} --name-only -- ${NO_EDIT_PATHS.map(p => `"${p}"`).join(' ')}`,
+      { cwd: ROOT }
+    ).toString().trim()
+    expect(diffOutput).toBe('')
+  })
+
+  it('CollaboratorIdentityLabel, CollaboratorRoster, CollaboratorCard, PartyPicker exist and are real files (sanity the no-edit assertion above is not vacuously passing over typo\'d paths)', () => {
+    const SANITY_PATHS = [
+      'components/collaborators/CollaboratorRoster.tsx',
+      'components/collaborators/CollaboratorCard.tsx',
+      'components/split-sheets/PartyPicker.tsx',
+      'components/vault/MetadataStudio.tsx',
+    ]
+    for (const rel of SANITY_PATHS) {
+      expect(existsSync(path.join(ROOT, rel))).toBe(true)
+    }
+  })
+
+  it('no file under components/ or app/ references either artist palette policy class beyond the two Plan 02 applied (the shared-component conversions in this plan never add a third wrapper)', () => {
+    const tracked = execSync(
+      'git ls-files -- "app/**/*.ts" "app/**/*.tsx" "components/**/*.ts" "components/**/*.tsx"',
+      { cwd: ROOT }
+    ).toString().split('\n').filter(Boolean)
+    const appliers: string[] = []
+    for (const file of tracked) {
+      if (file === 'components/artist/artist-theme.ts') continue
+      const content = stripComments(readFileSync(path.join(ROOT, file), 'utf8'))
+      if (content.includes('fnart-legacy') || content.includes('fnart-canon')) appliers.push(file)
+    }
+    expect(appliers.sort()).toEqual([
+      'app/(artist)/layout.tsx',
+      "app/(artist)/vault/works/[workId]/page.tsx",
+    ].sort())
+  })
+})
+
+describe('Closure accounting (42.2-03): 54 = 45 structural + 3 direct + 6 compat, all converted, none BLOCKED', () => {
+  it('the inventory module records exactly 6 compat + 3 direct = 9, matching the 54-usage closure set\'s O-1 fan-out', async () => {
+    const { ARTIST_COMPAT_INVENTORY, ARTIST_DIRECT_CONVERSIONS } = await import('../lib/tailwind-guard/artist-compat-inventory')
+    expect(ARTIST_COMPAT_INVENTORY.length).toBe(6)
+    expect(ARTIST_DIRECT_CONVERSIONS.length).toBe(3)
+    expect(ARTIST_COMPAT_INVENTORY.length + ARTIST_DIRECT_CONVERSIONS.length).toBe(9)
+  })
+
+  it('the usage inventory document exists and records all 54 rows with zero remaining BLOCKED markers', () => {
+    const inventoryPath = path.join(
+      ROOT,
+      '.planning/phases/42.2-artist-palette-scoping-and-the-writers-room-content-surface/42.2-USAGE-INVENTORY.md'
+    )
+    expect(existsSync(inventoryPath)).toBe(true)
+    const content = readFileSync(inventoryPath, 'utf8')
+    // The doc's own prose legitimately QUOTES the retired "BLOCKED(O-1)"
+    // framing when explaining the correction (O-1 closed before this task
+    // executed) — what must be zero is a TABLE ROW whose "new class" cell
+    // is literally that marker, i.e. a usage actually left blocked.
+    expect(content).not.toMatch(/\|\s*`?BLOCKED\(O-1\)`?\s*\|\s*(?:mechanical|O-1|COMPAT|tertiary|secondary)/)
+    expect(content).toContain('54 usages')
+    expect(content).toContain('Zero usages remain `BLOCKED`')
+  })
+})
