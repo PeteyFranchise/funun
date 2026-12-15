@@ -333,7 +333,7 @@ export function SongPassportPanel({
       )}
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/85 px-6 py-10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-theme-ground/85 px-6 py-10">
           <div className="w-full max-w-lg rounded-[12px] border border-d9hair bg-d9sf px-5 py-5">
             <p className="text-[13px] font-semibold text-d9ink">Propose {editing.label}</p>
             <p className="mt-1 text-[10px] text-d9mu">The current revision stays in history. This proposal becomes the new visible draft after a conflict check.</p>

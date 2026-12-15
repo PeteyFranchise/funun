@@ -997,15 +997,15 @@ export default async function WorkComposerPage({
       </Topbar>
       <div className="fnart-canon mx-auto max-w-5xl px-6 py-8 sm:px-9">
         {visibleOriginIdeas.length > 0 && (
-          <div className="mb-5 flex flex-wrap items-center gap-[9px] rounded-[10px] border border-hair bg-lav/[.03] px-[13px] py-[9px]">
-            <span className="text-[9px] font-bold uppercase tracking-[0.08em] text-lavdim">From an idea</span>
+          <div className="mb-5 flex flex-wrap items-center gap-[9px] rounded-[10px] border border-theme-border bg-theme-ink/[.03] px-[13px] py-[9px]">
+            <span className="text-[9px] font-bold uppercase tracking-[0.08em] text-theme-ink-3">From an idea</span>
             <span className="text-[12px] font-semibold text-white">
               {visibleOriginIdeas.map(idea => idea.title).join(' · ')}
             </span>
-            <span className="text-[11px] text-lavdim">{timeAgo(visibleOriginIdeas[0]!.captured_at)}</span>
+            <span className="text-[11px] text-theme-ink-3">{timeAgo(visibleOriginIdeas[0]!.captured_at)}</span>
             <Link
               href={`/ideas?idea=${visibleOriginIdeas[0]?.id}`}
-              className="ml-auto text-[11px] font-semibold text-brandindigo hover:text-white"
+              className="ml-auto text-[11px] font-semibold text-theme-doing hover:text-white"
             >
               View original →
             </Link>
