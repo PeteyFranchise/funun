@@ -89,7 +89,7 @@ export function CopyLyricMenu({ blocks }: CopyLyricMenuProps) {
         onClick={() => setOpen(o => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="rounded-[9px] border border-hairstrong bg-lav/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-lav hover:text-white"
+        className="rounded-[9px] border border-theme-border-2 bg-theme-ink/[.06] px-[13px] py-[7px] text-[12px] font-semibold text-theme-ink-2 hover:text-white"
       >
         Copy lyrics ▾
       </button>
@@ -103,7 +103,7 @@ export function CopyLyricMenu({ blocks }: CopyLyricMenuProps) {
       */}
       <div
         role="menu"
-        className={`absolute right-0 z-10 mt-1 w-72 rounded-[10px] border border-hair bg-card p-2 shadow-2xl ${
+        className={`absolute right-0 z-10 mt-1 w-72 rounded-[10px] border border-theme-border bg-theme-panel p-2 shadow-2xl ${
           open ? '' : 'hidden'
         }`}
       >
@@ -113,10 +113,10 @@ export function CopyLyricMenu({ blocks }: CopyLyricMenuProps) {
             type="button"
             role="menuitem"
             onClick={() => copy(flavor)}
-            className="block w-full rounded-[8px] px-2 py-2 text-left hover:bg-card2"
+            className="block w-full rounded-[8px] px-2 py-2 text-left hover:bg-theme-panel-2"
           >
-            <span className="block text-[12px] font-semibold text-lav">{FLAVOR_LABEL[flavor]}</span>
-            <span className="block text-[11px] text-lavdim">{FLAVOR_DESCRIPTION[flavor]}</span>
+            <span className="block text-[12px] font-semibold text-theme-ink-2">{FLAVOR_LABEL[flavor]}</span>
+            <span className="block text-[11px] text-theme-ink-3">{FLAVOR_DESCRIPTION[flavor]}</span>
           </button>
         ))}
       </div>
@@ -129,7 +129,7 @@ export function CopyLyricMenu({ blocks }: CopyLyricMenuProps) {
 
       {fallbackText != null && fallbackFlavor != null && (
         <div className="mt-[6px]">
-          <p className="mb-[4px] text-[11px] text-lavdim">
+          <p className="mb-[4px] text-[11px] text-theme-ink-3">
             Couldn&apos;t copy automatically — select the text below and copy it yourself.
           </p>
           <textarea
@@ -137,7 +137,7 @@ export function CopyLyricMenu({ blocks }: CopyLyricMenuProps) {
             value={fallbackText}
             onFocus={event => event.currentTarget.select()}
             rows={6}
-            className="w-full rounded-[8px] border border-hair bg-card2 p-2 text-[12px] text-white/95"
+            className="w-full rounded-[8px] border border-theme-border bg-theme-panel-2 p-2 text-[12px] text-white/95"
           />
         </div>
       )}

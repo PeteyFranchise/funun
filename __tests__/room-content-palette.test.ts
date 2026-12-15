@@ -130,3 +130,36 @@ describe('Task 1 — route-owned origin markup + the Song Passport overlay', () 
     expect(opens.length).toBe(1)
   })
 })
+
+describe('Task 2 — CopyLyricMenu, MicroReactionBar, TakeMarkerExport', () => {
+  const MICRO_REL = 'components/catalogue/MicroReactionBar.tsx'
+  const TAKE_REL = 'components/catalogue/TakeMarkerExport.tsx'
+  const microSrc = readFileSync(path.join(ROOT, MICRO_REL), 'utf8')
+  const takeSrc = readFileSync(path.join(ROOT, TAKE_REL), 'utf8')
+
+  it('TakeMarkerExport: zero legacy usages survive (purely mechanical, zero O-1-gated)', () => {
+    expect(countLegacyUsages(takeSrc).matches).toEqual([])
+  })
+
+  it('MicroReactionBar: zero legacy usages survive — O-1 closed, so the pressed-state pair converts DIRECTLY to theme-people rather than staying brandindigo', () => {
+    expect(countLegacyUsages(microSrc).matches).toEqual([])
+    expect(microSrc).toContain('border-theme-people/70')
+    expect(microSrc).toContain('bg-theme-people/15')
+    expect(microSrc).not.toContain('brandindigo')
+  })
+
+  it('non-vacuity partner, RUN: the enumerator reports the true pre-edit legacy classes by name for both files, from the plan\'s recorded base commit', () => {
+    const preEditMicro = execSync(`git show ${BASE_SHA}:"${MICRO_REL}"`, { cwd: ROOT }).toString()
+    const preEditTake = execSync(`git show ${BASE_SHA}:"${TAKE_REL}"`, { cwd: ROOT }).toString()
+    expect(countLegacyUsages(preEditMicro).count).toBeGreaterThan(0)
+    expect(countLegacyUsages(preEditTake).count).toBeGreaterThan(0)
+    expect(countLegacyUsages(preEditMicro).matches).toEqual(
+      expect.arrayContaining(['border-brandindigo', 'bg-brandindigo', 'border-hairstrong', 'bg-card2', 'text-lav'])
+    )
+  })
+
+  it('every element that had a legacy class now has exactly one canonical class in the same slot — no duplication, no drop (sampled: MicroReactionBar\'s chip ternary)', () => {
+    expect(microSrc).toMatch(/border-theme-people\/70 bg-theme-people\/15 text-white/)
+    expect(microSrc).toMatch(/border-theme-border-2 bg-theme-panel-2 text-theme-ink-2 hover:text-white/)
+  })
+})
