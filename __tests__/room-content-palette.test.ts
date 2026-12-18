@@ -13,7 +13,7 @@
 // for the full per-usage record.
 
 import { readFileSync, existsSync } from 'fs'
-import { execSync } from 'child_process'
+import { execFileSync } from 'child_process'
 import path from 'path'
 
 const ROOT = process.cwd()
@@ -22,6 +22,32 @@ const PLAN_BASE_SHA_PATH = path.join(
   '.planning/phases/42.2-artist-palette-scoping-and-the-writers-room-content-surface/.plan03-base-sha'
 )
 const BASE_SHA = readFileSync(PLAN_BASE_SHA_PATH, 'utf8').trim()
+
+/** 42.2-06: every git call in this file runs through `execFileSync` with an
+ * argv array, never a shell-interpolated string -- the prior `execSync(
+ * \`git show ${'${BASE_SHA}'}:"${'${rel}'}"\`)` shape is exactly
+ * `js/shell-command-injection-from-environment`: CodeQL flagged six sites
+ * in this file alone. An argv array has no shell to inject into; it is the
+ * fix, not a sanitiser around the old shape.
+ *
+ * On failure (including a shallow CI clone where `BASE_SHA` is simply
+ * absent -- `git show <missing-object>` exits non-zero with "fatal: bad
+ * object <sha>") this throws a message naming the shallow-clone cause
+ * rather than letting a cryptic exec failure or, worse, a silent pass
+ * stand in for it. */
+function safeGit(args: string[]): string {
+  try {
+    return execFileSync('git', args, { cwd: ROOT }).toString()
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    throw new Error(
+      `git ${args.join(' ')}\n  failed in ${ROOT}. If this is running in CI, the checkout is ` +
+        `probably shallow (missing fetch-depth: 0 on actions/checkout) and the pinned ` +
+        `commit this assertion needs simply is not present in this clone's history.\n` +
+        `  Original error: ${detail}`
+    )
+  }
+}
 
 const ROUTE_REL = "app/(artist)/vault/works/[workId]/page.tsx"
 const ROUTE_PATH = path.join(ROOT, ROUTE_REL)
@@ -120,7 +146,7 @@ describe('Task 1 — route-owned origin markup + the Song Passport overlay', () 
   })
 
   it('the route file\'s JSX element-open count is unchanged from the plan\'s recorded base commit — only className strings were edited, no element added or removed', () => {
-    const preEditSrc = execSync(`git show ${BASE_SHA}:"${ROUTE_REL}"`, { cwd: ROOT }).toString()
+    const preEditSrc = safeGit(['show', `${BASE_SHA}:${ROUTE_REL}`])
     expect(countJsxElementOpens(routeSrc)).toBe(countJsxElementOpens(preEditSrc))
   })
 
@@ -149,8 +175,8 @@ describe('Task 2 — CopyLyricMenu, MicroReactionBar, TakeMarkerExport', () => {
   })
 
   it('non-vacuity partner, RUN: the enumerator reports the true pre-edit legacy classes by name for both files, from the plan\'s recorded base commit', () => {
-    const preEditMicro = execSync(`git show ${BASE_SHA}:"${MICRO_REL}"`, { cwd: ROOT }).toString()
-    const preEditTake = execSync(`git show ${BASE_SHA}:"${TAKE_REL}"`, { cwd: ROOT }).toString()
+    const preEditMicro = safeGit(['show', `${BASE_SHA}:${MICRO_REL}`])
+    const preEditTake = safeGit(['show', `${BASE_SHA}:${TAKE_REL}`])
     expect(countLegacyUsages(preEditMicro).count).toBeGreaterThan(0)
     expect(countLegacyUsages(preEditTake).count).toBeGreaterThan(0)
     expect(countLegacyUsages(preEditMicro).matches).toEqual(
@@ -197,7 +223,7 @@ describe('Task 3 — the four shared components, converted with no prop and no c
 
   it('non-vacuity partner, RUN: the enumerator reports the true pre-edit legacy classes by name for all four files, from the plan\'s recorded base commit', () => {
     for (const rel of [LEARN_WHY_REL, PICKER_REL, FORM_REL, IDENTITY_LABEL_REL]) {
-      const preEdit = execSync(`git show ${BASE_SHA}:"${rel}"`, { cwd: ROOT }).toString()
+      const preEdit = safeGit(['show', `${BASE_SHA}:${rel}`])
       const result = countLegacyUsages(preEdit)
       expect(result.count).toBeGreaterThan(0)
     }
@@ -250,7 +276,7 @@ describe('Task 3 — the four shared components, converted with no prop and no c
       { rel: IDENTITY_LABEL_REL, re: /export function CollaboratorIdentityLabel\(\{/ },
     ]
     for (const { rel, re } of SIGNATURES) {
-      const preEdit = execSync(`git show ${BASE_SHA}:"${rel}"`, { cwd: ROOT }).toString()
+      const preEdit = safeGit(['show', `${BASE_SHA}:${rel}`])
       const current = readFileSync(path.join(ROOT, rel), 'utf8')
       expect(preEdit).toMatch(re)
       expect(current).toMatch(re)
@@ -270,10 +296,7 @@ describe('Task 3 — the four shared components, converted with no prop and no c
       'components/catalogue/HumFirstMoment.tsx',
     ]
     expect(NO_EDIT_PATHS.length).toBe(9)
-    const diffOutput = execSync(
-      `git diff ${BASE_SHA} --name-only -- ${NO_EDIT_PATHS.map(p => `"${p}"`).join(' ')}`,
-      { cwd: ROOT }
-    ).toString().trim()
+    const diffOutput = safeGit(['diff', BASE_SHA, '--name-only', '--', ...NO_EDIT_PATHS]).trim()
     expect(diffOutput).toBe('')
   })
 
@@ -290,10 +313,14 @@ describe('Task 3 — the four shared components, converted with no prop and no c
   })
 
   it('no file under components/ or app/ references either artist palette policy class beyond the two Plan 02 applied (the shared-component conversions in this plan never add a third wrapper)', () => {
-    const tracked = execSync(
-      'git ls-files -- "app/**/*.ts" "app/**/*.tsx" "components/**/*.ts" "components/**/*.tsx"',
-      { cwd: ROOT }
-    ).toString().split('\n').filter(Boolean)
+    const tracked = safeGit([
+      'ls-files',
+      '--',
+      'app/**/*.ts',
+      'app/**/*.tsx',
+      'components/**/*.ts',
+      'components/**/*.tsx',
+    ]).split('\n').filter(Boolean)
     const appliers: string[] = []
     for (const file of tracked) {
       if (file === 'components/artist/artist-theme.ts') continue

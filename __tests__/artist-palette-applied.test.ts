@@ -14,10 +14,28 @@
 // the other is detectable by a named predicate, not merely assumed away.
 
 import { readFileSync, existsSync, statSync } from 'fs'
-import { execSync } from 'child_process'
+import { execFileSync } from 'child_process'
 import path from 'path'
 
 const ROOT = process.cwd()
+
+/** 42.2-06: argv-array git calls only, same rationale and failure-message
+ * shape as `__tests__/room-content-palette.test.ts`'s `safeGit` -- no
+ * shell to inject into, and a shallow CI clone fails loudly by name
+ * rather than passing silently or printing a bare "bad revision". */
+function safeGit(args: string[]): string {
+  try {
+    return execFileSync('git', args, { cwd: ROOT }).toString()
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    throw new Error(
+      `git ${args.join(' ')}\n  failed in ${ROOT}. If this is running in CI, the checkout is ` +
+        `probably shallow (missing fetch-depth: 0 on actions/checkout) and the pinned ` +
+        `commit this assertion needs simply is not present in this clone's history.\n` +
+        `  Original error: ${detail}`
+    )
+  }
+}
 const LAYOUT_PATH = path.join(ROOT, 'app/(artist)/layout.tsx')
 const ROUTE_PATH = path.join(ROOT, 'app/(artist)/vault/works/[workId]/page.tsx')
 const LAYOUT_REL = 'app/(artist)/layout.tsx'
@@ -128,18 +146,21 @@ describe('Task 1 — the atomic application: .fnart-legacy at the shell, .fnart-
   })
 
   it("the route file's total JSX element-open count is unchanged from the pre-edit (the commit immediately before the atomic application) text — only a className string was extended, no element added or removed", () => {
-    const preEditSrc = execSync(`git show ${ATOMIC_APPLICATION_COMMIT}^:"${ROUTE_REL}"`, { cwd: ROOT }).toString()
+    const preEditSrc = safeGit(['show', `${ATOMIC_APPLICATION_COMMIT}^:${ROUTE_REL}`])
     const preCount = countJsxElementOpens(preEditSrc)
     const postCount = countJsxElementOpens(routeSrc)
     expect(postCount).toBe(preCount)
   })
 
   it('exactly two tracked files under app/ or components/ (comments stripped) reference either policy class, and they are these two', () => {
-    const tracked = execSync(
-      'git ls-files -- "app/**/*.ts" "app/**/*.tsx" "components/**/*.ts" "components/**/*.tsx"',
-      { cwd: ROOT }
-    )
-      .toString()
+    const tracked = safeGit([
+      'ls-files',
+      '--',
+      'app/**/*.ts',
+      'app/**/*.tsx',
+      'components/**/*.ts',
+      'components/**/*.tsx',
+    ])
       .split('\n')
       .filter(Boolean)
     const appliers: string[] = []
@@ -175,7 +196,7 @@ describe('Task 1 — the atomic application: .fnart-legacy at the shell, .fnart-
     // commits on top of the atomic application, including this plan's own
     // cleanup and Task 2 commits, would otherwise move `HEAD` away from
     // the atomic commit and silently break this comparison).
-    const preEditRouteSrc = execSync(`git show ${ATOMIC_APPLICATION_COMMIT}^:"${ROUTE_REL}"`, { cwd: ROOT }).toString()
+    const preEditRouteSrc = safeGit(['show', `${ATOMIC_APPLICATION_COMMIT}^:${ROUTE_REL}`])
     const forbidden = atomicityPredicate(layoutSrc, preEditRouteSrc)
     expect(forbidden.valid).toBe(false)
     expect(forbidden.reason).toContain(LAYOUT_REL)
@@ -187,7 +208,7 @@ describe('Task 1 — the atomic application: .fnart-legacy at the shell, .fnart-
   })
 
   it('both edited files are listed in the same commit (the atomic application, proved by git history rather than by this session\'s own bookkeeping)', () => {
-    const output = execSync(`git show --stat --name-only --format="" ${ATOMIC_APPLICATION_COMMIT}`, { cwd: ROOT }).toString()
+    const output = safeGit(['show', '--stat', '--name-only', '--format=', ATOMIC_APPLICATION_COMMIT])
     const files = output.split('\n').map(l => l.trim()).filter(Boolean)
     expect(files).toContain(LAYOUT_REL)
     expect(files).toContain(ROUTE_REL)
@@ -198,8 +219,8 @@ describe('Task 1 — the atomic application: .fnart-legacy at the shell, .fnart-
     // Plan 04's job). This only guards against the atomic application
     // commit itself accidentally converting a class while making its
     // one-line edit; pinned by hash for the same reason as the arms above.
-    const layoutDiff = execSync(`git diff ${ATOMIC_APPLICATION_COMMIT}^ ${ATOMIC_APPLICATION_COMMIT} -- "${LAYOUT_REL}"`, { cwd: ROOT }).toString()
-    const routeDiff = execSync(`git diff ${ATOMIC_APPLICATION_COMMIT}^ ${ATOMIC_APPLICATION_COMMIT} -- "${ROUTE_REL}"`, { cwd: ROOT }).toString()
+    const layoutDiff = safeGit(['diff', `${ATOMIC_APPLICATION_COMMIT}^`, ATOMIC_APPLICATION_COMMIT, '--', LAYOUT_REL])
+    const routeDiff = safeGit(['diff', `${ATOMIC_APPLICATION_COMMIT}^`, ATOMIC_APPLICATION_COMMIT, '--', ROUTE_REL])
     const addedLines = (layoutDiff + routeDiff)
       .split('\n')
       .filter(l => l.startsWith('+') && !l.startsWith('+++'))
@@ -227,11 +248,16 @@ const CANONICAL_ROLE_VAR_RE = /var\(--(?:ground|panel-2|panel|ink-3|ink-2|ink|bo
  * stripped. Excludes the theme module itself (it DECLARES the var, it does
  * not consume it) and __tests__ (assertion text, not rendered markup). */
 function enumerateRawVarConsumers(): string[] {
-  const tracked = execSync(
-    'git ls-files -- "app/**/*.ts" "app/**/*.tsx" "components/**/*.ts" "components/**/*.tsx" "lib/**/*.ts" "lib/**/*.tsx"',
-    { cwd: REPO_ROOT }
-  )
-    .toString()
+  const tracked = safeGit([
+    'ls-files',
+    '--',
+    'app/**/*.ts',
+    'app/**/*.tsx',
+    'components/**/*.ts',
+    'components/**/*.tsx',
+    'lib/**/*.ts',
+    'lib/**/*.tsx',
+  ])
     .split('\n')
     .filter(Boolean)
     .filter(f => !f.includes('__tests__') && !f.endsWith('.test.ts') && !f.endsWith('.test.tsx'))

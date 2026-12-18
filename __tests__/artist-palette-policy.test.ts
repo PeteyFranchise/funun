@@ -10,12 +10,28 @@
 // arm below is that claim, checked, not assumed.
 
 import { readFileSync, readdirSync, statSync } from 'fs'
-import { execSync } from 'child_process'
+import { execFileSync } from 'child_process'
 import path from 'path'
 import tailwindConfig from '../tailwind.config'
 import { ARTIST_PALETTE_CSS, ARTIST_LEGACY_VALUES, deriveArtistLegacyValues } from '../components/artist/artist-theme'
 
 const ROOT = process.cwd()
+
+/** 42.2-06: argv-array git calls only, same rationale and failure-message
+ * shape as `__tests__/room-content-palette.test.ts`'s `safeGit`. */
+function safeGit(args: string[]): string {
+  try {
+    return execFileSync('git', args, { cwd: ROOT }).toString()
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err)
+    throw new Error(
+      `git ${args.join(' ')}\n  failed in ${ROOT}. If this is running in CI, the checkout is ` +
+        `probably shallow (missing fetch-depth: 0 on actions/checkout) and the pinned ` +
+        `commit this assertion needs simply is not present in this clone's history.\n` +
+        `  Original error: ${detail}`
+    )
+  }
+}
 
 /** TS/JSX-source comment stripper (D-11: this is the TS-source stripper,
  * distinct by design from the six SQL `--` strippers elsewhere in the repo
@@ -213,7 +229,7 @@ describe('app/globals.css — decide-now (D-7, 42.2-01 Task 3): only the second 
   // means: D-7's edit changed only the second :root rule, and that edit is
   // the one in history, not whatever happens to be uncommitted right now.
   it('decide-now: every git-diff hunk against app/globals.css (measured from before D-7\'s commit de87d2c8 to HEAD) starts after line 26 (the first :root rule\'s closing brace) — the first :root rule is untouched by this plan', () => {
-    const diff = execSync('git diff --unified=0 de87d2c8^ HEAD -- app/globals.css', { cwd: ROOT }).toString()
+    const diff = safeGit(['diff', '--unified=0', 'de87d2c8^', 'HEAD', '--', 'app/globals.css'])
     const hunkHeaders = [...diff.matchAll(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/gm)]
     // Non-vacuity: this branch MUST have a real, non-empty diff to assert
     // over -- an empty diff here would mean D-7's edit never landed.
