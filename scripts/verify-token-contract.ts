@@ -1171,12 +1171,20 @@ async function main() {
     // (`42.3-USAGE-INVENTORY.md`), named individually rather than absorbed
     // into a widened inequality or count — the same discipline the 42.2-03
     // comment above describes.
-    const EXPECTED_THEME_CLASSES_POST_PLAN_02B = [
+    //
+    // UPDATED AGAIN 2026-12-18 (42.3-03, C-2 wave 3): `bg-theme-ink-2/20`
+    // and `border-theme-ink-2/50` added. `MetadataStudio.tsx`'s two
+    // selected-chip/toggle treatments (`:1239`, `:1249`) converted
+    // `bg-lav/20`/`border-lav/50` — a neutral translucent wash, not identity
+    // or action — to `theme-ink-2` with the same alpha modifiers carried
+    // through unchanged (`42.3-USAGE-INVENTORY.md`, 42.3-03 section).
+    const EXPECTED_THEME_CLASSES_POST_PLAN_03 = [
       'accent-theme-doing',
       'bg-theme-danger-bg',
       'bg-theme-doing',
       'bg-theme-ground',
       'bg-theme-ground/85',
+      'bg-theme-ink-2/20',
       'bg-theme-ink/[.03]',
       'bg-theme-ink/[.06]',
       'bg-theme-ink/10',
@@ -1192,6 +1200,7 @@ async function main() {
       'border-theme-border-2',
       'border-theme-danger-line',
       'border-theme-doing',
+      'border-theme-ink-2/50',
       'border-theme-ink/20',
       'border-theme-people/20',
       'border-theme-people/30',
@@ -1205,7 +1214,7 @@ async function main() {
       'text-theme-ink-3/60',
       'text-theme-people',
     ].sort((a, b) => a.localeCompare(b))
-    assert.deepStrictEqual(themeClassNames, EXPECTED_THEME_CLASSES_POST_PLAN_02B, 'the theme-* population must be exactly this plan\'s named conversions plus every prior plan\'s — any other name is a NEW surface this check must not silently pass over')
+    assert.deepStrictEqual(themeClassNames, EXPECTED_THEME_CLASSES_POST_PLAN_03, 'the theme-* population must be exactly this plan\'s named conversions plus every prior plan\'s — any other name is a NEW surface this check must not silently pass over')
     const waveUnplayed = themeCensus.find(e => e.className === 'bg-theme-wave-unplayed')
     assert.ok(waveUnplayed, 'sanity: the enumerator must have found bg-theme-wave-unplayed at all')
     assert.deepStrictEqual(

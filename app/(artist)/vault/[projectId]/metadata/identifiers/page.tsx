@@ -138,7 +138,7 @@ export default async function IdentifiersPage({
         </Link>
         <a
           href="/api/metadata/code-sheet"
-          className="inline-flex items-center gap-2 rounded-[9px] border border-hair bg-card px-3 py-2 text-[13px] font-semibold text-lav transition hover:text-white"
+          className="inline-flex items-center gap-2 rounded-[9px] border border-theme-border bg-theme-panel px-3 py-2 text-[13px] font-semibold text-theme-ink-2 transition hover:text-white"
           title="Downloads every track's identifiers across your WHOLE catalog, not just this release"
         >
           <svg viewBox="0 0 24 24" className="h-[15px] w-[15px]" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
