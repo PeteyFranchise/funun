@@ -1162,17 +1162,20 @@ async function main() {
   await check('the enumeration vs. baseline gap, named: the ONLY enumerated d9 classes with no baseline entry are none; the theme-* population now ALSO carries 42.2-03\'s own converted roles, named explicitly rather than silently absorbed', () => {
     const unmatchedD9 = classNames.filter(c => !baselineByClass.has(c))
     assert.deepStrictEqual(unmatchedD9, [], 'every d9 census class is expected to have a baseline entry (42.1-03 generated the baseline from this exact census)')
-    // UPDATED 2026-12-14 (42.2-03, Wave 2): this check's ORIGINAL assertion —
-    // "the only theme-* class in the room today is bg-theme-wave-unplayed" —
-    // was written before this plan converted 45 structural + 3 direct usages
-    // to real theme-* classes. Its own comment names exactly this moment
-    // ("a silent skip here would report green over exactly the classes Plan
-    // 03 is about to create") — so the fix is to NAME the new population,
-    // not to loosen the assertion into an inequality or a count. Every entry
-    // below is a real class this plan's own conversions in `<the_closure_set>`
-    // introduced (Task 1/2/3), plus the one pre-existing `theme-wave-unplayed`
-    // role this check already covered.
-    const EXPECTED_THEME_CLASSES_POST_PLAN_03 = [
+    // UPDATED 2026-12-18 (42.3-02b, C-2 wave 1): extended again (Rule 1 —
+    // stale assertion, same shape as 42.2-03's own prior extension). This
+    // plan's 94 conversions across collaborators/ and split-sheets/ added
+    // `theme-people`, `theme-doing` (new call sites), `theme-warning-*` and
+    // `theme-danger-*` to the live population for the first time. Every new
+    // entry below is a real class one of THIS plan's conversions introduced
+    // (`42.3-USAGE-INVENTORY.md`), named individually rather than absorbed
+    // into a widened inequality or count — the same discipline the 42.2-03
+    // comment above describes.
+    const EXPECTED_THEME_CLASSES_POST_PLAN_02B = [
+      'accent-theme-doing',
+      'bg-theme-danger-bg',
+      'bg-theme-doing',
+      'bg-theme-ground',
       'bg-theme-ground/85',
       'bg-theme-ink/[.03]',
       'bg-theme-ink/[.06]',
@@ -1180,18 +1183,29 @@ async function main() {
       'bg-theme-ink/5',
       'bg-theme-panel',
       'bg-theme-panel-2',
+      'bg-theme-people/[0.04]',
+      'bg-theme-people/10',
       'bg-theme-people/15',
+      'bg-theme-warning-bg',
       'bg-theme-wave-unplayed',
       'border-theme-border',
       'border-theme-border-2',
+      'border-theme-danger-line',
+      'border-theme-doing',
       'border-theme-ink/20',
+      'border-theme-people/20',
+      'border-theme-people/30',
       'border-theme-people/70',
+      'border-theme-warning-line',
+      'text-theme-danger-fg',
       'text-theme-doing',
       'text-theme-ink-2',
       'text-theme-ink-2/80',
       'text-theme-ink-3',
+      'text-theme-ink-3/60',
+      'text-theme-people',
     ].sort((a, b) => a.localeCompare(b))
-    assert.deepStrictEqual(themeClassNames, EXPECTED_THEME_CLASSES_POST_PLAN_03, 'the theme-* population must be exactly this plan\'s named conversions plus the one pre-existing wave-unplayed role — any other name is a NEW surface this check must not silently pass over')
+    assert.deepStrictEqual(themeClassNames, EXPECTED_THEME_CLASSES_POST_PLAN_02B, 'the theme-* population must be exactly this plan\'s named conversions plus every prior plan\'s — any other name is a NEW surface this check must not silently pass over')
     const waveUnplayed = themeCensus.find(e => e.className === 'bg-theme-wave-unplayed')
     assert.ok(waveUnplayed, 'sanity: the enumerator must have found bg-theme-wave-unplayed at all')
     assert.deepStrictEqual(

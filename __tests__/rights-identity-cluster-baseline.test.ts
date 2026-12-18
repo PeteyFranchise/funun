@@ -5,10 +5,14 @@
 // committed but never diffed against a live run is a baseline nobody
 // checks.
 //
-// At THIS plan's commit, every route's intersection is non-empty on
-// purpose — nothing is converted yet (that is plan 02b). This file asserts
-// STRUCTURE (boundary count, named sets, the scope fence), never that the
-// intersection is empty.
+// At 42.3-02a's commit, every route's intersection was non-empty on
+// purpose — nothing had converted yet (that was 02b's job). This file
+// mostly asserts STRUCTURE (boundary count, named sets, the scope fence),
+// which does not change when a className converts. One test below DID
+// assert legacy-usage content as of 02a; 42.3-02b updated it in place once
+// collaborators and split-sheets converted — see that test's own comment.
+// The two metadata routes (plan 03's) remain non-empty by design until
+// then.
 
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -103,16 +107,28 @@ describe('rights-identity-cluster baseline — split-sheets/[id] carries both br
     expect(second.reachableFromBoundary.length).toBeGreaterThan(0)
   })
 
-  it('the five legacy usages across BOTH regions of split-sheets/[id] are all reported — a single-region scan would find only two', () => {
+  it('both regions of split-sheets/[id] are legacy-clean after 42.3-02b, and the dual-region scan still finds nothing hiding in either one', () => {
+    // UPDATED by 42.3-02b (Rule 1 — stale assertion, direct consequence of
+    // this plan's own in-scope conversion, same shape as 02a's three
+    // inherited-test extensions). At 02a's commit this test asserted the
+    // five PRE-conversion legacy usages the dual-region scan found across
+    // both boundaries (initiator :237/:238, ReadOnlyPartySummary
+    // :279/:280/:298) — proof the multi-region walk was load-bearing in
+    // production, not merely in a fixture. 02b converts all five. The
+    // fixture-based discriminating proof that a single-region scan would
+    // miss a usage in the second region lives on in
+    // __tests__/surface-closure-gate.test.ts ("legacy class in the SECOND
+    // marked region is reported"), immune to this file's own conversion.
+    // This test now asserts the real, current post-conversion state: zero
+    // legacy usages in EITHER named region, confirmed by filtering each
+    // region independently rather than trusting a single combined zero.
     const route = baseline.routes.find(r => r.entryModule.includes('split-sheets/[id]'))!
     const report = liveReport(route)
     const entrySiteTokens = report.legacyConsumers
       .filter(c => c.site.startsWith(`${route.entryModule}:`))
       .map(c => `${c.site}:${c.token}`)
-    // Initiator region: :237 lavdim, :238 lav. Read-only region: :279
-    // lavdim, :280 lav, :298 brandindigo. Five total, named individually.
-    expect(entrySiteTokens).toHaveLength(5)
-    expect(entrySiteTokens.filter(s => s.includes(':237:') || s.includes(':238:'))).toHaveLength(2)
-    expect(entrySiteTokens.filter(s => s.includes(':279:') || s.includes(':280:') || s.includes(':298:'))).toHaveLength(3)
+    expect(entrySiteTokens).toHaveLength(0)
+    expect(entrySiteTokens.filter(s => s.includes(':237:') || s.includes(':238:'))).toHaveLength(0)
+    expect(entrySiteTokens.filter(s => s.includes(':279:') || s.includes(':280:') || s.includes(':298:'))).toHaveLength(0)
   })
 })
