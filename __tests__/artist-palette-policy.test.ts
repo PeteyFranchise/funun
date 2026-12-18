@@ -287,17 +287,27 @@ describe('42.2-02 (Wave 1) applied both wrapper classes at exactly two named sit
     return offenders
   }
 
-  it('exactly the two 42.2-02 application sites mention either wrapper class — no other tracked file under app/ or components/ does', () => {
+  it('exactly the named application sites mention either wrapper class — no other tracked file under app/ or components/ does', () => {
     // This test previously asserted an empty list ("this plan applies
     // nothing") -- true for Plan 01 (Wave 0), which defined the mechanism
-    // only. 42.2-02 (Wave 1) is the plan that applies it, atomically, at
-    // exactly these two sites: the shared artist shell boundary and the
-    // Writer's Room's content boundary. A list other than these two named
-    // files is the real regression this test exists to catch.
+    // only. 42.2-02 (Wave 1) applied it, atomically, at exactly two sites:
+    // the shared artist shell boundary and the Writer's Room's content
+    // boundary. 42.3-02a (the rights-and-identity cluster) legitimately
+    // extends this closed list: it applies `.fnart-canon` to five more
+    // routes (six marked boundaries, since `split-sheets/[id]` carries two
+    // mutually exclusive rendered branches in one file). The list below is
+    // the full, current, closed set — a list other than this one is the
+    // real regression this test exists to catch, not merely "more than
+    // two".
     expect(findAppliers().sort()).toEqual(
       [
         path.relative(ROOT, path.join(ROOT, 'app/(artist)/layout.tsx')),
         path.relative(ROOT, path.join(ROOT, 'app/(artist)/vault/works/[workId]/page.tsx')),
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/collaborators/page.tsx')),
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/split-sheets/new/page.tsx')),
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/split-sheets/[id]/page.tsx')),
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/vault/[projectId]/metadata/page.tsx')),
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx')),
       ].sort()
     )
   })

@@ -152,7 +152,19 @@ describe('Task 1 — the atomic application: .fnart-legacy at the shell, .fnart-
     expect(postCount).toBe(preCount)
   })
 
-  it('exactly two tracked files under app/ or components/ (comments stripped) reference either policy class, and they are these two', () => {
+  it('exactly the named tracked files under app/ or components/ (comments stripped) reference either policy class', () => {
+    // 42.3-02a legitimately extends this closed list beyond the original
+    // two (LAYOUT_REL, ROUTE_REL): five more routes now carry
+    // `.fnart-canon` (six marked boundaries — `split-sheets/[id]` carries
+    // two, one per mutually exclusive rendered branch, in one file). The
+    // list below is the full, current, closed set.
+    const EXTRA_REL = [
+      'app/(artist)/collaborators/page.tsx',
+      'app/(artist)/split-sheets/new/page.tsx',
+      "app/(artist)/split-sheets/[id]/page.tsx",
+      'app/(artist)/vault/[projectId]/metadata/page.tsx',
+      'app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx',
+    ]
     const tracked = safeGit([
       'ls-files',
       '--',
@@ -169,7 +181,7 @@ describe('Task 1 — the atomic application: .fnart-legacy at the shell, .fnart-
       const content = stripComments(readFileSync(path.join(ROOT, file), 'utf8'))
       if (content.includes('fnart-legacy') || content.includes('fnart-canon')) appliers.push(file)
     }
-    expect(appliers.sort()).toEqual([LAYOUT_REL, ROUTE_REL].sort())
+    expect(appliers.sort()).toEqual([LAYOUT_REL, ROUTE_REL, ...EXTRA_REL].sort())
   })
 
   it('must-fail partner (the forbidden-intermediate predicate): a tree with .fnart-legacy present and .fnart-canon absent is reported invalid, naming both files; the real pair is reported valid', () => {

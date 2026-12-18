@@ -335,7 +335,12 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     }
   })
 
-  it('no file under components/ or app/ references either artist palette policy class beyond the two Plan 02 applied (the shared-component conversions in this plan never add a third wrapper)', () => {
+  it('no file under components/ or app/ references either artist palette policy class beyond the named, current closed set (the shared-component conversions in this plan never add an extra wrapper)', () => {
+    // 42.3-02a legitimately extends this closed list beyond the original
+    // two Plan 02 sites: five more routes now carry `.fnart-canon` (six
+    // marked boundaries — `split-sheets/[id]` carries two, one per
+    // mutually exclusive rendered branch, in one file). The list below is
+    // the full, current, closed set.
     const tracked = safeGit([
       'ls-files',
       '--',
@@ -353,6 +358,11 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     expect(appliers.sort()).toEqual([
       'app/(artist)/layout.tsx',
       "app/(artist)/vault/works/[workId]/page.tsx",
+      'app/(artist)/collaborators/page.tsx',
+      'app/(artist)/split-sheets/new/page.tsx',
+      "app/(artist)/split-sheets/[id]/page.tsx",
+      'app/(artist)/vault/[projectId]/metadata/page.tsx',
+      'app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx',
     ].sort())
   })
 })
