@@ -30,6 +30,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { stripComments } from '../lib/source-text/strip-comments'
 
 type CheckResult = { name: string; status: 'pass' | 'fail'; error?: string }
 const results: CheckResult[] = []
@@ -1586,16 +1587,6 @@ async function main() {
     console.error(`FAILED (${failed.length}): ${failed.map(f => f.name).join('; ')}`)
     process.exitCode = 1
   }
-}
-
-/** Strips `//` line comments and `/* ... *\/` block comments, same shape as
- * the repository's own d9-inventory prototype (42.1-RESEARCH.md §4.2), so a
- * search for real usage is not fooled by a file's own prose describing the
- * thing it is checking for (this script's header included). Not a full
- * tokenizer — good enough for `.ts`/`.tsx`/`.css` source, which is all this
- * walks. */
-function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
 }
 
 /** Extracts one top-level CSS rule's interior (no braces), matched by
