@@ -3527,7 +3527,20 @@ root legacy variables** · **no legacy definition deletion** — that remains th
 platform gate's, after admin · no artist light, which follows final artist-dark closure ·
 **no typeface, the owner's deferred design choice.**
 
-Plans: **not yet written.**
+**Plans:** 7 plans
+
+Plans:
+- [ ] 42.3-01-PLAN.md — Wave 0: confirm #252 landed (`73cf6764`), rebase, and commit a measured post-#252 census whose coordinates are proven to resolve
+- [ ] 42.3-02a-PLAN.md — C-2 wave 1A: amend the closure gate (surface id, multi-boundary, `node:` builtins) and apply all six route markers
+- [ ] 42.3-02b-PLAN.md — C-2 wave 1B: the two owner classifications, then 94 conversions across the collaborators and split-sheets sides
+- [ ] 42.3-03-PLAN.md — C-2 wave 2: `metadata` and `identifiers`, 17 usages, against the landed `MetadataStudio.tsx`
+- [ ] 42.3-04a-PLAN.md — C-2 wave 3A: the six direct replacements, the positive manifest, and the owner-approved retirement ledger
+- [ ] 42.3-04b-PLAN.md — C-2 wave 3B: delete the compatibility mechanism and assemble the positive certificate
+- [ ] 42.3-05-PLAN.md — C-2 wave 4: the single five-route union closure claim, seven mutation proofs, and 42.3's own visual review
+
+Frontmatter waves run 0 to 6 because the phase is strictly sequential; 02a/02b and 04a/04b
+are C-2's waves 1 and 3 split across two plan files each, which C-2 permits (it forbids
+splitting the five ROUTES into separate closure claims, not splitting a wave's plan file).
 
 ---
 
