@@ -528,7 +528,7 @@ export function MetadataStudio({
                   onChange={e => setTrack(t.id, { lyrics: e.target.value.slice(0, 20000) })}
                   rows={t.lyrics ? 8 : 3}
                   placeholder={t.language === 'zxx' ? 'Instrumental — no lyrics.' : 'Paste the song lyrics… (embedded into the file as ID3 lyrics and the metadata sidecar)'}
-                  className="mt-2 w-full resize-y rounded-lg border border-white/15 bg-card px-3 py-2.5 text-sm text-white placeholder:text-white/30 focus:border-white/30 focus:outline-none"
+                  className="mt-2 w-full resize-y rounded-lg border border-white/15 bg-theme-panel px-3 py-2.5 text-sm text-white placeholder:text-white/30 focus:border-white/30 focus:outline-none"
                 />
                 <p className="mt-1 text-right text-[11px] text-white/30">{t.lyrics.length.toLocaleString()} / 20,000</p>
               </div>
@@ -952,7 +952,7 @@ function ComposerEditor({
                 className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-sm text-white focus:border-white/30 focus:outline-none sm:col-span-3"
               >
                 {COMPOSER_ROLE_VALUES.map(r => (
-                  <option key={r} value={r} className="bg-ink">{COMPOSER_ROLE_LABELS[r]}</option>
+                  <option key={r} value={r} className="bg-theme-ground">{COMPOSER_ROLE_LABELS[r]}</option>
                 ))}
               </select>
               <select
@@ -964,7 +964,7 @@ function ComposerEditor({
                 className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-sm text-white focus:border-white/30 focus:outline-none sm:col-span-2"
               >
                 {PRO_VALUES.map(p => (
-                  <option key={p} value={p} className="bg-ink">{PRO_LABELS[p]}</option>
+                  <option key={p} value={p} className="bg-theme-ground">{PRO_LABELS[p]}</option>
                 ))}
               </select>
               {/* IPI field with save-to-profile nudge */}
@@ -1162,7 +1162,7 @@ function PerformerEditor({
             className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-sm text-white focus:border-white/30 focus:outline-none sm:col-span-3"
           >
             {PERFORMER_ROLES.map(r => (
-              <option key={r} value={r} className="bg-ink">{PERFORMER_ROLE_LABELS[r]}</option>
+              <option key={r} value={r} className="bg-theme-ground">{PERFORMER_ROLE_LABELS[r]}</option>
             ))}
           </select>
           <input
@@ -1236,7 +1236,7 @@ function DescriptorsEditor({
     [
       'rounded-full border px-3 py-1.5 text-xs font-semibold transition',
       selected
-        ? 'border-lav/50 bg-lav/20 text-white'
+        ? 'border-theme-ink-2/50 bg-theme-ink-2/20 text-white'
         : disabled
           ? 'cursor-not-allowed border-white/5 bg-white/[0.02] text-white/20'
           : 'border-white/10 bg-white/5 text-white/50 hover:border-white/20 hover:text-white/80',
@@ -1246,7 +1246,7 @@ function DescriptorsEditor({
     [
       'rounded-lg border px-2.5 py-1.5 text-xs font-medium transition',
       selected
-        ? 'border-lav/50 bg-lav/20 text-white'
+        ? 'border-theme-ink-2/50 bg-theme-ink-2/20 text-white'
         : 'border-white/10 bg-white/5 text-white/50 hover:border-white/20 hover:text-white/80',
     ].join(' ')
 
@@ -1520,7 +1520,7 @@ function SelectField({
         className="mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-white/30 focus:outline-none"
       >
         {options.map(o => (
-          <option key={o.value} value={o.value} className="bg-ink">{o.label}</option>
+          <option key={o.value} value={o.value} className="bg-theme-ground">{o.label}</option>
         ))}
       </select>
     </label>

@@ -193,7 +193,7 @@ export default async function MetadataPage({
         </Link>
         <a
           href={`/api/vault/${projectId}/lyrics`}
-          className="inline-flex items-center gap-2 rounded-[9px] border border-hair bg-card px-3 py-2 text-[13px] font-semibold text-lav transition hover:text-white"
+          className="inline-flex items-center gap-2 rounded-[9px] border border-theme-border bg-theme-panel px-3 py-2 text-[13px] font-semibold text-theme-ink-2 transition hover:text-white"
           title="Download all lyrics as a plain-text file for collaborators, press, and promo"
         >
           <svg viewBox="0 0 24 24" className="h-[15px] w-[15px]" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
