@@ -122,16 +122,58 @@ export function unknownCompatConsumers(discoveredComponentPaths: readonly string
   return discoveredComponentPaths.filter(p => !isNamedCompatComponent(p))
 }
 
+/** Strips the `(border)`/`(background)` qualifier the inventory records
+ * for two usages sharing one source line, leaving a bare `file:line`
+ * string. Qualifiers exist for the human reader (see `ArtistCompatUsage.
+ * site`'s own comment); they must never participate in site comparison. */
+function stripSiteQualifier(site: string): string {
+  return site.replace(/\s*\([^)]*\)\s*$/, '')
+}
+
 /**
- * D-14's retirement condition, as a predicate rather than prose only: the
- * compat seam may exist ONLY while at least one inventory entry still
- * needs it. Pass `inventory` explicitly (rather than reading the module
- * constant implicitly) so a test can assert the predicate flips to `false`
- * against an empty array — proving it is a real condition, not a function
- * that always returns `true` because it never receives anything else.
+ * True iff `site` — a bare `file:line` string as computed by a source
+ * scan — is named in the inventory. EXACT match only, after stripping any
+ * inventory-side qualifier: this is deliberately NOT a prefix/`startsWith`
+ * test, because a decimal prefix of a longer inventoried line (`:13`
+ * against an inventoried `:136`) must never be treated as a match. Lives
+ * here, not in the gate, so there is exactly one compat-site-membership
+ * predicate rather than a second copy of it (this module's own header
+ * warns against exactly that).
  */
-export function compatSeamStillNeeded(inventory: readonly ArtistCompatUsage[] = ARTIST_COMPAT_INVENTORY): boolean {
-  return inventory.length > 0
+export function isKnownCompatSite(site: string, inventory: readonly ArtistCompatUsage[] = ARTIST_COMPAT_INVENTORY): boolean {
+  return inventory.some(u => stripSiteQualifier(u.site) === site)
+}
+
+/** The minimal shape `compatSeamStillNeeded` needs from a real caller-set
+ * walk (`SharedComponentCrossing` in `./surface-closure`) — declared
+ * structurally rather than imported, so this module never depends on the
+ * gate module (surface-closure.ts already depends on this one; importing
+ * back would make the two modules circular for no reason, since every
+ * field this predicate reads is already present on the real type). */
+type CompatCallerCrossing = {
+  component: string
+  inSurfaceCallers: readonly string[]
+  outOfSurfaceCallers: readonly string[]
+}
+
+/**
+ * D-14's retirement condition, read from the REAL import graph rather than
+ * from whether someone hand-emptied an array: the compat seam may exist
+ * ONLY while at least one NAMED inventory component still has BOTH a
+ * canonical-policy (in-surface) caller AND a legacy-policy (out-of-
+ * surface) caller. `crossings` is the gate's own `sharedComponentsCrossing
+ * Policies` output (`findSharedComponentCrossings` in `./surface-closure`)
+ * — this predicate asserts on data the gate already computes, instead of
+ * leaving it reported and unchecked.
+ *
+ * Passing `[]` must report `false` (see `compatSeamRetirementCondition
+ * CanBeFalse` below) — that is the real non-vacuity case this predicate
+ * must satisfy, not merely "an empty array has length 0".
+ */
+export function compatSeamStillNeeded(crossings: readonly CompatCallerCrossing[]): boolean {
+  return crossings.some(
+    c => isNamedCompatComponent(c.component) && c.inSurfaceCallers.length > 0 && c.outOfSurfaceCallers.length > 0
+  )
 }
 
 /**

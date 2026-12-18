@@ -15,6 +15,7 @@ import {
   ARTIST_COMPAT_INVENTORY,
   ARTIST_DIRECT_CONVERSIONS,
   isNamedCompatComponent,
+  isKnownCompatSite,
   unknownCompatConsumers,
   compatSeamStillNeeded,
   compatSeamRetirementConditionCanBeFalse,
@@ -89,14 +90,90 @@ describe('the inventory gate (proof #10\'s structural half) — fails by name, n
   })
 })
 
-describe('the retirement condition (D-14) — a real predicate, not prose only', () => {
-  it('reports the seam still needed against the real, non-empty inventory', () => {
-    expect(compatSeamStillNeeded(ARTIST_COMPAT_INVENTORY)).toBe(true)
+describe('the retirement condition (D-14) — reads the real import graph, not an array length', () => {
+  // D-14's stated condition: the seam may exist only while at least one
+  // NAMED inventory component has BOTH an in-surface and an out-of-surface
+  // caller. `compatSeamStillNeeded` takes the gate's own
+  // `sharedComponentsCrossingPolicies` shape — asserting on data the gate
+  // already computes (`findSharedComponentCrossings`) rather than reading
+  // a hand-maintained array's length.
+
+  it('reports the seam still needed when a NAMED inventory component has both an in-surface and an out-of-surface caller', () => {
+    expect(
+      compatSeamStillNeeded([
+        {
+          component: 'components/collaborators/CollaboratorPicker.tsx',
+          inSurfaceCallers: ['app/(artist)/vault/works/[workId]/page.tsx'],
+          outOfSurfaceCallers: ['components/vault/MetadataStudio.tsx'],
+        },
+      ])
+    ).toBe(true)
   })
 
-  it('must-fail partner, run: the predicate reports false against an empty inventory', () => {
+  it('must-fail partner, run: the predicate reports false against an empty crossings array', () => {
     expect(compatSeamStillNeeded([])).toBe(false)
     expect(compatSeamRetirementConditionCanBeFalse()).toBe(true)
+  })
+
+  it('non-vacuity: a NAMED component with only an out-of-surface caller (no in-surface caller) does NOT count — a non-empty array alone must not satisfy the predicate', () => {
+    expect(
+      compatSeamStillNeeded([
+        {
+          component: 'components/collaborators/CollaboratorPicker.tsx',
+          inSurfaceCallers: [],
+          outOfSurfaceCallers: ['components/vault/MetadataStudio.tsx'],
+        },
+      ])
+    ).toBe(false)
+  })
+
+  it('non-vacuity: a NAMED component with only an in-surface caller (no out-of-surface caller) does NOT count either', () => {
+    expect(
+      compatSeamStillNeeded([
+        {
+          component: 'components/collaborators/CollaboratorForm.tsx',
+          inSurfaceCallers: ['app/(artist)/vault/works/[workId]/page.tsx'],
+          outOfSurfaceCallers: [],
+        },
+      ])
+    ).toBe(false)
+  })
+
+  it('non-vacuity: a component outside the named inventory does NOT count, even with both caller sets non-empty', () => {
+    expect(
+      compatSeamStillNeeded([
+        {
+          component: 'components/vault/TrackList.tsx',
+          inSurfaceCallers: ['app/x.tsx'],
+          outOfSurfaceCallers: ['components/y.tsx'],
+        },
+      ])
+    ).toBe(false)
+  })
+})
+
+describe('isKnownCompatSite — exact file:line match, never a decimal-prefix match (surface-closure.ts gap)', () => {
+  it('matches an inventoried site exactly, qualifier stripped', () => {
+    expect(isKnownCompatSite('components/collaborators/CollaboratorForm.tsx:136', ARTIST_COMPAT_INVENTORY)).toBe(true)
+    expect(isKnownCompatSite('components/collaborators/CollaboratorForm.tsx:145', ARTIST_COMPAT_INVENTORY)).toBe(true)
+  })
+
+  it('must-fail partner, run: a decimal PREFIX of an inventoried line is NOT a match — :13 must not satisfy an inventoried :136', () => {
+    const inventory = [
+      {
+        component: 'components/collaborators/CollaboratorForm.tsx',
+        site: 'components/collaborators/CollaboratorForm.tsx:136 (border)',
+        role: 'people' as const,
+        crossPolicyCaller: 'components/collaborators/CollaboratorRoster.tsx',
+      },
+    ]
+    expect(isKnownCompatSite('components/collaborators/CollaboratorForm.tsx:13', inventory)).toBe(false)
+    expect(isKnownCompatSite('components/collaborators/CollaboratorForm.tsx:1', inventory)).toBe(false)
+    expect(isKnownCompatSite('components/collaborators/CollaboratorForm.tsx:136', inventory)).toBe(true)
+  })
+
+  it('rejects an unrelated file entirely', () => {
+    expect(isKnownCompatSite('components/vault/TrackList.tsx:1', ARTIST_COMPAT_INVENTORY)).toBe(false)
   })
 })
 

@@ -43,6 +43,7 @@ import * as ts from 'typescript'
 import { VARIANT_CHAIN, MODIFIER_GROUP } from './d9-census'
 import {
   ARTIST_COMPAT_INVENTORY,
+  isKnownCompatSite,
   type ArtistCompatUsage,
 } from './artist-compat-inventory'
 
@@ -946,8 +947,7 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
   // `scripts/verify-token-contract.ts`, which this gate does not duplicate
   // (that half requires a DOM, which this module never imports). ────────
   const COMPAT_CLASS_PATTERN = /artist-compat-(?:doing|people)/g
-  const knownCompatSites = new Set(compatInventory.map(u => u.site))
-  const unknownCompatConsumers: string[] = []
+  const unknownCompatSites: string[] = []
   for (const file of boundaryClosure.reached) {
     const content = readFileSync(file, 'utf8')
     let m: RegExpExecArray | null
@@ -955,15 +955,19 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
     while ((m = re.exec(content)) !== null) {
       const line = content.slice(0, m.index).split('\n').length
       const site = `${rel(file, repoRoot)}:${line}`
-      // Membership is checked by file:line PREFIX, since the inventory
-      // records "(border)"/"(background)" qualifiers for usages sharing a
-      // line — exact-site match first, then same-file-and-line prefix.
-      const known = knownCompatSites.has(site) || [...knownCompatSites].some(s => s.startsWith(site))
-      if (!known) unknownCompatConsumers.push(site)
+      // Exact-site membership, delegated to the inventory module's own
+      // predicate (never re-implemented here — this file's own header
+      // warns that a second copy of a predicate is how a vocabulary goes
+      // stale). `isKnownCompatSite` strips the inventory's "(border)"/
+      // "(background)" qualifier before comparing, and the comparison is
+      // EXACT: a decimal PREFIX of an inventoried line (e.g. `:13` against
+      // an inventoried `:136`) must never be treated as a match — a
+      // `startsWith` check here previously accepted exactly that.
+      if (!isKnownCompatSite(site, compatInventory)) unknownCompatSites.push(site)
     }
   }
-  if (unknownCompatConsumers.length > 0) {
-    return fail(`unknown candidate: compatibility class usage(s) not in the named inventory: ${unknownCompatConsumers.join(', ')}`)
+  if (unknownCompatSites.length > 0) {
+    return fail(`unknown candidate: compatibility class usage(s) not in the named inventory: ${unknownCompatSites.join(', ')}`)
   }
 
   // ─── Portal inventory (D-5) ──────────────────────────────────────────────

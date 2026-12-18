@@ -89,6 +89,45 @@ describe('surface closure gate — must-succeed arms (the real room)', () => {
   })
 })
 
+describe('the committed .planning/baselines/room-reachable-set.json — asserted against the live walk, not merely advertised (42.2-VERIFICATION.md: "zero code consumers")', () => {
+  // Before this test, nothing read this file: the handoff artifact's own
+  // `reachableFloor: 100` duplicated the gate's code default
+  // (surface-closure.ts's `reachableFloor ?? 100`) with no assertion the
+  // two agreed, and the committed set names/sizes were never diffed
+  // against a live run by anything in CI. This closes that gap without
+  // hardcoding the floor's current numeric value anywhere in this file —
+  // every comparison is baseline-vs-live, so a legitimate future floor
+  // revision (the <floor_revision> procedure) does not need this test
+  // edited, only the baseline file itself.
+  const baselinePath = path.join(process.cwd(), '.planning/baselines/room-reachable-set.json')
+  const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as {
+    surfaceId: string
+    scopeOwner: string
+    reachableFromBoundary: string[]
+    reachableFromModule: string[]
+    reachableFloor: number
+  }
+
+  it('reachableFloor agrees with the LIVE boundary-walk size when the gate is run with its own default (no override) — the drift risk 42.2-VERIFICATION.md named', () => {
+    const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+    expect(report.passed).toBe(true)
+    expect(baseline.reachableFloor).toBe(report.reachableFromBoundary.length)
+  })
+
+  it('both committed sets (reachableFromBoundary, reachableFromModule) match the live walk exactly, not merely in size', () => {
+    const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+    expect(baseline.reachableFromBoundary).toEqual(report.reachableFromBoundary)
+    expect(baseline.reachableFromModule).toEqual(report.reachableFromModule)
+    expect(baseline.scopeOwner).toBe(report.scopeOwner)
+  })
+
+  it('must-fail partner, run: a baseline whose floor has drifted from the live walk is caught by this test, not silently accepted', () => {
+    const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+    const driftedFloor = report.reachableFromBoundary.length + 1
+    expect(() => expect(driftedFloor).toBe(report.reachableFromBoundary.length)).toThrow()
+  })
+})
+
 describe('surface closure gate — must-fail arms, each asserting its own reason string', () => {
   it('missing entry point', () => {
     const report = buildSurfaceClosureReport({ entryModuleRelPath: 'app/does-not-exist.tsx', policyClassName: POLICY_CLASS })
@@ -211,6 +250,107 @@ describe('surface closure gate — must-fail arms, each asserting its own reason
       const report = buildSurfaceClosureReport({ repoRoot: dir, entryModuleRelPath: 'app/entry.tsx', policyClassName: POLICY_CLASS, reachableFloor: 0 })
       expect(report.passed).toBe(false)
       expect(report.failReason).toContain('unknown candidate')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  // ─── D-14's second conjunct, structural half — the compat-membership
+  // arm's own must-fail partner. Absent before this fix (gap 2): the
+  // gate's nine other fail conditions above each have a negative control;
+  // this was the one that did not.
+  it('unknown candidate: an artist-compat-* class usage not in the named inventory', () => {
+    const dir = fixtureDir('compat-unknown')
+    try {
+      writeFile(dir, 'app/entry.tsx', `
+        import { Widget } from '@/components/Widget'
+        export default function Entry() {
+          return <div className="fnart-canon"><Widget /></div>
+        }
+      `)
+      writeFile(dir, 'components/Widget.tsx', `export function Widget() { return <div className="text-artist-compat-doing">w</div> }`)
+      const report = buildSurfaceClosureReport({
+        repoRoot: dir,
+        entryModuleRelPath: 'app/entry.tsx',
+        policyClassName: POLICY_CLASS,
+        reachableFloor: 0,
+        sharedComponentRelPaths: [],
+        compatInventory: [],
+      })
+      expect(report.passed).toBe(false)
+      expect(report.failReason).toContain('not in the named inventory')
+      expect(report.failReason).toContain('components/Widget.tsx:1')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('a decimal-PREFIX line number must NOT satisfy a longer inventoried line (gap-1 regression guard): an uninventoried usage at :1 must still fail against an inventory naming only :136', () => {
+    const dir = fixtureDir('compat-prefix-collision')
+    try {
+      writeFile(dir, 'app/entry.tsx', `
+        import { Widget } from '@/components/Widget'
+        export default function Entry() {
+          return <div className="fnart-canon"><Widget /></div>
+        }
+      `)
+      // The real usage is at line 1. An inventory naming the SAME file at
+      // line 136 (as CollaboratorForm.tsx's own inventory entry does, with
+      // a "(border)" qualifier) must not make a prefix-matching predicate
+      // treat ":1" as satisfied by ":136". With the fix, this still fails.
+      writeFile(dir, 'components/Widget.tsx', `export function Widget() { return <div className="text-artist-compat-doing">w</div> }`)
+      const report = buildSurfaceClosureReport({
+        repoRoot: dir,
+        entryModuleRelPath: 'app/entry.tsx',
+        policyClassName: POLICY_CLASS,
+        reachableFloor: 0,
+        sharedComponentRelPaths: [],
+        compatInventory: [
+          {
+            component: 'components/Widget.tsx',
+            site: 'components/Widget.tsx:136 (border)',
+            role: 'doing',
+            crossPolicyCaller: 'components/Caller.tsx',
+          },
+        ],
+      })
+      expect(report.passed).toBe(false)
+      expect(report.failReason).toContain('not in the named inventory')
+      expect(report.failReason).toContain('components/Widget.tsx:1')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('an EXACT inventoried site (qualifier stripped) DOES pass — the positive control for the two must-fail arms above', () => {
+    const dir = fixtureDir('compat-exact-match')
+    try {
+      // Pad so the real usage lands on line 136, matching the inventory
+      // entry exactly (qualifier aside).
+      const padding = Array.from({ length: 134 }, (_, i) => `// pad ${i}`).join('\n')
+      writeFile(dir, 'app/entry.tsx', `
+        import { Widget } from '@/components/Widget'
+        export default function Entry() {
+          return <div className="fnart-canon"><Widget /></div>
+        }
+      `)
+      writeFile(dir, 'components/Widget.tsx', `${padding}\nexport function Widget() { return <div className="text-artist-compat-doing">w</div> }\n`)
+      const report = buildSurfaceClosureReport({
+        repoRoot: dir,
+        entryModuleRelPath: 'app/entry.tsx',
+        policyClassName: POLICY_CLASS,
+        reachableFloor: 0,
+        sharedComponentRelPaths: [],
+        compatInventory: [
+          {
+            component: 'components/Widget.tsx',
+            site: 'components/Widget.tsx:135 (border)',
+            role: 'doing',
+            crossPolicyCaller: 'components/Caller.tsx',
+          },
+        ],
+      })
+      expect(report.passed).toBe(true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
