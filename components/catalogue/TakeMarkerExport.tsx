@@ -135,19 +135,19 @@ export function TakeMarkerExport({ workId, versionId, className }: TakeMarkerExp
           aria-label="Export this take's comments as a DAW marker file"
           disabled={comments.pending}
           onClick={() => setComments(current => ({ ...current, open: !current.open, message: null }))}
-          className="inline-flex min-h-[44px] items-center text-[10px] text-lavdim hover:text-white disabled:opacity-40 sm:min-h-0"
+          className="inline-flex min-h-[44px] items-center text-[10px] text-theme-ink-3 hover:text-white disabled:opacity-40 sm:min-h-0"
         >
           Export comments
         </button>
         {comments.open && (
-          <span className="flex items-center gap-1.5 rounded-full border border-hairstrong bg-card2 px-2 py-1 text-[9px]">
+          <span className="flex items-center gap-1.5 rounded-full border border-theme-border-2 bg-theme-panel-2 px-2 py-1 text-[9px]">
             {FORMAT_OPTIONS.map(option => (
               <button
                 key={option.id}
                 type="button"
                 disabled={comments.pending}
                 onClick={() => void exportComments(option.id)}
-                className="text-lavdim hover:text-white disabled:opacity-40"
+                className="text-theme-ink-3 hover:text-white disabled:opacity-40"
               >
                 {option.label}
               </button>
@@ -155,7 +155,7 @@ export function TakeMarkerExport({ workId, versionId, className }: TakeMarkerExp
           </span>
         )}
         {comments.message && (
-          <span role={comments.isError ? 'alert' : 'status'} className={`text-[10px] ${comments.isError ? 'text-red-300' : 'text-lavdim'}`}>
+          <span role={comments.isError ? 'alert' : 'status'} className={`text-[10px] ${comments.isError ? 'text-red-300' : 'text-theme-ink-3'}`}>
             {comments.message}
           </span>
         )}
@@ -166,19 +166,19 @@ export function TakeMarkerExport({ workId, versionId, className }: TakeMarkerExp
           aria-label="Export your own pins on this take as a DAW marker file"
           disabled={pins.pending}
           onClick={() => setPins(current => ({ ...current, open: !current.open, message: null }))}
-          className="inline-flex min-h-[44px] items-center text-[10px] text-lavdim hover:text-white disabled:opacity-40 sm:min-h-0"
+          className="inline-flex min-h-[44px] items-center text-[10px] text-theme-ink-3 hover:text-white disabled:opacity-40 sm:min-h-0"
         >
           Export my pins
         </button>
         {pins.open && (
-          <span className="flex items-center gap-1.5 rounded-full border border-hairstrong bg-card2 px-2 py-1 text-[9px]">
+          <span className="flex items-center gap-1.5 rounded-full border border-theme-border-2 bg-theme-panel-2 px-2 py-1 text-[9px]">
             {FORMAT_OPTIONS.map(option => (
               <button
                 key={option.id}
                 type="button"
                 disabled={pins.pending}
                 onClick={() => void exportPins(option.id)}
-                className="text-lavdim hover:text-white disabled:opacity-40"
+                className="text-theme-ink-3 hover:text-white disabled:opacity-40"
               >
                 {option.label}
               </button>
@@ -186,7 +186,7 @@ export function TakeMarkerExport({ workId, versionId, className }: TakeMarkerExp
           </span>
         )}
         {pins.message && (
-          <span role={pins.isError ? 'alert' : 'status'} className={`text-[10px] ${pins.isError ? 'text-red-300' : 'text-lavdim'}`}>
+          <span role={pins.isError ? 'alert' : 'status'} className={`text-[10px] ${pins.isError ? 'text-red-300' : 'text-theme-ink-3'}`}>
             {pins.message}
           </span>
         )}

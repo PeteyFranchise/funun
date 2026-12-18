@@ -12,8 +12,8 @@ import {
   buildScopeTable,
   classifyToken,
   extractPolicyBlocks,
-  carriedTripletStillMatchesSource,
   SOURCELESS_ROLES,
+  PROVENANCE,
   type Classification,
 } from '../lib/tailwind-guard/token-scope'
 
@@ -35,7 +35,7 @@ describe('token scope table — computed against the baseline', () => {
     expect(computedSorted).toEqual(baseline)
   })
 
-  it('non-vacuity: the table is not uniform — all three classifications appear, the token count matches the contract document\'s role count (21: 20 new roles + border), and the policy count is five (42.1-06: room-dark/room-light dropped — D-8 deleted the policy itself, not merely a cell in it)', () => {
+  it('non-vacuity: all three classifications appear, the token count matches the contract document\'s role count (21: 20 new roles + border), and every registered policy has a real, non-empty extracted block (42.2-01, W-3: the title no longer states a policy count, because the assertions below carry it)', () => {
     const seen = new Set<Classification>()
     for (const token of CANONICAL_TOKENS) {
       for (const policy of POLICY_NAMES) {
@@ -44,7 +44,37 @@ describe('token scope table — computed against the baseline', () => {
     }
     expect(seen).toEqual(new Set<Classification>(['DECLARES', 'CONSUMES', 'ABSENT']))
     expect(CANONICAL_TOKENS.length).toBe(21)
-    expect(POLICY_NAMES.length).toBe(5)
+
+    // The real non-vacuity arms (42.2-01, W-9's correction): neither can be
+    // satisfied by a list whose length equals its own length.
+    // 1. Key-set equality across the two independently-maintained lists.
+    //    extractPolicyBlocks() returns a hand-written object literal, keyed
+    //    separately from POLICY_NAMES -- add a policy to POLICY_NAMES and
+    //    forget extractPolicyBlocks, and blocks[policy] is undefined, which
+    //    classifyToken would read as a uniformly ABSENT column rather than
+    //    failing loudly.
+    expect(Object.keys(blocks).sort()).toEqual([...POLICY_NAMES].sort())
+
+    // 2. Every extracted block body is real: non-empty, and contains at
+    //    least one custom-property declaration. A selector regex matching
+    //    nothing returns '' and would produce a fully-ABSENT column that
+    //    looks like a finding rather than a parser failure.
+    for (const policy of POLICY_NAMES) {
+      const body = blocks[policy]
+      expect(typeof body).toBe('string')
+      expect(body.trim().length).toBeGreaterThan(0)
+      expect(body).toMatch(/--[a-z0-9-]+\s*:/)
+    }
+  })
+
+  it('must-fail partner: key-set equality can fail — a POLICY_NAMES entry with no matching extracted block is detected, not silently read as ABSENT', () => {
+    const driftedPolicyNames = [...POLICY_NAMES, 'a-policy-nobody-extracts'] as unknown as typeof POLICY_NAMES
+    expect(() => expect(Object.keys(blocks).sort()).toEqual([...driftedPolicyNames].sort())).toThrow()
+  })
+
+  it('must-fail partner: a selector matching nothing (empty block body) fails the non-empty assertion rather than passing as a quiet ABSENT column', () => {
+    const emptyBody = ''
+    expect(() => expect(emptyBody.trim().length).toBeGreaterThan(0)).toThrow()
   })
 
   it('the known masking case is detected: the admin base policy DECLARES the hairline token', () => {
@@ -94,32 +124,55 @@ describe('token scope table — computed against the baseline', () => {
   })
 })
 
-describe('provenance (CODEX-RESPONSE-261208-contract-gaps-and-ids.md ruling 1) — the three sourceless roles', () => {
+describe('provenance (42.2-01 Task 3, D-7 DECIDED — CODEX-RESPONSE-261214-d7-warm-steps.md) — the three sourceless roles', () => {
   const globalsCss = readFileSync(path.join(process.cwd(), 'app/globals.css'), 'utf8')
+
+  function channelFromGlobals(cssVar: string, css: string = globalsCss): string | null {
+    const m = css.match(new RegExp(`--${cssVar}:\\s*([0-9 ]+);`))
+    return m ? m[1].trim() : null
+  }
 
   it('the sourceless-role set is named exactly {panel-2, ink-3, border-2}', () => {
     expect([...SOURCELESS_ROLES].sort()).toEqual(['border-2', 'ink-3', 'panel-2'])
   })
 
-  it('each sourceless role\'s carried channel triplet still equals its cited legacy source — the carry has not drifted', () => {
-    const panel2 = carriedTripletStillMatchesSource(globalsCss, 'panel-2-rgb', 'card-2')
-    expect(panel2.matches).toBe(true)
-    expect(panel2.canonicalTriplet).toBe('22 22 24')
-
-    const ink3 = carriedTripletStillMatchesSource(globalsCss, 'ink-3-rgb', 'lav-dim')
-    expect(ink3.matches).toBe(true)
-    expect(ink3.canonicalTriplet).toBe('139 139 151')
-
-    const border2 = carriedTripletStillMatchesSource(globalsCss, 'border-2-rgb', 'border-strong')
-    expect(border2.matches).toBe(true)
-    expect(border2.canonicalTriplet).toBe('255 255 255')
+  // W-9: assert the OLD mark is gone, not merely that a new word appeared.
+  // The mark is structured fields on the Provenance union
+  // (lib/tailwind-guard/token-scope.ts:204-209), carried as
+  // `provisionalValue: true` and `designOwner: '42.2'` — asserted against
+  // the imported PROVENANCE object, per role, exactly as the plan's
+  // <verify> step requires.
+  it('none of the three sourceless roles still carries the expiring 42.2 mark (provisionalValue / designOwner)', () => {
+    for (const role of SOURCELESS_ROLES) {
+      const p = PROVENANCE[role] as Record<string, unknown> | undefined
+      expect(p).toBeDefined()
+      expect((p as Record<string, unknown>).provisionalValue).not.toBe(true)
+      expect((p as Record<string, unknown>).designOwner).not.toBe('42.2')
+    }
   })
 
-  it('must-fail partner: a deliberately mismatched triplet is detected as NOT matching', () => {
-    const mutated = globalsCss.replace('--panel-2-rgb: 22 22 24;', '--panel-2-rgb: 1 2 3;')
+  it('every sourceless role carries a decided provenance kind — all three took decide-now, none decided-by-deferral', () => {
+    const kinds = SOURCELESS_ROLES.map(role => (PROVENANCE[role] as { kind: string }).kind)
+    expect(kinds.every(k => k === 'decided' || k === 'decided-by-deferral')).toBe(true)
+    expect(kinds).toEqual(['decided', 'decided', 'decided'])
+  })
+
+  it('must-fail partner: a role still shaped like the retired legacy-carry mark is detected, not silently accepted as decided', () => {
+    const stillCarrying = { kind: 'legacy-carry', provisionalValue: true, designOwner: '42.2' } as Record<string, unknown>
+    expect(stillCarrying.kind === 'decided' || stillCarrying.kind === 'decided-by-deferral').toBe(false)
+    expect(stillCarrying.provisionalValue === true || stillCarrying.designOwner === '42.2').toBe(true)
+  })
+
+  it("each decided role's channel triplet in app/globals.css's second :root rule equals D-7's ruled value (2026-12-14)", () => {
+    expect(channelFromGlobals('panel-2-rgb')).toBe('39 36 33')
+    expect(channelFromGlobals('ink-3-rgb')).toBe('137 129 114')
+    expect(channelFromGlobals('border-2-rgb')).toBe('236 230 218')
+  })
+
+  it('must-fail partner: a deliberately mutated triplet is detected as diverging from the ruled D-7 value', () => {
+    const mutated = globalsCss.replace('--panel-2-rgb: 39 36 33;', '--panel-2-rgb: 1 2 3;')
     expect(mutated).not.toBe(globalsCss)
-    const result = carriedTripletStillMatchesSource(mutated, 'panel-2-rgb', 'card-2')
-    expect(result.matches).toBe(false)
+    expect(channelFromGlobals('panel-2-rgb', mutated)).not.toBe('39 36 33')
   })
 
   it('no public variable name encodes the lifecycle marks (no "-provisional" suffix anywhere in app/globals.css)', () => {

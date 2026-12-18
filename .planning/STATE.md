@@ -6,14 +6,14 @@ current_phase: 31.2
 current_phase_name: ae-console-playbook-authoring-rbac-plays-selects-telemetry
 status: "PHASE 50.5 (Buyer Song Unit) is the active phase and the blocking gate on the rest of Phase 50 (NO-GO D-15). Plans are at REVISION 9, split across four files (01 = Tasks 1-4 ending at the migration gate, 02 = Tasks 5-15, 03 = the handback-gated integrations, 04 = backfill proof plus CONTRACT 250). The fourth plan exists because revision 8 placed CONTRACT 250 in plan 02 while its dual-writers sat in plan 03, which depends on plan 02 — a dependency cycle. THE WRITE-FREEZE HANDBACK HAS HAPPENED (e15b855d, 2026-11-21) and all ten Codex-owned paths are released; seven consecutive reviews had answered that question no, and plan 03's hard gate is now satisfied. Task 3 GO (c24efd20). Task 1 partial (cfafba74). Task 2 complete and reviewed. Task 16 complete at e15b855d and verified by three separate mutations on 2026-11-22, not by reading the handback summary. Withholding behavioural coverage is 14 of 14 surfaces, every one independently mutation-verified, with the inventory lock excluded from the count (it was 5 of 14 on 2026-11-21, and a first sweep misread it as 14 of 14 because one blanket assertion was failing for most flags). Both HIGH staff findings, the catalogue empty-state MEDIUM, the mis-named inventory test and the five non-frozen Task 2 items are closed. MIGRATION LEDGER: 243 is ABANDONED, 244-247 are on origin/main and are NOT ancestors of this branch, so 248 = expand, 249 = S5d, 250 = contract. Dependency repair sits on deps/audit-repair as PR 207 and clears both critical advisories; until it merges, CI validate fails on EVERY PR in the repo, not only on that branch. [CORRECTION 2026-12-01: PR 207 merged long since, and zod 4 (PR 215) emptied the deferral list. A NEW repo-wide audit:gate failure appeared and was fixed on 2026-12-01: cross-spawn 7.0.6, GHSA-ghv9-86vm-4v8m (critical), patched to 7.1.2 in PR #230 at 67f72f1b. audit:gate is clean as of d30296cf. Note the recurring shape: audit:gate runs npm audit with NO --omit=dev at threshold high, so a dev-only advisory blocks every PR in the repo.] REMAINING IN 50.5: plan 03 Tasks 17 (dual-write) and 18 (execution and payment gates), the 50.5A-E decomposition the portfolio assessment recommended, and the owner browser UAT of the catalogue empty state."
 stopped_at: "MIGRATIONS 248, 251, 252, 253 ARE APPLIED IN PRODUCTION (2026-11-28, owner-pushed after six review rounds). The write boundary is VERIFIED against the real database on both halves: all 20 tables owned by funun_crate_evidence grant service_role SELECT and nothing else, AND all 20 have RLS enabled with ZERO policies, so no browser role can read a row regardless of grants. Both feature flags remain FALSE and no code path touches any of it. Two applies failed first and rolled back whole, both because the scratch harness was kinder than production (uuid-ossp in public; ALTER ROLE NOSUPERUSER needing superuser); the harness now applies as a non-superuser migration_runner, which would have caught both in seconds. 50.5B IS MERGED to main at faebbba5 (2026-11-29) - validate passed in 2m50s, and the merge was blocked only by two high CodeQL alerts in the scratch harness (js/path-injection and js/sql-injection on MIGRATIONS_DIR flowing into readFileSync then c.query), dismissed as 'used in tests' after a Codex review confirmed a path sanitiser would be cosmetic for the SQL half. ZOD 4 IS ALSO MERGED, at 09fa4fd3 (2026-11-29, PR 215), which EMPTIES the audit:gate deferral list - the dependency-repair blocker that gated six weeks of work is CLOSED, three weeks before the 2026-12-21 expiry. Its one Vercel failure was next/font failing to reach Google for Inter during the build, not application code; a clean redeploy passed all six checks. 50.5A BROWSER UAT: PASSED - owner-asserted 2026-11-29. Not independently verifiable here: there is no jsdom in this repo, so no test can observe the rendered empty state. Recorded as owner sign-off, not as a machine-checked fact. 50.5C1 IS BUILT (e830b1d1, branch exec/50.5C): the pure clearance authority, two files, 989 lines, no database and no migration, shipped dark with both flags still false. Gate green including 702 suites / 9077 tests, and verified by five source mutations rather than by reading the executor's report. 50.5C2 IS SPLIT THREE WAYS (50.5C2-DECOMPOSITION.md) after Codex NO-GO'd my add/remove rule and I verified the counterexample in source: has_sample flips false to true at tracks/[trackId]/route.ts:43-45 and stage3.ts:284 reads 'if (!t.has_sample) continue', so ADDING evidence makes clearance WORSE and event direction does not predict assessment direction. The replacement is one path for all six producers: a durable per-song invalidation written in the evidence mutation's own transaction, queued reassessment, and an assessment usable only when every committed invalidation is explicitly covered. NEXT: (1) C2a, the invalidation ledger plus triggers, needs NO further owner input and is the next buildable slice; (2) capture activation remains NO-GO, needing executable route coverage for the idempotent admit retry, which has only static assertions today. [CORRECTION 2026-12-01: C2a was NOT the next buildable slice. The pre-C2a RPC slice went first, and its Task 1 shipped as migration 255 at d30296cf (PR #231). C2a was renumbered to 256 on 2026-12-01 -- 254 went to D-21 on 2026-11-29 and 255 to this slice. [SUPERSEDED 2026-12-06: C2a NO LONGER HOLDS 256. Phase 42 wrote six migrations into 256-261 before this slice wrote any file, and Codex ruled Phase 42 keeps them, on 50.5's own never-reserved-ahead rule. C2a/C2b/C2c now allocate at implementation and 262 is NOT reserved; rerun the full claimant scan when C2a's NO-GO clears. Ruling: .planning/reviews/CODEX-RESPONSE-261206-migration-256-collision.md] THE ACTUAL NEXT BUILDABLE WORK is Task 2 of the RPC slice (the four split-sheet routes call the five new RPCs); nothing calls them today, so migration 255 is inert, and it is committed but NOT APPLIED. C2a also remains behind its activation gate, whose first condition D-21 closed and whose second -- classifying existing null track_id rows -- is still open by design.] OWNER DECISION STILL NEEDED, for C2b only: how long a reassessment may remain uncovered before it is escalated rather than silently retried, since a terminal failure pins a song at Clearance required forever and nothing surfaces that. UNRESOLVED IN THE C2a PLAN: there is no enforced maximum songs per project, so the fan-out bound must be stated or admitted absent rather than assumed. UNVERIFIED: whether Supabase's migration role owns schema public - the baseline assumes it. STILL OPEN, unrelated: the four cover images on /sync are real album art of unknown provenance."
-last_updated: "2026-12-10T23:30:00.000Z"
-last_activity: 2026-12-10
+last_updated: "2026-12-14T23:29:12.805Z"
+last_activity: 2026-09-13
 progress:
-  total_phases: 52
-  completed_phases: 39
-  total_plans: 372
-  completed_plans: 340
-  percent: 75
+  total_phases: 54
+  completed_phases: 40
+  total_plans: 383
+  completed_plans: 376
+  percent: 74
 ---
 
 # Project State
@@ -32,6 +32,97 @@ See: .planning/PROJECT.md (updated 2026-07-03)
 > **[Updated 2026-11-20.]** That sentence described the pointer as it stood on 2026-09-13. Phases 39 and 40 have since shipped and the frontmatter pointer is now Phase 50.5. Phase 31.2 is still genuinely unfinished on the same terms — its owner checkpoint/UAT is deferred to organic beta — and this record stands.
 
 ## Current Position
+
+### UPDATE 2026-12-17 — PHASE 42.2 IS EXECUTED, VERIFIED AND GAP-CLOSED (branch `phase-42.2-execution`, pushed, no PR)
+
+**Decision contract: D-2 through D-14. D-1 is framing only** — it defines what 42.2 and the
+later clusters are and carries no 42.2 deliverable, so it is not scored.
+
+Four waves plus a D-14 mechanism amendment inside wave 1, then verification and a
+gap-closure pass. **Pushed; no PR open.** 42.1 is on `main` at `1879419f`.
+
+**What the phase delivered.** The artist surface has a palette-scope mechanism it
+**actually applies** — `.fnart-legacy` at `app/(artist)/layout.tsx`, `.fnart-canon` on the
+route's existing content div, both landing in **one commit** because the d9 keys read
+canonical triplets and an outer-policy-only tree would have regressed the already-warm
+room. All **54** in-surface usages converted: 6 through the compatibility seam, 3 direct,
+45 structural. The closure gate proves `reachable_modules(surface) ∩
+legacy_palette_consumers = ∅` over **100 modules**, rooted at the marked JSX boundary so
+`Topbar` falls outside **structurally, never by filename**.
+
+**Final gate:** `verify:token-contract` **98/98** · Jest **766 suites / 9,998 tests** ·
+`typecheck:strict`, `lint` (0 warnings), `security:migrations:verify`, `audit:gate` clean ·
+`npm run build` exit 0. **No migrations.**
+
+**Four decisions the owner or Codex made that shaped the phase:**
+
+- **D-7** — warm `panel-2` `39 36 33`, `ink-3` `137 129 114`, `border-2` cream at `.16`,
+  with `theme-border` staying cream at `.11`. One hue authority, two strengths. `ink-3`
+  sits **one channel step** from its 4.5:1 floor, which is now an automated arm.
+- **O-1** — `brandindigo` has no one-to-one alias; it fans across **both** accents, 3
+  `doing` and 6 `people`, recorded per usage rather than as a global equation.
+- **D-13** — the owner accepted a colour move on `app/profile-preview`, dev-gated with
+  mock data, with a root-only test arm added so the class of movement is caught next time.
+- **D-14** — a bounded compatibility seam, because D-6's preservation guarantee and the
+  closure gate could not both hold for a shared component whose target role the room
+  already owns. **A migration adapter, not a permanent third palette**, with a retirement
+  condition.
+
+**Three mistakes of mine this phase, all caught by agents that stopped rather than
+proceeded.** Recorded because the pattern is consistent, not to flagellate:
+
+1. **I inverted O-1's direction**, telling wave 0 to declare the accent channels as
+   brandindigo in `.fnart-legacy`. O-1 rules that nine usages *become* `doing`/`people`
+   consumers; it does not make brandindigo an authority *over* those roles, which have
+   **151 live consumers** via `d9ac`/`d9ac2`. Every one resolved periwinkle until wave 1's
+   executor measured it and stopped. **D-6 had already forbidden exactly this** — *"do not
+   invent mappings merely to fill the table"* — and I overrode it.
+2. **My conflict inventory was short by two.** `CollaboratorPicker` is shared with
+   `MetadataStudio`, making it cross-policy. I had that caller in Plan 01's own table and
+   did not carry it into the prompt.
+3. **My five-of-eleven legacy-key vocabulary** and a **comment counted as a usage**
+   produced a 65% undercount earlier in the programme.
+
+Each came from asserting absence after a partial look. The standing rule in `CLAUDE.md`
+names this, and knowing the rule has not stopped me breaking it.
+
+**Verification scored 10/13 and all six gaps are closed**, two of them real defects in the
+mechanism later clusters inherit: the compat gate accepted any **decimal-prefix** line
+number (`:13` satisfied an entry for `:136`), it was the **only** fail condition with no
+must-fail partner while a summary claimed all nine had one, and the retirement predicate
+returned `inventory.length > 0` — a label, not D-14's caller condition. **Nothing wrong
+shipped**, measured rather than assumed.
+
+**A false red worth remembering.** Wave 2's interrupted gate reported **3 failed suites /
+20 failed tests** at `Time: 215617s` — about 60 hours. The machine had been suspended
+mid-suite; a clean re-run passed 764/764 in 100.6s. **A gate interrupted by suspension is
+not a gate result**, and three failing suites right after a 54-usage recolour is exactly
+what one would start debugging.
+
+**`gsd-tools`' roadmap progress updater damaged the ROADMAP entry a second time**, the same
+way it damaged 42.1's: it replaces the first line of a multi-line paragraph and orphans the
+continuation. Repaired by hand, with the repair noting what the line used to say. **Both
+42.1's and 42.2's entries are hand-maintained for this reason.**
+
+**OWNER-ONLY, and the phase does not claim it:** the **authenticated-room visual review**.
+D-12 forbids greening the visual gate from computed checks, so the record reads
+*"Automated palette closure complete; owner visual verification pending."* Its checklist
+includes two items the rulings created — the cream `.11` / `.16` boundary pair reading as
+one family, and `panel-2` reading as raised at 1.15:1. **The typeface stays deferred**
+pending font shopping.
+
+**ALSO OPEN:** PR **#252** (CodeQL triage, 15 real alerts fixed plus 10 the board never
+listed) is **BLOCKED** on two of its own `js/path-injection` alerts — test-only,
+`process.env` source, literal filenames, the same mechanism that PR documents as a false
+positive for fifteen others. **Dismissal is the owner's call.** Main still reads 21
+critical / 13 high because those 21 are the very alerts #252 fixes, unscanned until it
+merges.
+
+**NEXT:** open 42.2's PR, then the remaining artist dark route clusters (`42.x`,
+boundaries drawn from the import graph, each independently closable), then final
+artist-dark closure, then artist light. The **admin legacy-key migration** owns the global
+legacy-definition deletion and gates every later closure:
+`.planning/todos/pending/2026-12-11-admin-legacy-key-migration.md`.
 
 ### UPDATE 2026-12-10 — PHASE 42.1 IS EXECUTED, VERIFIED AND GAP-CLOSED (branch `phase-42-execution`, unpushed)
 
@@ -60,6 +151,7 @@ repository has shipped **four structurally-green controls that enforced nothing*
    which resolves `var()` indirection recursively and **throws on anything unresolvable** rather
    than defaulting or skipping — a parser that silently yields nothing would have been the next
    structurally-green control.
+
 2. **`token-inventory.json` reproduced by count where every sibling baseline reproduces by name.**
    A one-for-one member swap held all five counts. Now a named-set diff, consistent with
    `token-scope-table.test.ts` and the wave-unplayed allowlist.
@@ -81,10 +173,12 @@ purpose** — folding them hides which half moved.
   the gradient budget, and `CopyLyricMenu.test.tsx:60` already asserts none in the markup. A
   raw-text count read the comment's own vocabulary as a usage. The gradient retirement held
   completely.
+
 - Wave 1's "seven scoped policies" is accurate **history** but stale as current state; wave 5
   reduced it to **five** because D-8 deleted the room-wrapper policy itself, not merely its effect.
   Annotated rather than rewritten — changing the number would have made it a false description of
   what wave 1 shipped.
+
 - "Seven d9 Tailwind colour keys" was checked and is **still true** (`tailwind.config.ts:91-97`).
   `d9r`/`d9sq` were `borderRadius` keys and `d9serif`/`d9sans` are `fontFamily`, so the colour
   count never moved. Left alone.
@@ -107,6 +201,7 @@ difference committed, which `42.1-ROOM-SURFACE-HANDOFF.md` records. A jsdom-abse
 - The retention cron check in the Vercel log, both `activated: true`.
 - A pixel-level confirmation on an authenticated Writer's Room page. Wave 6 recorded this honestly
   as unverifiable in-session rather than claiming it; there is no jsdom-backed way to observe it.
+
 - **The typeface is deferred by explicit owner decision, pending font shopping.** Not a failure
   and not a gap.
 
@@ -1350,6 +1445,7 @@ Coverage: 28/28 v1 requirements mapped ✓ (Phase 8 is schema foundation with no
 | Phase 37 P09 | 25min | 3 tasks | 10 files |
 | Phase 38.0.1 P13 | 45min | 3 tasks | 5 files |
 | Phase 42 P01 | 15min | 2 tasks | 1 files |
+| Phase 42.2 P02 | 120 | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -1631,6 +1727,8 @@ Recent decisions affecting current work (v1.2 The Green Room):
 - [Phase 261004-wlk]: Trigger-based tracks.work_id lockdown (migration 231), not migration 040's table-revoke-then-column-allowlist pattern — tracks has grown its column list four times with zero grant bookkeeping; a trigger's protection does not depend on the table's grant state and cannot rot the way migration 230's column REVOKE already did
 - [Phase 261004-wlk]: Guard checks (SELECT auth.role()) = 'service_role' (or NULL), never current_user — SECURITY DEFINER changes current_user to the function owner during the call, which would make a current_user-based guard blind to graduate_song_passport_to_release()'s real caller; auth.role() reads the connection's JWT claim and survives the identity switch -- matches migration 209's already-shipped idiom
 - [Phase 42]: Phase 42-01: migration 256 allocated first to Phase 42, not reserved for the 50.5 unnumbered contract migration (C2a's pre-work already consumed 254/255)
+- [Phase ?]: 42.2-02: No accent or status role declared in either artist palette policy -- the orchestrator's wave-0 brief had inverted O-1's direction, repainting 151 live d9ac/d9ac2 usages; corrected
+- [Phase ?]: 42.2-02: AccountContextSwitch.tsx's raw-var branch stays reachable from the artist shell by import; the guard is the appearance prop (named check), not an import-graph exclusion
 
 ### Pending Todos
 
@@ -1666,6 +1764,8 @@ Recent decisions affecting current work (v1.2 The Green Room):
 - 25-04: plan frontmatter references requirement TEAM-03 but REQUIREMENTS.md still has no Phase 25 section registering it (requirements.mark-complete returned not_found) -- same pre-existing gap pattern as 25-01/25-02/16/22/28, deferred to a future /gsd-docs-update pass, not fixed by this executor
 - 25-04: funun_staff (migration 089, unpushed) has no active/deactivated_at column -- PATCH /api/admin/staff/[id]'s { active:false } deactivate signal clears app_metadata.staff_role to null (real, immediate access revocation) but leaves no queryable "deactivated" flag on funun_staff for a future Team Members list UI to render. Candidate follow-up if a migration author revisits funun_staff.
 - 23-01: plan frontmatter references requirement SYNC-01 but REQUIREMENTS.md has no Phase 23 section registering it (requirements.mark-complete returned not_found) -- same pre-existing gap pattern as Phases 16/22/25/28, deferred to a future /gsd-docs-update pass, not fixed by this executor
+- ~~42.2-02 Wave 1 STOP: applying the artist policies as defined in Plan 01's artist-theme.ts repaints every d9ac/d9ac2 accent usage in the Writer's Room (24 files, ~70+ sites) from canonical doing/people (255,154,60 / 60,200,255) to O-1's brandindigo (129,140,248) -- --doing-rgb/--people-rgb is a pre-existing heavily-consumed canonical role via the d9ac/d9ac2 bridge, not a sourceless role. Verified in scripts/verify-token-contract.ts Group J2 (uncommitted). Needs owner decision before Wave 1 proceeds.~~ — RESOLVED 2026-12-14: the orchestrator's brief had inverted O-1's direction. `components/artist/artist-theme.ts` no longer declares `doing`/`people` in either policy; both accent channels fall through to canonical `:root` (`app/globals.css:55-56`), preserving the 151 live `d9ac`/`d9ac2` consumers in `components/catalogue/`. `scripts/verify-token-contract.ts`'s Group J2 proves the room's full d9/theme-* census (baseline-keyed against `.planning/baselines/d9-computed-colour.json`) resolves unchanged under the applied policies: 74/74 named checks pass. Wave 1 (42.2-02) is complete, both tasks done, see `42.2-02-SUMMARY.md`.
+- 42.2-02: plan frontmatter references requirements D-1/D-2/D-4/D-5/D-6/D-9 but REQUIREMENTS.md has no Phase 42.2 section registering them (requirements.mark-complete returned not_found for all six) -- same pre-existing gap pattern as Phases 16/22/23/25/28, deferred to a future /gsd-docs-update pass, not fixed by this executor
 
 ### Quick Tasks Completed
 
@@ -1769,7 +1869,7 @@ Recommendation if/when this becomes necessary: exhaust the Vercel upgrade path f
 
 ## Session Continuity
 
-Last session: 2026-12-05T15:22:09.234Z
+Last session: 2026-12-14T23:28:49.445Z
 Stopped at: Phase 40 context continued — 14 decisions
 Resume file: 
 None

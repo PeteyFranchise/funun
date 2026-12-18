@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-10T22:27:58.586Z",
+  "generatedAt": "2026-12-14T00:00:00.000Z",
   "candidateCount": 91,
-  "definitionsCount": 57,
-  "aliasesCount": 8,
+  "definitionsCount": 60,
+  "aliasesCount": 10,
   "bracketDiscriminator": {
     "awareCount": 66,
     "naiveCount": 58,
@@ -1095,6 +1095,16 @@
       "value": "251 191 36",
       "group": "color",
       "isAlias": false
+    },
+    "artist-compat-doing": {
+      "value": "rgb(var(--artist-compat-doing-rgb, var(--doing-rgb)) / <alpha-value>)",
+      "group": "color",
+      "isAlias": true
+    },
+    "artist-compat-people": {
+      "value": "rgb(var(--artist-compat-people-rgb, var(--people-rgb)) / <alpha-value>)",
+      "group": "color",
+      "isAlias": true
     },
     "brandfuchsia": {
       "value": "#D946EF",

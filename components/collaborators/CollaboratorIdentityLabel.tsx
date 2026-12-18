@@ -61,11 +61,11 @@ export function CollaboratorIdentityLabel({
 
       {handleLabel &&
         (href ? (
-          <Link href={href} className="max-w-full truncate text-[12px] text-brandindigo hover:underline">
+          <Link href={href} className="max-w-full truncate text-[12px] text-artist-compat-people hover:underline">
             {handleLabel}
           </Link>
         ) : (
-          <span className="max-w-full truncate text-[12px] text-brandindigo">{handleLabel}</span>
+          <span className="max-w-full truncate text-[12px] text-artist-compat-people">{handleLabel}</span>
         ))}
     </span>
   )

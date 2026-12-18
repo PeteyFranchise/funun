@@ -1,4 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import { CopyLyricMenu } from './CopyLyricMenu'
 import type { LyricBlockRecord } from '@/lib/catalogue/blocks'
 
@@ -58,5 +60,12 @@ describe('CopyLyricMenu', () => {
   it('spends no gradient (this pad reserves bg-grad for nothing on this control)', () => {
     const markup = renderToStaticMarkup(<CopyLyricMenu blocks={blocks} />)
     expect(markup).not.toContain('bg-grad')
+  })
+
+  it('contains none of the eleven-key legacy palette vocabulary this re-skin retires (42.2-03)', () => {
+    // Source-level, same shape as WorkHeader.test.tsx:142 — all 11 usages in
+    // this file converted to canonical theme-* classes.
+    const source = readFileSync(join(__dirname, 'CopyLyricMenu.tsx'), 'utf8')
+    expect(source).not.toMatch(/\b(?:bg|text|border|ring|outline)-(?:brandfuchsia|brandindigo|card2|card|hairstrong|hair|ink|lavdim|lav|money2|money)\b/)
   })
 })

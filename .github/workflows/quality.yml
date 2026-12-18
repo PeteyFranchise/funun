@@ -17,7 +17,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # fetch-depth: 0 (full history, not the default shallow depth-1
+      # clone) -- three __tests__/*.test.ts suites (room-content-palette,
+      # artist-palette-applied, artist-palette-policy) assert against
+      # historical commits pinned by SHA (`git show <sha>:<path>`, `git
+      # diff <sha>^ <sha>`). A pinned SHA is durable against moving refs
+      # like HEAD~N, but it is NOT durable against a shallow clone, which
+      # has no history at all beyond the tip commit. 42.2-06 (this fix).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           # 22, not 20. Node 20 is EOL, and Phase 42.1's sentinel proof needs

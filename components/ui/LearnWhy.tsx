@@ -29,7 +29,7 @@ export function LearnWhy({
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="inline-flex items-center gap-1 rounded text-[11.5px] font-medium text-lav/80 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lav/50"
+        className="inline-flex items-center gap-1 rounded text-[11.5px] font-medium text-theme-ink-2/80 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-ink-2/50"
       >
         {label}
         <svg

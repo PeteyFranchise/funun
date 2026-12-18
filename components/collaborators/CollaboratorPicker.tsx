@@ -149,7 +149,7 @@ export function CollaboratorPicker({ onSelect, excludeIds = [] }: Props) {
       {/* Dropdown panel */}
       {open && (
         <div
-          className="absolute left-0 top-full z-50 mt-1 min-w-[240px] max-w-[320px] rounded-xl border border-hairstrong bg-card shadow-xl"
+          className="absolute left-0 top-full z-50 mt-1 min-w-[240px] max-w-[320px] rounded-xl border border-theme-border-2 bg-theme-panel shadow-xl"
           role={addingNew ? undefined : 'listbox'}
         >
           {addingNew ? (
@@ -201,7 +201,7 @@ export function CollaboratorPicker({ onSelect, excludeIds = [] }: Props) {
 
                     {favorites.length > 0 && (
                       <>
-                        <li className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wide text-lavdim">
+                        <li className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wide text-theme-ink-3">
                           FAVORITES
                         </li>
                         {favorites.map(collab => (
@@ -217,7 +217,7 @@ export function CollaboratorPicker({ onSelect, excludeIds = [] }: Props) {
 
                     {mostRecent.length > 0 && (
                       <>
-                        <li className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wide text-lavdim">
+                        <li className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wide text-theme-ink-3">
                           RECENTLY ADDED
                         </li>
                         {mostRecent.map(collab => (
@@ -233,7 +233,7 @@ export function CollaboratorPicker({ onSelect, excludeIds = [] }: Props) {
 
                     {allRest.length > 0 && (
                       <>
-                        <li className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wide text-lavdim">
+                        <li className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wide text-theme-ink-3">
                           ALL COLLABORATORS
                         </li>
                         {allRest.map(collab => (
@@ -251,11 +251,11 @@ export function CollaboratorPicker({ onSelect, excludeIds = [] }: Props) {
               </ul>
 
               {/* Add new collaborator — bottom action */}
-              <div className="border-t border-hair">
+              <div className="border-t border-theme-border">
                 <button
                   type="button"
                   onClick={() => setAddingNew(true)}
-                  className="w-full px-4 py-2 text-left text-sm font-medium text-brandindigo hover:bg-white/5"
+                  className="w-full px-4 py-2 text-left text-sm font-medium text-artist-compat-doing hover:bg-white/5"
                 >
                   Add new collaborator
                 </button>
@@ -299,7 +299,7 @@ function PickerItem({
           align="left"
           nameClassName="text-sm text-white"
         />
-        <span className="block text-xs text-lavdim">{detail}</span>
+        <span className="block text-xs text-theme-ink-3">{detail}</span>
       </button>
     </li>
   )

@@ -20,16 +20,23 @@ const config: Config = {
         // place turns that into cream-on-white. The canonical, TEXT
         // meaning of "ink" lives at the namespaced `theme-ink` key
         // below. RETIREMENT GATE: this key is removed when its
-        // reachable consumer count reaches zero — that is 42.2's
-        // closure gate, not this plan's. Never two Tailwind definitions
-        // named `ink` with different meanings.
+        // reachable consumer count reaches zero — that is a PER-SURFACE
+        // gate each surface wave owns as it ports off this key, not a
+        // single phase's closure gate. 42.2 is one such surface wave: it
+        // defines two artist palette policies and, once applied, ports
+        // the Writer's Room content surface off this key for its own
+        // reachable usages — it deletes no repository-wide definition
+        // (scope ruling, "The gate, replaced";
+        // __tests__/palette-single-source.test.ts carries the twin of
+        // this correction). Never two Tailwind definitions named `ink`
+        // with different meanings.
         ink: '#000000', // page background (pure black, neutral ground) — frozen
         card: '#121214', // card / panel surface
         card2: '#161618', // raised surface (nav active, chips, icon tiles)
         lav: '#d4d4d8', // secondary text (neutral grey)
         lavdim: '#8b8b97', // tertiary / muted / inactive nav
-        brandindigo: '#818CF8', // gradient start
-        brandfuchsia: '#D946EF', // gradient end
+        brandindigo: '#818CF8', // legacy brand-gradient start; also overloaded as a general accent
+        brandfuchsia: '#D946EF', // legacy brand-gradient end; still used by surviving gradients
         money: '#F59E0B', // money / earnings
         money2: '#F4C77B',
         hair: 'rgba(255,255,255,.08)', // hairline border
@@ -106,9 +113,25 @@ const config: Config = {
         // instead — `<alpha-value>` would make them fully opaque with no
         // modifier, and `color-mix()` cannot take a `/NN` modifier at all
         // (42.1-RESEARCH.md §3.2(b); proved in
-        // __tests__/token-contract-bridge.test.ts). `theme-border` does NOT
-        // exist here — `--border` is canonical but not bridged in this wave
-        // (D-8; see 42.1-TOKEN-CONTRACT.md §3).
+        // __tests__/token-contract-bridge.test.ts).
+        //
+        // `theme-border` (42.2-01, D-6/D-7/D-9): added here because the
+        // Writer's Room's two artist palette policies
+        // (components/artist/artist-theme.ts) need ONE bridge key whose
+        // CHANNEL differs per policy, not merely its alpha. `--border`
+        // itself stays a literal at app/globals.css:24, never repointed
+        // (D-8; 535 raw consumers) — this key reads the channel instead, and
+        // is that channel's only reader today (verified: `--border-rgb`
+        // occurs exactly once across app/, components/, lib/, scripts/ and
+        // this file — its own declaration at app/globals.css:78). The
+        // `var(--border-a, 0.08)` fallback makes `.fnart-legacy` (which sets
+        // no `--border-a`) resolve exactly `hair`'s `.08`, while
+        // `.fnart-canon` sets `--border-a: 0.11` and a cream `--border-rgb`
+        // to resolve exactly `d9hair` — one hairline in the room, not a
+        // cream one and a white one. No `<alpha-value>` placeholder, so this
+        // key takes no slash modifier, same constraint as `theme-border-2`
+        // directly below.
+        'theme-border': 'rgb(var(--border-rgb) / var(--border-a, 0.08))',
         'theme-ground': 'rgb(var(--ground-rgb) / <alpha-value>)',
         'theme-panel': 'rgb(var(--panel-rgb) / <alpha-value>)',
         'theme-panel-2': 'rgb(var(--panel-2-rgb) / <alpha-value>)',
@@ -150,6 +173,51 @@ const config: Config = {
         // `var(--wave-unplayed)` consumers (verified in
         // __tests__/wave-unplayed-role.test.ts).
         'theme-wave-unplayed': 'rgb(var(--ink-2-rgb) / 0.45)',
+
+        // ─── artist-compat-* (42.2 D-14) — a BOUNDED, TEMPORARY migration ──
+        // adapter, not a third palette and not a canonical role. Ruling:
+        // .planning/reviews/CODEX-RESPONSE-261214-shared-component-accent-
+        // conflict.md. Named `artist-compat-*` (not `theme-compat-*`) on
+        // purpose — these are NOT part of the `theme-*` canonical contract
+        // above; they exist only so the four shared components named in
+        // `lib/tailwind-guard/artist-compat-inventory.ts` can keep rendering
+        // their historical `brandindigo` value for an unported caller while
+        // rendering the real canonical accent for a ported one, with NO
+        // prop telling the component which. The names carry `compat` so no
+        // reader mistakes either for a canonical role — never call these
+        // `theme-doing`/`theme-people`, and never name either brandindigo.
+        //
+        // Each reads its OWN channel (`--artist-compat-doing-rgb` /
+        // `--artist-compat-people-rgb`), with a FALLBACK to the real
+        // canonical channel — same two-argument `var(--x, var(--y))` shape
+        // `theme-border` above already uses for `--border-a`, so this is a
+        // proven-to-compile pattern, not a new one. NEITHER channel is
+        // declared at `:root` (that would make it a root-level ALIAS of
+        // `--doing-rgb`/`--people-rgb`, which `__tests__/token-inventory-
+        // classify.test.ts` asserts root channel definitions never are —
+        // deliberately: the fallback belongs in the Tailwind KEY, not in a
+        // third declaration site). The two artist palette policies
+        // (components/artist/artist-theme.ts) are the ONLY place either
+        // channel is ever declared: `.fnart-legacy` sets the literal
+        // historical `brandindigo` triplet; `.fnart-canon` sets a var
+        // reference to the real accent channel. Everywhere else — no
+        // policy at all, or a policy whose declaration was removed — the
+        // fallback resolves the real canonical channel directly, because
+        // `--doing-rgb`/`--people-rgb` themselves ARE literal root
+        // declarations (never aliases). Both take `<alpha-value>`, same as
+        // `theme-doing`/`theme-people`, because the recorded inventory's
+        // usages include slash-modified forms (`/20`, `/5`, `/70`, `/15`).
+        //
+        // RETIREMENT (D-14's own condition, restated here so this file does
+        // not drift from it): this pair may exist only while at least one
+        // named shared component in the inventory has both a canonical-
+        // policy caller and a legacy-policy caller. When every reachable
+        // artist caller is canonical, replace `artist-compat-doing`/
+        // `artist-compat-people` with `theme-doing`/`theme-people` at every
+        // call site, delete both channels from artist-theme.ts, and delete
+        // these two keys.
+        'artist-compat-doing': 'rgb(var(--artist-compat-doing-rgb, var(--doing-rgb)) / <alpha-value>)',
+        'artist-compat-people': 'rgb(var(--artist-compat-people-rgb, var(--people-rgb)) / <alpha-value>)',
       },
       backgroundImage: {
         grad: 'linear-gradient(105deg,#818CF8 0%,#D946EF 100%)',

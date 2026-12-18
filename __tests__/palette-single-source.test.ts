@@ -45,8 +45,9 @@ const ROOT = process.cwd()
 // rule and is bridged to Tailwind as the namespaced `theme-ink` key — never
 // as a second definition of `ink` itself. Do NOT "fix" this map into
 // agreement with the canonical meaning while those 52 consumers still
-// depend on the legacy one; the retirement is 42.2's closure gate, not a
-// typo here.
+// depend on the legacy one; the retirement is a per-surface gate each
+// surface wave owns as it ports off this key, not a single phase's closure
+// gate, and not a typo here (scope ruling, "The gate, replaced").
 const NAME_MAP: Array<{ tw: string; css: string }> = [
   { tw: 'ink', css: '--bg' },
   { tw: 'card', css: '--card' },
@@ -366,9 +367,11 @@ describe('no dark, blue-dominant surface literal survives (app/components only)'
 //
 // RETIREMENT GATE, mirroring the wording tailwind.config.ts's own frozen
 // `ink` key comment uses for the same reason: this guard is retired, not
-// edited into agreement, the day 42.2's repoint reaches the legacy `:root`
-// block below. 42.1 does not repoint these declarations under D-8 -- that is
-// 42.2's closure gate. When 42.2 repoints them, THIS DESCRIBE BLOCK FAILS
+// edited into agreement, the day a later surface wave's repoint reaches the
+// legacy `:root` block below. 42.1 does not repoint these declarations under
+// D-8 -- that repoint is a per-surface gate, not a single phase's closure
+// gate (scope ruling, "The gate, replaced"). When a surface wave repoints
+// them, THIS DESCRIBE BLOCK FAILS
 // LOUDLY, on purpose. The correct response at that point is to delete this
 // block in the same change that does the repoint, not to edit
 // LEGACY_ROOT_BLOCK into agreement with the new values -- editing the

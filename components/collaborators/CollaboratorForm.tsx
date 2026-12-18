@@ -133,7 +133,7 @@ export function CollaboratorForm({ initial, onSaved, onCancel, onSwitchToInvite 
              control); CollaboratorRoster's "creating" instance is the only
              caller that currently passes it. ─────────────────────────── */}
       {!isEditing && (
-        <div className="rounded-lg border border-brandindigo/20 bg-brandindigo/5 px-4 py-3 text-sm text-white/70 space-y-1">
+        <div className="rounded-lg border border-artist-compat-people/20 bg-artist-compat-people/5 px-4 py-3 text-sm text-white/70 space-y-1">
           <p className="font-semibold text-white/90">
             Skip the hassle — invite them to Funūn and let them do the typing.
           </p>
@@ -142,7 +142,7 @@ export function CollaboratorForm({ initial, onSaved, onCancel, onSwitchToInvite 
             <button
               type="button"
               onClick={onSwitchToInvite}
-              className="text-xs font-semibold text-brandindigo hover:text-white"
+              className="text-xs font-semibold text-artist-compat-doing hover:text-white"
             >
               Invite instead
             </button>
@@ -151,7 +151,7 @@ export function CollaboratorForm({ initial, onSaved, onCancel, onSwitchToInvite 
       )}
 
       {/* ── Legal name guidance callout ─────────────────────────── */}
-      <div className="rounded-lg border border-lav/20 bg-lav/5 px-4 py-3 text-sm text-white/70 space-y-1">
+      <div className="rounded-lg border border-theme-ink/20 bg-theme-ink/5 px-4 py-3 text-sm text-white/70 space-y-1">
         <p className="font-semibold text-white/90">Use the exact legal name</p>
         <p>
           This name must appear <span className="text-white font-medium">identically</span> on

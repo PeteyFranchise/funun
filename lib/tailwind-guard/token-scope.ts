@@ -43,6 +43,7 @@
 import { FNBL_CSS } from '../../components/buyer/fnbl-theme'
 import { ADMIN_CONSOLE_CSS } from '../../components/admin/console-theme'
 import { SELP_CSS } from '../../components/selects-player/theme'
+import { ARTIST_PALETTE_CSS } from '../../components/artist/artist-theme'
 
 export type Classification = 'DECLARES' | 'CONSUMES' | 'ABSENT'
 
@@ -76,7 +77,14 @@ export const CANONICAL_TOKENS = [
 ] as const
 export type CanonicalToken = (typeof CANONICAL_TOKENS)[number]
 
+// 42.2-01: two artist palette policies added (5 -> 7) -- the highest-
+// consequence masking entry in this whole table, since each one masks all
+// eight of D-6's roles at the shell boundary. This list is independent of
+// `lib/tailwind-guard/route-policies.ts`'s own `POLICY_NAMES` (a different
+// list, the jsdom probe set) -- do not conflate the two.
 export const POLICY_NAMES = [
+  'artist-shell-legacy',
+  'room-content-canon',
   'buyer-light-base',
   'buyer-dark-override',
   'admin-dark-base',
@@ -167,6 +175,8 @@ export type PolicyBlocks = Record<PolicyName, string>
  */
 export function extractPolicyBlocks(): PolicyBlocks {
   return {
+    'artist-shell-legacy': extractRuleBody(ARTIST_PALETTE_CSS, /\.fnart-legacy/),
+    'room-content-canon': extractRuleBody(ARTIST_PALETTE_CSS, /\.fnart-canon/),
     'buyer-light-base': extractRuleBody(FNBL_CSS, /\.fnbl/),
     'buyer-dark-override': extractRuleBody(FNBL_CSS, /\.fnbl\[data-theme="dark"\]/),
     'admin-dark-base': extractRuleBody(ADMIN_CONSOLE_CSS, /\.fncon/),
@@ -207,6 +217,16 @@ export type Provenance =
   | { kind: 'phase-42-lock'; lockedValue: string }
   | { kind: 'derived-from-console'; consoleSource: string; consoleValue: string }
   | { kind: 'open-role'; note: string }
+  // D-7 (42.2-01 Task 3, CODEX-RESPONSE-261214-d7-warm-steps.md): the
+  // retirement states for a role that left `legacy-carry` behind. `decided`
+  // names the checkpoint that set the value and the value itself, so a
+  // comment can cite this table instead of re-typing the hex.
+  // `decided-by-deferral` exists for the recorded-default branch (not taken
+  // here — all three sourceless roles took `decide-now`) and still forbids
+  // `provisionalValue`/`designOwner: '42.2'` from outliving the phase that
+  // owned them.
+  | { kind: 'decided'; decidedValue: string; decidedIn: string; note: string }
+  | { kind: 'decided-by-deferral'; checkpoint: string; carriedValue: string }
 
 export const PROVENANCE: Partial<Record<CanonicalToken, Provenance>> = {
   ground: { kind: 'd9-mapped', d9Role: 'd9bg', d9Hex: '#0e0d0b' },
@@ -219,33 +239,28 @@ export const PROVENANCE: Partial<Record<CanonicalToken, Provenance>> = {
   'warning-fg': { kind: 'phase-42-lock', lockedValue: '#fbbf24' },
   'danger-fg': { kind: 'derived-from-console', consoleSource: '--rose-fg', consoleValue: '#F9A8C0' },
   // The three sourceless roles. d9 has six colour roles plus one derived
-  // line and defines NONE of these.
+  // line and defines NONE of these. 42.1 carried the cool legacy values
+  // here as `legacy-carry`/`provisional-value`; that carry expired in
+  // Phase 42.2 D-7 (decided 2026-12-14, `decide-now` — not
+  // `decided-by-deferral`). No role below still carries
+  // `provisionalValue: true` or `designOwner: '42.2'`.
   'panel-2': {
-    kind: 'legacy-carry',
-    legacySource: '--card-2',
-    legacyValue: '#161618',
-    provisionalValue: true,
-    notFromD9: true,
-    designOwner: '42.2',
-    visualChangeIn42_1: 'none',
+    kind: 'decided',
+    decidedValue: '#272421',
+    decidedIn: 'Phase 42.2 D-7 (2026-12-14, CODEX-RESPONSE-261214-d7-warm-steps.md)',
+    note: 'warm raised surface; lifted ~6% toward canonical cream ink off the inherited cool/darker carry; no WCAG ratio claimed (neither an essential boundary nor text)',
   },
   'ink-3': {
-    kind: 'legacy-carry',
-    legacySource: '--lav-dim',
-    legacyValue: '#8b8b97',
-    provisionalValue: true,
-    notFromD9: true,
-    designOwner: '42.2',
-    visualChangeIn42_1: 'none',
+    kind: 'decided',
+    decidedValue: '#898172',
+    decidedIn: 'Phase 42.2 D-7 (2026-12-14, CODEX-RESPONSE-261214-d7-warm-steps.md)',
+    note: 'warm tertiary text; minimum 4.5:1 against the room panel (measured 4.59:1); do not darken below the 4.5:1 floor to manufacture separation',
   },
   'border-2': {
-    kind: 'legacy-carry',
-    legacySource: '--border-strong',
-    legacyValue: 'rgba(255,255,255,.16)',
-    provisionalValue: true,
-    notFromD9: true,
-    designOwner: '42.2',
-    visualChangeIn42_1: 'none',
+    kind: 'decided',
+    decidedValue: '#ece6da',
+    decidedIn: 'Phase 42.2 D-7 (2026-12-14, CODEX-RESPONSE-261214-d7-warm-steps.md)',
+    note: 'cream emphasis boundary paired with theme-border (cream .11 quiet / cream .16 emphasis); supplemental boundary, never a 3:1 state indicator, never the sole focus/selection/validation/status cue',
   },
 }
 

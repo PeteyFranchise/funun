@@ -16,6 +16,7 @@ import {
   PDF_FONT_FAMILY,
   PDF_FONT_FILES,
 } from './fonts'
+import { stripComments } from '@/lib/source-text/strip-comments'
 
 // Every literal non-ASCII character any of the three renderers can emit,
 // per the plan's required-coverage set: c-acute, u-macron, and the
@@ -119,9 +120,8 @@ describe('glyph coverage guard — all three PDF renderer sources', () => {
   // Strip // line comments and /* */ block comments before scanning, so
   // this guard can never be satisfied (or defeated) by prose in a
   // comment — only real StyleSheet.create({...}) object literals count.
-  function stripComments(src: string): string {
-    return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
-  }
+  // 42.2-04 (D-11): imported from the shared helper rather than defined
+  // locally — this was one of the eleven repeated copies.
 
   it('every fontFamily style value is the registered PDF_FONT_FAMILY', () => {
     // Renderers express fontFamily either as the imported PDF_FONT_FAMILY

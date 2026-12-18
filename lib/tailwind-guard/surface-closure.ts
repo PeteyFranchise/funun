@@ -1,0 +1,1001 @@
+// ─── Surface closure gate (42.2-04) ─────────────────────────────────────
+//
+// WHAT THIS PROVES, as the ruling's own formula:
+//
+//   reachable_modules(surface) ∩ legacy_palette_consumers = ∅
+//     AND every reachable compatibility consumer resolves to its declared
+//     canonical target under the surface policy
+//
+// The entry point is a marked JSX ELEMENT, not a module. D-3 forbids
+// excluding the entry module's sibling layout component by filename —
+// "a filename exception would encode an implementation accident rather
+// than the owned surface" — so this gate locates the one element carrying
+// the canonical policy class (`.fnart-canon`) inside the entry module's
+// JSX, and walks the REAL import graph rooted at the imports whose only
+// reference is a JSX tag rendered OUTSIDE that element's span. The sibling
+// layout component falls outside because the gate can SEE it is a sibling,
+// never because its filename is excluded anywhere below — assert that for
+// yourself: this file's own source names no excluded component by
+// filename anywhere in its logic (see `collectBoundaryIncludedBindings`'s
+// header for the structural rule that does the excluding).
+//
+// TWO WALKS, two different root sets, two different numbers, both named:
+//   - `reachableFromModule`  — walks from EVERY top-level static import of
+//     the entry module (the whole route file's own import graph), PLUS the
+//     entry module itself.
+//   - `reachableFromBoundary` — walks from every top-level import EXCEPT
+//     those whose only reference is a JSX tag rendered outside the marked
+//     element's span, PLUS the entry module itself.
+// Measured in this checkout: 101 and 100. The only import present in the
+// module walk and absent from the boundary walk is the sibling layout
+// component mentioned above — a zero-import leaf, so no further nodes hide
+// behind it.
+//
+// SEARCH SPACE: `git ls-files` only, per the gate_design's own instruction.
+// `.claude/worktrees/` is a second, UNTRACKED checkout of this repository
+// (`.git/info/exclude:12`) and must never enter any count this module
+// produces.
+
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { execSync } from 'node:child_process'
+import path from 'node:path'
+import * as ts from 'typescript'
+import { VARIANT_CHAIN, MODIFIER_GROUP } from './d9-census'
+import {
+  ARTIST_COMPAT_INVENTORY,
+  isKnownCompatSite,
+  type ArtistCompatUsage,
+} from './artist-compat-inventory'
+
+// ─── The eleven-key legacy vocabulary — ONE constant, read by the gate,
+// the tests and the report (interface_context's explicit instruction: a
+// second copy is how a vocabulary goes stale; CONTEXT.md records a 65%
+// undercount from exactly that mistake). ─────────────────────────────────
+export const LEGACY_VOCABULARY = [
+  'brandfuchsia',
+  'brandindigo',
+  'card2', // longer-first: card2 before card, hairstrong before hair, lavdim before lav
+  'card',
+  'hairstrong',
+  'hair',
+  'ink',
+  'lavdim',
+  'lav',
+  'money2',
+  'money',
+] as const
+export type LegacyToken = (typeof LEGACY_VOCABULARY)[number]
+
+// Utility prefixes a legacy key can follow. Same six d9-census already
+// proved cover every live colour utility in this repository, PLUS
+// `outline` — `outline-lav` was a real pre-conversion usage
+// (`components/ui/LearnWhy.tsx:32`, converted by 42.2-03) that the d9
+// census's own prefix list does not need to cover (d9 tokens never used
+// `outline-`) but the legacy census does.
+const LEGACY_PREFIX_GROUP = '(?:bg|text|border|outline|accent|decoration|ring)'
+
+function legacyTokenAlternation(): string {
+  return [...LEGACY_VOCABULARY].sort((a, b) => b.length - a.length).join('|')
+}
+
+function buildLegacyRegex(): RegExp {
+  return new RegExp(
+    `(?<![\\w:-])${VARIANT_CHAIN}${LEGACY_PREFIX_GROUP}-(?:${legacyTokenAlternation()})${MODIFIER_GROUP}(?![\\w])`,
+    'g'
+  )
+}
+
+/** Extracts the bare legacy token name a matched class carries, e.g.
+ * `border-hairstrong/20` -> `hairstrong`. */
+function tokenFromMatch(rawMatch: string): LegacyToken {
+  const withoutVariants = rawMatch.replace(new RegExp(`^${VARIANT_CHAIN}`), '')
+  const withoutPrefix = withoutVariants.replace(new RegExp(`^${LEGACY_PREFIX_GROUP}-`), '')
+  const withoutModifier = withoutPrefix.replace(/\/.*$/, '')
+  return withoutModifier as LegacyToken
+}
+
+/**
+ * Blanks `//` and `/* *\/` comment TEXT with spaces (newlines preserved),
+ * rather than removing it — deliberately NOT `lib/source-text/strip-
+ * comments.ts`. That helper REMOVES comment text, which shifts every
+ * subsequent line number and character offset; this gate needs file:line
+ * accuracy in every emitted violation, and needs the marked element's
+ * character span to stay valid against the scanned text. A distinct
+ * function for a distinct requirement — not a reintroduction of the
+ * thrice-repeated "read a comment as code" defect D-11 fixed, because this
+ * one still refuses to let comment TEXT satisfy the legacy-class match; it
+ * only differs in HOW it refuses (blank, not delete).
+ */
+function blankCommentsPreservingPositions(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '))
+    .replace(/\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '))
+}
+
+export type LegacyConsumer = { site: string; token: LegacyToken }
+
+/** Finds every legacy-vocabulary usage in `content` (already comment-
+ * blanked), returning `{ line, token }` for each. `content` is the FULL
+ * file text when `region` is omitted; when `region` is given, only matches
+ * whose start offset falls within `[region.start, region.end)` are
+ * returned — the entry module's region-sensitive rule from
+ * `<gate_design>`. */
+export function findLegacyUsages(
+  content: string,
+  region?: { start: number; end: number }
+): { line: number; token: LegacyToken }[] {
+  const regex = buildLegacyRegex()
+  const out: { line: number; token: LegacyToken }[] = []
+  let m: RegExpExecArray | null
+  while ((m = regex.exec(content)) !== null) {
+    if (region && (m.index < region.start || m.index >= region.end)) continue
+    const before = content.slice(0, m.index)
+    const line = before.split('\n').length
+    out.push({ line, token: tokenFromMatch(m[0]) })
+  }
+  return out
+}
+
+// ─── Search space: tracked files only (git ls-files) ───────────────────
+
+let TRACKED_FILES_CACHE: Set<string> | null = null
+
+/** The set of tracked files (relative POSIX paths from repo root), via
+ * `git ls-files` — never a filesystem walk, so `.claude/worktrees/`
+ * (excluded at `.git/info/exclude:12`) can never enter any count this
+ * module produces. Cached per-process; callers that need a fresh view
+ * (none today) can bypass via `refresh`. */
+export function trackedFiles(repoRoot: string = process.cwd(), refresh = false): Set<string> {
+  if (TRACKED_FILES_CACHE && !refresh) return TRACKED_FILES_CACHE
+  const out = execSync('git ls-files', { cwd: repoRoot, encoding: 'utf8' })
+  TRACKED_FILES_CACHE = new Set(out.split('\n').filter(Boolean))
+  return TRACKED_FILES_CACHE
+}
+
+// ─── Specifier classification ───────────────────────────────────────────
+
+export type SpecifierClass = 'local' | 'external' | 'unknown'
+
+function isLocalSpecifier(specifier: string): boolean {
+  return specifier.startsWith('.') || specifier.startsWith('@/')
+}
+
+// A conservative, deliberately narrow "this looks like a real npm/node
+// bare specifier" test — letters, digits, `@`, `.`, `/`, `_`, `-` only, no
+// template-literal residue (`${`), no whitespace, non-empty. Anything that
+// fails this is "unknown candidate": a specifier that is neither
+// resolvable locally nor recognizably external.
+function looksLikeValidExternalSpecifier(specifier: string): boolean {
+  if (specifier.length === 0) return false
+  return /^[a-zA-Z@][\w@./-]*$/.test(specifier)
+}
+
+export function classifySpecifier(specifier: string): SpecifierClass {
+  if (isLocalSpecifier(specifier)) return 'local'
+  if (looksLikeValidExternalSpecifier(specifier)) return 'external'
+  return 'unknown'
+}
+
+/** Resolves a LOCAL specifier (`.`-relative or `@/`-aliased) to an absolute
+ * file path, trying the same extension order Next.js module resolution
+ * does: exact path, `.tsx`, `.ts`, `/index.tsx`, `/index.ts`. Returns
+ * `undefined` if none exists on disk — the "unresolved import edge" case,
+ * never silently treated as absent. */
+export function resolveLocalSpecifier(specifier: string, fromFileAbsDir: string, repoRoot: string): string | undefined {
+  const basePath = specifier.startsWith('@/')
+    ? path.join(repoRoot, specifier.slice(2))
+    : path.resolve(fromFileAbsDir, specifier)
+  const candidates = [
+    basePath,
+    `${basePath}.tsx`,
+    `${basePath}.ts`,
+    path.join(basePath, 'index.tsx'),
+    path.join(basePath, 'index.ts'),
+  ]
+  for (const candidate of candidates) {
+    try {
+      if (existsSync(candidate) && statSync(candidate).isFile()) return candidate
+    } catch {
+      // fall through
+    }
+  }
+  return undefined
+}
+
+// ─── AST helpers (TypeScript compiler API — a real parser, never a regex
+// pretending to understand JSX) ───────────────────────────────────────────
+
+function parseSource(absPath: string): ts.SourceFile {
+  const text = readFileSync(absPath, 'utf8')
+  const kind = absPath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  return ts.createSourceFile(absPath, text, ts.ScriptTarget.Latest, true, kind)
+}
+
+type RawImportSpecifier = { specifier: string; line: number }
+type DynamicImportSite = { line: number; resolvable: false } | { line: number; resolvable: true; specifier: string }
+
+/** Every STATIC import/export-from specifier in a module (import
+ * declarations AND `export ... from` / `export * from`), plus every
+ * dynamic `import(...)` call site, classified by whether its argument is a
+ * string literal (statically resolvable) or not (a computed specifier, a
+ * template literal with interpolation, a bare identifier — none of which
+ * this gate can resolve, and none of which it silently ignores). */
+function extractModuleEdges(sourceFile: ts.SourceFile): {
+  staticSpecifiers: RawImportSpecifier[]
+  dynamicSites: DynamicImportSite[]
+} {
+  const staticSpecifiers: RawImportSpecifier[] = []
+  const dynamicSites: DynamicImportSite[] = []
+
+  function lineOf(node: ts.Node): number {
+    return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+  }
+
+  function visit(node: ts.Node) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      staticSpecifiers.push({ specifier: node.moduleSpecifier.text, line: lineOf(node) })
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ) {
+      const arg = node.arguments[0]
+      if (arg && ts.isStringLiteral(arg)) {
+        dynamicSites.push({ line: lineOf(node), resolvable: true, specifier: arg.text })
+      } else {
+        dynamicSites.push({ line: lineOf(node), resolvable: false })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return { staticSpecifiers, dynamicSites }
+}
+
+/** Finds JSX component tag-name identifiers (capitalized — never a lowercase
+ * intrinsic DOM tag) used anywhere within `[start, end)`. Used ONLY for the
+ * "unclassifiable import" fail check below — a capitalized JSX tag inside
+ * the boundary with NO import binding at all (not a locally-defined
+ * component, not an intrinsic) is a real failure
+ * `collectBoundaryIncludedBindings` cannot see, because that function only
+ * ever looks at names that already have a binding. */
+function collectJsxComponentIdentifiers(sourceFile: ts.SourceFile, start: number, end: number): Set<string> {
+  const names = new Set<string>()
+  function tagNameOf(tag: ts.JsxTagNameExpression): string | null {
+    if (ts.isIdentifier(tag)) return tag.text
+    if (ts.isPropertyAccessExpression(tag)) {
+      let left: ts.Expression = tag
+      while (ts.isPropertyAccessExpression(left)) left = left.expression
+      return ts.isIdentifier(left) ? left.text : null
+    }
+    return null
+  }
+  function visit(node: ts.Node) {
+    const pos = node.getStart(sourceFile)
+    if (pos >= start && pos < end) {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const name = tagNameOf(node.tagName)
+        if (name && /^[A-Z]/.test(name)) names.add(name)
+      }
+    }
+    if (node.getStart(sourceFile) < end) ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return names
+}
+
+/**
+ * Determines, for EVERY top-level import binding of the entry module,
+ * whether it belongs in the boundary root set.
+ *
+ * The rule, derived from the real shape of this route module rather than
+ * assumed: an import is EXCLUDED from the boundary only when every
+ * reference to its local name is a JSX tag-name usage located OUTSIDE the
+ * marked element's span — exactly the signature of the entry module's
+ * sibling layout component (one reference, rendered as a JSX tag, a
+ * sibling of the marked div). Every other import — including the fourteen
+ * server-side data-loading modules `page.tsx` calls in its function body
+ * BEFORE the return statement, to build the props it passes into the
+ * surface's own root component — is INCLUDED, because that usage is not a
+ * competing rendered sibling; it is exactly the data that flows into what
+ * the marked element renders. A binding with zero references found (should
+ * not happen for a used import) is included conservatively rather than
+ * silently dropped.
+ *
+ * This is the structural reason `reachableFromBoundary` (100) differs from
+ * `reachableFromModule` (101) by EXACTLY one node — the sibling layout
+ * component's own module, a zero-import leaf — and by no others: every
+ * other import this module makes contributes to what is rendered inside
+ * the boundary, one way or
+ * another, and the gate's walk follows that rather than a narrower "JSX
+ * tag only" rule that would have falsely excluded the server-data modules
+ * that make the Writer's Room function.
+ */
+function collectBoundaryIncludedBindings(sourceFile: ts.SourceFile, bindings: ImportBinding[], boundaryRegion: { start: number; end: number }): ImportBinding[] {
+  function isWithinImportDeclaration(node: ts.Node): boolean {
+    let p: ts.Node | undefined = node.parent
+    while (p) {
+      if (ts.isImportDeclaration(p)) return true
+      p = p.parent
+    }
+    return false
+  }
+  function isJsxTagNameUsage(node: ts.Identifier): boolean {
+    const parent = node.parent
+    if (!parent) return false
+    if (ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent) || ts.isJsxClosingElement(parent)) {
+      return parent.tagName === node
+    }
+    return false
+  }
+  function collectReferences(name: string): ts.Identifier[] {
+    const refs: ts.Identifier[] = []
+    function visit(node: ts.Node) {
+      if (ts.isIdentifier(node) && node.text === name && !isWithinImportDeclaration(node)) {
+        refs.push(node)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sourceFile)
+    return refs
+  }
+
+  const seen = new Set<string>()
+  const included: ImportBinding[] = []
+  for (const binding of bindings) {
+    if (seen.has(binding.localName)) continue
+    seen.add(binding.localName)
+    const refs = collectReferences(binding.localName)
+    const allOutsideAsJsxTag =
+      refs.length > 0 &&
+      refs.every(r => isJsxTagNameUsage(r) && (r.getStart(sourceFile) < boundaryRegion.start || r.getStart(sourceFile) >= boundaryRegion.end))
+    if (!allOutsideAsJsxTag) included.push(binding)
+  }
+  return included
+}
+
+export type ImportBinding = { localName: string; specifier: string }
+
+/** Every top-level import binding in a module: default, named (including
+ * aliased), namespace, and the specifiers of bare `import 'x'` statements. */
+function collectImportBindings(sourceFile: ts.SourceFile): ImportBinding[] {
+  const out: ImportBinding[] = []
+  for (const stmt of sourceFile.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
+    const specifier = stmt.moduleSpecifier.text
+    const clause = stmt.importClause
+    if (!clause) continue
+    if (clause.name) out.push({ localName: clause.name.text, specifier })
+    if (clause.namedBindings) {
+      if (ts.isNamespaceImport(clause.namedBindings)) {
+        out.push({ localName: clause.namedBindings.name.text, specifier })
+      } else if (ts.isNamedImports(clause.namedBindings)) {
+        for (const el of clause.namedBindings.elements) {
+          out.push({ localName: el.name.text, specifier })
+        }
+      }
+    }
+  }
+  return out
+}
+
+/** Every top-level STATIC import specifier of a module, regardless of
+ * whether anything imported is ever used in JSX — the root set for the
+ * "reachable from MODULE" walk, which by definition is the module's own
+ * whole import list. */
+function collectTopLevelImportSpecifiers(sourceFile: ts.SourceFile): string[] {
+  const out: string[] = []
+  for (const stmt of sourceFile.statements) {
+    if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
+      out.push(stmt.moduleSpecifier.text)
+    }
+  }
+  return out
+}
+
+/** Locates every JSX element whose `className` attribute carries
+ * `policyClassName` as a whitespace-delimited token (never a substring
+ * match — `fnart-canon-x` must never satisfy a search for `fnart-canon`).
+ * Returns the matching ELEMENT nodes (not just their opening tags), so a
+ * caller can use the element's full span as the subtree boundary. */
+function findElementsCarryingClass(sourceFile: ts.SourceFile, policyClassName: string): ts.JsxElement[] {
+  const matches: ts.JsxElement[] = []
+  function classNameOf(attrs: ts.JsxAttributes): string | null {
+    for (const prop of attrs.properties) {
+      if (ts.isJsxAttribute(prop) && prop.name.getText(sourceFile) === 'className' && prop.initializer) {
+        if (ts.isStringLiteral(prop.initializer)) return prop.initializer.text
+        if (
+          ts.isJsxExpression(prop.initializer) &&
+          prop.initializer.expression &&
+          ts.isStringLiteral(prop.initializer.expression)
+        ) {
+          return prop.initializer.expression.text
+        }
+      }
+    }
+    return null
+  }
+  function visit(node: ts.Node) {
+    if (ts.isJsxElement(node)) {
+      const className = classNameOf(node.openingElement.attributes)
+      if (className && className.split(/\s+/).includes(policyClassName)) {
+        matches.push(node)
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return matches
+}
+
+// ─── Transitive closure ──────────────────────────────────────────────────
+
+export type ClosureResult = {
+  reached: Set<string> // absolute paths
+  unresolvedImportEdges: string[] // "relFile:line -> specifier (reason)"
+  externalSpecifiers: Map<string, Set<string>> // specifier -> importing files (relative)
+  unknownCandidates: string[] // "relFile:line -> specifier"
+}
+
+function rel(absPath: string, repoRoot: string): string {
+  return path.relative(repoRoot, absPath).split(path.sep).join('/')
+}
+
+/** Walks the real import graph from `roots` (absolute file paths),
+ * following EVERY static import/export-from specifier and failing closed
+ * on any dynamic `import()` whose argument is not a string literal, and on
+ * any local specifier that does not resolve to a file on disk. This is the
+ * SAME function for both the module-level walk and the boundary walk —
+ * only the root set differs. */
+export function transitiveClosure(roots: readonly string[], repoRoot: string): ClosureResult {
+  const reached = new Set<string>()
+  const queue: string[] = [...roots]
+  const unresolvedImportEdges: string[] = []
+  const externalSpecifiers = new Map<string, Set<string>>()
+  const unknownCandidates: string[] = []
+
+  while (queue.length > 0) {
+    const file = queue.shift()!
+    if (reached.has(file)) continue
+    reached.add(file)
+
+    let sourceFile: ts.SourceFile
+    try {
+      sourceFile = parseSource(file)
+    } catch {
+      unresolvedImportEdges.push(`${rel(file, repoRoot)} (failed to parse)`)
+      continue
+    }
+    const { staticSpecifiers, dynamicSites } = extractModuleEdges(sourceFile)
+
+    for (const site of dynamicSites) {
+      if (!site.resolvable) {
+        unresolvedImportEdges.push(`${rel(file, repoRoot)}:${site.line} (dynamic import with a non-string-literal specifier)`)
+        continue
+      }
+      handleSpecifier(site.specifier, site.line)
+    }
+    for (const { specifier, line } of staticSpecifiers) {
+      handleSpecifier(specifier, line)
+    }
+
+    function handleSpecifier(specifier: string, line: number) {
+      const cls = classifySpecifier(specifier)
+      if (cls === 'local') {
+        const resolved = resolveLocalSpecifier(specifier, path.dirname(file), repoRoot)
+        if (resolved) {
+          if (!reached.has(resolved)) queue.push(resolved)
+        } else {
+          unresolvedImportEdges.push(`${rel(file, repoRoot)}:${line} -> ${specifier} (no file on disk for this specifier)`)
+        }
+      } else if (cls === 'external') {
+        if (!externalSpecifiers.has(specifier)) externalSpecifiers.set(specifier, new Set())
+        externalSpecifiers.get(specifier)!.add(rel(file, repoRoot))
+      } else {
+        unknownCandidates.push(`${rel(file, repoRoot)}:${line} -> ${specifier}`)
+      }
+    }
+  }
+
+  return { reached, unresolvedImportEdges, externalSpecifiers, unknownCandidates }
+}
+
+// ─── Portal inventory (D-5) ──────────────────────────────────────────────
+
+export type PortalFinding = { site: string; destination: 'outside' | 'unresolved' }
+
+/** Enumerates every call that moves rendered output out of its DOM
+ * position, over the REACHABLE graph only — `createPortal` from
+ * `react-dom`, and any JSX element whose tag name contains `Portal`. D-5:
+ * "no repo-wide createPortal ban... proving the relevant property beats a
+ * structurally green grep." Measured today: zero occurrences anywhere
+ * under app/, components/, lib/ — this function's empty-array return is a
+ * FINDING, not an assumption baked into the gate. */
+export function findPortalsInReachableGraph(files: readonly string[], repoRoot: string): PortalFinding[] {
+  const findings: PortalFinding[] = []
+  for (const file of files) {
+    let sourceFile: ts.SourceFile
+    try {
+      sourceFile = parseSource(file)
+    } catch {
+      continue
+    }
+    const bindings = collectImportBindings(sourceFile)
+    const createPortalLocal = bindings.find(b => b.specifier === 'react-dom' && b.localName === 'createPortal')?.localName
+
+    function lineOf(node: ts.Node): number {
+      return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+    }
+
+    function classifyDestination(arg: ts.Expression | undefined): 'outside' | 'unresolved' {
+      if (!arg) return 'unresolved'
+      const text = arg.getText(sourceFile)
+      if (text === 'document.body') return 'outside'
+      if (/^document\.getElementById\(\s*['"`]/.test(text)) return 'outside'
+      return 'unresolved'
+    }
+
+    function visit(node: ts.Node) {
+      if (
+        createPortalLocal &&
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === createPortalLocal
+      ) {
+        findings.push({
+          site: `${rel(file, repoRoot)}:${lineOf(node)}`,
+          destination: classifyDestination(node.arguments[1]),
+        })
+      }
+      if (
+        (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+        ts.isIdentifier(node.tagName) &&
+        /Portal/.test(node.tagName.text)
+      ) {
+        findings.push({ site: `${rel(file, repoRoot)}:${lineOf(node)}`, destination: 'unresolved' })
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(sourceFile)
+  }
+  return findings
+}
+
+// ─── Shared-component cross-policy callers ──────────────────────────────
+
+export type SharedComponentCrossing = {
+  component: string
+  inSurfaceCallers: string[]
+  outOfSurfaceCallers: string[]
+}
+
+/** For each named shared-component path, finds every TRACKED `.ts`/`.tsx`
+ * file that imports it (by resolved specifier, never a filename
+ * substring — this phase's own recorded failure mode), then splits the
+ * caller set by whether the caller is itself inside `reachableFromBoundary`.
+ * Generic over the repository rather than hardcoded from the inventory, so
+ * a caller added or removed since the inventory was written is still
+ * found. */
+export function findSharedComponentCrossings(
+  componentRelPaths: readonly string[],
+  reachableFromBoundary: ReadonlySet<string>,
+  repoRoot: string
+): SharedComponentCrossing[] {
+  if (componentRelPaths.length === 0) return []
+  const targets = componentRelPaths.map(p => path.join(repoRoot, p))
+  const callersByTarget = new Map<string, Set<string>>(targets.map(t => [t, new Set<string>()]))
+
+  const candidateFiles = [...trackedFiles(repoRoot)].filter(f => /\.(ts|tsx)$/.test(f))
+  for (const relFile of candidateFiles) {
+    const abs = path.join(repoRoot, relFile)
+    let sourceFile: ts.SourceFile
+    try {
+      sourceFile = parseSource(abs)
+    } catch {
+      continue
+    }
+    for (const spec of collectTopLevelImportSpecifiers(sourceFile)) {
+      if (classifySpecifier(spec) !== 'local') continue
+      const resolved = resolveLocalSpecifier(spec, path.dirname(abs), repoRoot)
+      if (resolved && callersByTarget.has(resolved) && resolved !== abs) {
+        callersByTarget.get(resolved)!.add(abs)
+      }
+    }
+  }
+
+  return targets.map((target, i) => {
+    const callers = [...(callersByTarget.get(target) ?? [])]
+    const inSurface = callers.filter(c => reachableFromBoundary.has(c)).map(c => rel(c, repoRoot))
+    const outOfSurface = callers.filter(c => !reachableFromBoundary.has(c)).map(c => rel(c, repoRoot))
+    return { component: componentRelPaths[i], inSurfaceCallers: inSurface.sort(), outOfSurfaceCallers: outOfSurface.sort() }
+  })
+}
+
+// ─── The report shape and the gate itself ───────────────────────────────
+
+export type SurfaceClosureReport = {
+  surfaceId: string
+  entryPoint: { module: string; markedElementLine: number }
+  scopeOwner: string
+  reachableFromBoundary: string[] // relative paths, sorted
+  reachableFromModule: string[] // relative paths, sorted
+  legacyConsumers: LegacyConsumer[] // within reachableFromBoundary, named
+  intersection: LegacyConsumer[] // legacyConsumers minus deferrals
+  importPaths: Record<string, string[]> // violation site -> ordered path from boundary root
+  unresolvedImportEdges: string[]
+  unknownCandidates: string[]
+  externalSpecifiers: { specifier: string; usedBy: string[] }[]
+  sharedComponentsCrossingPolicies: SharedComponentCrossing[]
+  portalInventory: PortalFinding[]
+  deferrals: { site: string; token: LegacyToken; key: string }[]
+  passed: boolean
+  failReason?: string
+}
+
+export type SurfaceClosureOptions = {
+  repoRoot?: string
+  entryModuleRelPath: string
+  policyClassName: string
+  /** The four shared components this gate names explicitly when reporting
+   * `sharedComponentsCrossingPolicies` — real module paths, never display
+   * names. */
+  sharedComponentRelPaths?: readonly string[]
+  /** The compatibility inventory (D-14) consumers this gate verifies
+   * actually have a cross-policy caller — defaults to the real, committed
+   * inventory. */
+  compatInventory?: readonly ArtistCompatUsage[]
+  /** The O-1 deferral list. Empty by default because O-1 CLOSED
+   * 2026-12-14, BEFORE this gate's own plan executed — see
+   * `42.2-CONTEXT.md`'s O-1 section. Accepted as a parameter (rather than
+   * hardcoded) so a future surface can supply its own named, expiring
+   * deferral list without editing this function. */
+  deferrals?: readonly { site: string; token: LegacyToken; key: string }[]
+  /** Committed floor for `reachableFromBoundary.length`. Below this, the
+   * gate fails — see `<floor_revision>` for how a cluster legitimately
+   * moves it. Defaults to the measured value for this phase, 100. */
+  reachableFloor?: number
+}
+
+const DEFAULT_SHARED_COMPONENTS = [
+  'components/ui/LearnWhy.tsx',
+  'components/collaborators/CollaboratorPicker.tsx',
+  'components/collaborators/CollaboratorForm.tsx',
+  'components/collaborators/CollaboratorIdentityLabel.tsx',
+] as const
+
+/** Builds the ordered import path from the boundary's own roots to
+ * `target`, by walking the SAME edges `transitiveClosure` followed,
+ * recorded via a parent-pointer BFS rather than re-deriving edges a second
+ * way (which would make the reported path a second, possibly-inconsistent
+ * claim about the same graph). */
+function buildImportPath(roots: readonly string[], target: string, repoRoot: string): string[] {
+  const parent = new Map<string, string | null>()
+  const queue: string[] = []
+  for (const r of roots) {
+    if (!parent.has(r)) {
+      parent.set(r, null)
+      queue.push(r)
+    }
+  }
+  while (queue.length > 0) {
+    const file = queue.shift()!
+    if (file === target) break
+    let sourceFile: ts.SourceFile
+    try {
+      sourceFile = parseSource(file)
+    } catch {
+      continue
+    }
+    const { staticSpecifiers } = extractModuleEdges(sourceFile)
+    for (const { specifier } of staticSpecifiers) {
+      if (classifySpecifier(specifier) !== 'local') continue
+      const resolved = resolveLocalSpecifier(specifier, path.dirname(file), repoRoot)
+      if (resolved && !parent.has(resolved)) {
+        parent.set(resolved, file)
+        queue.push(resolved)
+      }
+    }
+  }
+  if (!parent.has(target)) return []
+  const out: string[] = []
+  let cur: string | null = target
+  while (cur !== null) {
+    out.push(rel(cur, repoRoot))
+    cur = parent.get(cur) ?? null
+  }
+  return out.reverse()
+}
+
+/**
+ * Computes the full surface-closure report for the marked JSX boundary in
+ * `entryModuleRelPath`, and the predicate's pass/fail verdict with a named
+ * reason. This is the single function both the Jest structural suite and
+ * `42.2-CLOSURE-REPORT.md`'s generation call — one implementation, not a
+ * report written by hand from a reading of this function's output.
+ */
+export function buildSurfaceClosureReport(options: SurfaceClosureOptions): SurfaceClosureReport {
+  const repoRoot = options.repoRoot ?? process.cwd()
+  const sharedComponentRelPaths = options.sharedComponentRelPaths ?? DEFAULT_SHARED_COMPONENTS
+  const compatInventory = options.compatInventory ?? ARTIST_COMPAT_INVENTORY
+  const deferrals = options.deferrals ?? []
+  const reachableFloor = options.reachableFloor ?? 100
+
+  const entryAbsPath = path.join(repoRoot, options.entryModuleRelPath)
+  const fail = (reason: string): SurfaceClosureReport => ({
+    surfaceId: 'writers-room-content-surface',
+    entryPoint: { module: options.entryModuleRelPath, markedElementLine: -1 },
+    scopeOwner: options.entryModuleRelPath,
+    reachableFromBoundary: [],
+    reachableFromModule: [],
+    legacyConsumers: [],
+    intersection: [],
+    importPaths: {},
+    unresolvedImportEdges: [],
+    unknownCandidates: [],
+    externalSpecifiers: [],
+    sharedComponentsCrossingPolicies: [],
+    portalInventory: [],
+    deferrals: [...deferrals],
+    passed: false,
+    failReason: reason,
+  })
+
+  if (!existsSync(entryAbsPath)) {
+    return fail(`missing entry point: ${options.entryModuleRelPath} does not exist`)
+  }
+
+  let entrySource: ts.SourceFile
+  try {
+    entrySource = parseSource(entryAbsPath)
+  } catch (err) {
+    return fail(`missing entry point: ${options.entryModuleRelPath} failed to parse (${(err as Error).message})`)
+  }
+
+  const markedElements = findElementsCarryingClass(entrySource, options.policyClassName)
+  if (markedElements.length === 0) {
+    return fail(`missing-scope-marker: no JSX element in ${options.entryModuleRelPath} carries className "${options.policyClassName}"`)
+  }
+  if (markedElements.length > 1) {
+    return fail(
+      `ambiguous scope marker: ${markedElements.length} elements in ${options.entryModuleRelPath} carry className "${options.policyClassName}" — D-1 allows exactly one`
+    )
+  }
+  const markedElement = markedElements[0]
+  const markedElementLine = entrySource.getLineAndCharacterOfPosition(markedElement.getStart(entrySource)).line + 1
+  const boundaryRegion = { start: markedElement.getStart(entrySource), end: markedElement.getEnd() }
+
+  // ─── Boundary walk: every top-level import whose usage is not confined
+  // to a JSX tag rendered OUTSIDE the marked subtree (see
+  // `collectBoundaryIncludedBindings`'s header for the full reasoning). ──
+  const bindings = collectImportBindings(entrySource)
+  const bindingLocalNames = new Set(bindings.map(b => b.localName))
+  const jsxIdentifiersInBoundary = collectJsxComponentIdentifiers(entrySource, boundaryRegion.start, boundaryRegion.end)
+  for (const identifier of jsxIdentifiersInBoundary) {
+    if (!bindingLocalNames.has(identifier)) {
+      return fail(`unclassifiable import: JSX identifier "${identifier}" inside the marked boundary in ${options.entryModuleRelPath} has no import binding`)
+    }
+  }
+  const includedBindings = collectBoundaryIncludedBindings(entrySource, bindings, boundaryRegion)
+
+  const boundaryRoots: string[] = []
+  const externalSpecifiersMap = new Map<string, Set<string>>()
+  const unknownCandidates: string[] = []
+  const unresolvedImportEdges: string[] = []
+
+  for (const { localName, specifier } of includedBindings) {
+    const cls = classifySpecifier(specifier)
+    if (cls === 'local') {
+      const resolved = resolveLocalSpecifier(specifier, path.dirname(entryAbsPath), repoRoot)
+      if (resolved) {
+        boundaryRoots.push(resolved)
+      } else {
+        unresolvedImportEdges.push(`${options.entryModuleRelPath} -> ${specifier} (binding "${localName}", no file on disk for this specifier)`)
+      }
+    } else if (cls === 'external') {
+      if (!externalSpecifiersMap.has(specifier)) externalSpecifiersMap.set(specifier, new Set())
+      externalSpecifiersMap.get(specifier)!.add(options.entryModuleRelPath)
+    } else {
+      unknownCandidates.push(`${options.entryModuleRelPath} -> ${specifier} (binding "${localName}")`)
+    }
+  }
+  if (unresolvedImportEdges.length > 0) {
+    return fail(`unresolved import edge: ${unresolvedImportEdges.join('; ')}`)
+  }
+  if (unknownCandidates.length > 0) {
+    return fail(`unknown candidate: ${unknownCandidates.join('; ')}`)
+  }
+
+  const boundaryClosure = transitiveClosure(boundaryRoots, repoRoot)
+  if (boundaryClosure.unresolvedImportEdges.length > 0) {
+    return fail(`unresolved import edge: ${boundaryClosure.unresolvedImportEdges.join('; ')}`)
+  }
+  if (boundaryClosure.unknownCandidates.length > 0) {
+    return fail(`unknown candidate: ${boundaryClosure.unknownCandidates.join('; ')}`)
+  }
+  for (const [spec, files] of boundaryClosure.externalSpecifiers) {
+    if (!externalSpecifiersMap.has(spec)) externalSpecifiersMap.set(spec, new Set())
+    for (const f of files) externalSpecifiersMap.get(spec)!.add(f)
+  }
+
+  if (boundaryClosure.reached.size === 0) {
+    return fail('empty reachable set: the boundary walk reached zero modules — the single most dangerous green, an empty intersection over an empty set')
+  }
+
+  // The entry module itself is one of the "modules reachable from the
+  // boundary" — the boundary lives inside it, so the file that OWNS the
+  // boundary is trivially reachable from it. Included in both walks for
+  // this reason (AFTER the emptiness check above, which must still be able
+  // to fire on a genuinely empty walk), which is also why the two counts
+  // (100 and 101) differ by exactly one (the sibling layout component)
+  // rather than by two.
+  boundaryClosure.reached.add(entryAbsPath)
+
+  if (boundaryClosure.reached.size < reachableFloor) {
+    return fail(
+      `reachable set below committed floor: boundary walk reached ${boundaryClosure.reached.size} modules, floor is ${reachableFloor} — a silently shrinking graph would pass a token check while hiding files (see <floor_revision> for the legitimate way to move this floor)`
+    )
+  }
+
+  // ─── Module walk: EVERY top-level static import of the entry module ────
+  const moduleRootSpecifiers = collectTopLevelImportSpecifiers(entrySource)
+  const moduleRoots: string[] = []
+  for (const specifier of moduleRootSpecifiers) {
+    if (classifySpecifier(specifier) !== 'local') continue
+    const resolved = resolveLocalSpecifier(specifier, path.dirname(entryAbsPath), repoRoot)
+    if (resolved) moduleRoots.push(resolved)
+  }
+  const moduleClosure = transitiveClosure(moduleRoots, repoRoot)
+  if (moduleClosure.unresolvedImportEdges.length > 0) {
+    return fail(`unresolved import edge (module walk): ${moduleClosure.unresolvedImportEdges.join('; ')}`)
+  }
+  if (moduleClosure.unknownCandidates.length > 0) {
+    return fail(`unknown candidate (module walk): ${moduleClosure.unknownCandidates.join('; ')}`)
+  }
+  if (moduleClosure.reached.size === 0) {
+    return fail('empty reachable set: the module walk reached zero modules')
+  }
+  moduleClosure.reached.add(entryAbsPath)
+
+  // ─── Legacy-consumer classification ─────────────────────────────────────
+  // Region rule applies ONLY to the entry module (it is the one module that
+  // contains both in-boundary and out-of-boundary JSX); every transitively
+  // reached module is reached only from inside the boundary, so it is
+  // classified whole-file.
+  const legacyConsumers: LegacyConsumer[] = []
+
+  const entryBlanked = blankCommentsPreservingPositions(readFileSync(entryAbsPath, 'utf8'))
+  for (const usage of findLegacyUsages(entryBlanked, boundaryRegion)) {
+    legacyConsumers.push({ site: `${options.entryModuleRelPath}:${usage.line}`, token: usage.token })
+  }
+  for (const file of boundaryClosure.reached) {
+    if (file === entryAbsPath) continue // already scanned region-sensitively above
+    const blanked = blankCommentsPreservingPositions(readFileSync(file, 'utf8'))
+    for (const usage of findLegacyUsages(blanked)) {
+      legacyConsumers.push({ site: `${rel(file, repoRoot)}:${usage.line}`, token: usage.token })
+    }
+  }
+
+  const deferredSites = new Set(deferrals.map(d => d.site))
+  const intersection = legacyConsumers.filter(c => !deferredSites.has(c.site))
+
+  // Every deferral must correspond to a REAL, currently-present legacy
+  // consumer — a deferral that names a site no longer carrying a legacy
+  // class is stale bookkeeping, not an exemption.
+  for (const d of deferrals) {
+    if (!legacyConsumers.some(c => c.site === d.site && c.token === d.token)) {
+      return fail(`stale deferral: "${d.site}" (${d.token}, key ${d.key}) is listed as a deferral but is not a current legacy consumer`)
+    }
+  }
+
+  if (intersection.length > 0) {
+    const importPaths: Record<string, string[]> = {}
+    for (const c of intersection) {
+      const file = c.site.split(':')[0]
+      const target = path.join(repoRoot, file)
+      importPaths[c.site] =
+        file === options.entryModuleRelPath
+          ? [options.entryModuleRelPath]
+          : [options.entryModuleRelPath, ...buildImportPath(boundaryRoots, target, repoRoot)]
+    }
+    return {
+      surfaceId: 'writers-room-content-surface',
+      entryPoint: { module: options.entryModuleRelPath, markedElementLine },
+      scopeOwner: `${options.entryModuleRelPath}:${markedElementLine}`,
+      reachableFromBoundary: [...boundaryClosure.reached].map(f => rel(f, repoRoot)).sort(),
+      reachableFromModule: [...moduleClosure.reached].map(f => rel(f, repoRoot)).sort(),
+      legacyConsumers,
+      intersection,
+      importPaths,
+      unresolvedImportEdges: [],
+      unknownCandidates: [],
+      externalSpecifiers: [...externalSpecifiersMap].map(([specifier, files]) => ({ specifier, usedBy: [...files].sort() })),
+      sharedComponentsCrossingPolicies: [],
+      portalInventory: [],
+      deferrals: [...deferrals],
+      passed: false,
+      failReason: `non-empty undeferred intersection: ${intersection.map(c => `${c.site} (${c.token})`).join('; ')}`,
+    }
+  }
+
+  // ─── Deferral-list exactness: if any deferral was configured, verify the
+  // configured list is EXACTLY the legacy consumers that remain, no more
+  // and no fewer (a deferral that can grow silently is an exemption). ─────
+  if (deferrals.length > 0) {
+    const legacySites = new Set(legacyConsumers.map(c => c.site))
+    const extraDeferrals = deferrals.filter(d => !legacySites.has(d.site))
+    if (extraDeferrals.length > 0) {
+      return fail(`deferral list is not exactly the named entries: extra deferral(s) ${extraDeferrals.map(d => d.site).join(', ')}`)
+    }
+  }
+
+  // ─── Shared components crossing policies ────────────────────────────────
+  const sharedComponentsCrossingPolicies = findSharedComponentCrossings(sharedComponentRelPaths, boundaryClosure.reached, repoRoot)
+
+  // ─── D-14's second conjunct: every reachable compatibility consumer
+  // resolves to its declared canonical target. This gate's STRUCTURAL half
+  // verifies the NAMED inventory MEMBERSHIP only — every real `artist-
+  // compat-*` class this gate finds in a reachable file's source is a
+  // known, inventoried usage — never a caller-set inference (LearnWhy has
+  // an out-of-surface caller too, via `app/profile-preview`, but that
+  // caller is ROOT-ONLY under D-13, not cross-POLICY, and LearnWhy never
+  // writes an `artist-compat-*` class — D-14's seam does not apply to it).
+  // The COLOUR half — that the compat channel actually resolves to the
+  // declared canonical target under the surface policy — is Group J3/J4 in
+  // `scripts/verify-token-contract.ts`, which this gate does not duplicate
+  // (that half requires a DOM, which this module never imports). ────────
+  const COMPAT_CLASS_PATTERN = /artist-compat-(?:doing|people)/g
+  const unknownCompatSites: string[] = []
+  for (const file of boundaryClosure.reached) {
+    const content = readFileSync(file, 'utf8')
+    let m: RegExpExecArray | null
+    const re = new RegExp(COMPAT_CLASS_PATTERN)
+    while ((m = re.exec(content)) !== null) {
+      const line = content.slice(0, m.index).split('\n').length
+      const site = `${rel(file, repoRoot)}:${line}`
+      // Exact-site membership, delegated to the inventory module's own
+      // predicate (never re-implemented here — this file's own header
+      // warns that a second copy of a predicate is how a vocabulary goes
+      // stale). `isKnownCompatSite` strips the inventory's "(border)"/
+      // "(background)" qualifier before comparing, and the comparison is
+      // EXACT: a decimal PREFIX of an inventoried line (e.g. `:13` against
+      // an inventoried `:136`) must never be treated as a match — a
+      // `startsWith` check here previously accepted exactly that.
+      if (!isKnownCompatSite(site, compatInventory)) unknownCompatSites.push(site)
+    }
+  }
+  if (unknownCompatSites.length > 0) {
+    return fail(`unknown candidate: compatibility class usage(s) not in the named inventory: ${unknownCompatSites.join(', ')}`)
+  }
+
+  // ─── Portal inventory (D-5) ──────────────────────────────────────────────
+  const portalInventory = findPortalsInReachableGraph([...boundaryClosure.reached], repoRoot)
+  const unresolvedPortals = portalInventory.filter(p => p.destination === 'unresolved')
+  if (unresolvedPortals.length > 0) {
+    return fail(`unresolved portal destination: ${unresolvedPortals.map(p => p.site).join(', ')}`)
+  }
+
+  return {
+    surfaceId: 'writers-room-content-surface',
+    entryPoint: { module: options.entryModuleRelPath, markedElementLine },
+    scopeOwner: `${options.entryModuleRelPath}:${markedElementLine}`,
+    reachableFromBoundary: [...boundaryClosure.reached].map(f => rel(f, repoRoot)).sort(),
+    reachableFromModule: [...moduleClosure.reached].map(f => rel(f, repoRoot)).sort(),
+    legacyConsumers,
+    intersection: [],
+    importPaths: {},
+    unresolvedImportEdges: [],
+    unknownCandidates: [],
+    externalSpecifiers: [...externalSpecifiersMap].map(([specifier, files]) => ({ specifier, usedBy: [...files].sort() })),
+    sharedComponentsCrossingPolicies,
+    portalInventory,
+    deferrals: [...deferrals],
+    passed: true,
+  }
+}
+
+export function surfaceClosurePassed(report: SurfaceClosureReport): boolean {
+  return report.passed === true
+}

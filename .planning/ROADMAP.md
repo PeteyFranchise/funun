@@ -3025,6 +3025,42 @@ are an owner design choice and a completed plan whose summary was written late.
 > wiring · 42.2 artist dark port by route-level wave, with legacy deletion as its
 > closure gate · 42.3 artist light activation.
 >
+> **CORRECTED 2026-12-11 — that three-phase framing was wrong on both counts, and the
+> second error made 42.2 impossible as written.** Ruling:
+> `.planning/reviews/CODEX-RESPONSE-261211-phase-42.2-scope.md`.
+>
+> **"Artist dark port" is not one phase.** Measured 2026-12-11: **49 artist routes**,
+> **133 component files** still on legacy `ink`/`card`/`hair`/`lav` keys against 47
+> already on d9, **763 legacy key usages**. That is not reviewable as a single phase at
+> the rigour 42.1 ran at.
+>
+> **"Legacy deletion as the closure gate" cannot fire from inside an artist phase.**
+> Token *definitions* are repository-wide, and **`components/admin` holds 39 legacy key
+> usages across 12 files** (`components/buyer` holds zero). Deleting the keys would
+> break the admin surface, which is nowhere in an artist port's scope. The raw root
+> variables are further out of reach still — `var(--ink)` has **1,161** consumers and
+> `var(--border)` **535**, serving all three surfaces.
+>
+> **The programme is now:**
+>
+> | | |
+> |---|---|
+> | **42.1** | token-contract reconciliation and d9 wiring — **complete** |
+> | **42.2** | artist palette scoping and Writer's Room **content** completion |
+> | **42.x** | remaining artist dark route clusters, each independently closable |
+> | final artist-dark closure | zero artist-reachable legacy consumers |
+> | then | artist light activation — the old "42.3" was a premature promise |
+> | separately owned | global legacy-definition retirement, after admin and the root variables |
+>
+> **Cluster numbers are deliberately not fixed** until the import and shared-component
+> graph determines their natural boundaries. Choosing them by traffic would straddle
+> more shared files at once, which is what D-7 exists to prevent.
+>
+> **Three gates replace the one:** per-surface (zero legacy consumers in the claimed
+> surface's complete reachable graph) · artist-program (zero reachable from any artist
+> surface) · future platform (zero repository-wide, and only then delete definitions).
+> **Neither of the first two deletes a definition.**
+>
 > **The constraint that governs all of it:** `.fnbl` dark and `.fncon` both read the
 > root variables, so a root-token edit is a **three-surface change** and two of those
 > surfaces ship light modes to real users.
@@ -3085,18 +3121,21 @@ Plans:
   read from jsdom's own engines range, the capability probe that catches a silent downgrade, the real
   compiled stylesheet, and D-9's sentinel demonstrated failing for the right reason. Writes no token
   and changes no colour.
+
 - [x] 42.1-02-PLAN.md — wave 1. Define the canonical contract: `.fncon`'s role vocabulary at `:root`
   as channel triplets plus derived whole colours, the namespaced `theme-*` Tailwind bridge with the
   legacy `ink` key frozen at black, and the per-token declare-versus-consume table across seven
   scoped policies. No consumers migrated, no rendered colour changed. **Wave 5 later reduced that
   table to five policies**, because D-8 deleted the room-wrapper policy itself rather than merely
   its effect on individual tokens. Seven is what wave 1 shipped; five is the current contract.
+
 - [x] 42.1-03-PLAN.md — wave 2. Point the seven d9 Tailwind colour keys at the canonical channel
   triplets, so `bg-d9sf` resolves through a variable instead of a literal hex. A committed
   pre-change colour baseline over the full d9 class census, then a paired proof that every colour is
   identical and every compiled expression changed. The `color-mix` hairline becomes parseable, so a
   slash modifier on it emits a rule for the first time. No colour value written, no key renamed, no
   root declaration repointed.
+
 - [x] 42.1-04-PLAN.md — wave 3. Finish D-9's proof: the provisional artist-light seam as a test
   fixture rather than a toggle, with its values recorded in a module that survives the cleanup
   chunk; five route policies — artist dark, buyer light, buyer dark, admin dark, admin light —
@@ -3106,6 +3145,7 @@ Plans:
   kept only as a discriminator. The people accent sits at a 1.002:1 ratio against pass green, so
   every production pairing of them must carry a non-colour cue. Touches no file under `app/` or
   `components/`.
+
 - [x] 42.1-05-PLAN.md — wave 4. The token inventory on the ruling's model: Source, Reachability and
   Compilation recorded as separate axes with Effectiveness derived, so a rendered component whose
   CSS is absent reads as a broken rendered consumer. Production-reachable and not emitted FAILS;
@@ -3113,6 +3153,7 @@ Plans:
   compiled-output guards, with the gate proved by two reconstructions of real defects from real
   files. Every historical count is reproducible from a committed named filter — no count enters an
   acceptance criterion.
+
 - [x] 42.1-06-PLAN.md — wave 5. Delete the dead d9 ownership per D-8: the room wrapper, both its
   rules, all eleven zero-consumer custom properties and the two zero-consumer radius keys. Pure
   subtraction, so the proof is the burden — the absence enumerator is shown returning non-empty for
@@ -3124,6 +3165,7 @@ Plans:
   relocated under a true name with drift and truncation must-fail partners. Closes the room's two
   scope questions in writing: the three unclaimed components stay for 42.2 under D-7, and the two
   shared components get a mechanism decision routed rather than a recolour.
+
 - [x] 42.1-07-PLAN.md — wave 6. D-11's waveform, the phase's one deliberate visible change. The
   unreached part of a waveform becomes a named role over the canonical ink step at the owner's
   decided alpha, with no new custom property because it would have zero consumers. **Four
@@ -3245,6 +3287,173 @@ surface, never by file); 42.1 owed only that the gap be bounded and mechanically
   `#34d399` — pre-existing in shipped dark mode, not introduced by any Phase 42 work. It is a blocker
   only where colour is the sole distinguishing signal, so confirm pass chips carry text or another
   cue, and that text meets 4.5:1 (3:1 for qualifying large text) with 3:1 for state boundaries.
+
+### Phase 42.2: Artist palette scoping — and the Writer's Room content surface, closed
+
+**Created 2026-12-11.** Phase 42.1 referenced "42.2" in six places against no entry;
+this is that entry. Scope ruled by
+`.planning/reviews/CODEX-RESPONSE-261211-phase-42.2-scope.md` after my own proposal
+(port the vault first) was rejected.
+
+**Goal:** Give the artist surface a palette-scope mechanism it actually applies, prove
+it on the one surface already warm, and establish the reachability gate every later
+route cluster will close on.
+
+**This phase is deliberately small.** It is not the artist dark port. The ruling's
+reason is worth keeping verbatim: *"The first phase should maximize what it proves, not
+maximize how many files it recolors."*
+
+#### Why the Writer's Room and not the vault
+
+I proposed the vault on adjacency grounds. That was wrong. The room is already
+substantially warm, is mechanically bounded by two committed enumerations, carries
+exactly three known unported components **and both** known cross-palette shared
+components, is small enough to review completely, and can be finished **without editing
+`components/vault/MetadataStudio.tsx`** while a separate session holds it for CodeQL XSS
+remediation. The vault holds 71 legacy usages and that file — the hardest file, not the
+most instructive one. It belongs to a later vault-metadata cluster.
+
+#### The mechanism, and why it is not a reversal of D-8
+
+Route/surface **scope inheritance**. A centralized artist policy supplies legacy values
+for unported content; a warm scope at a ported surface's boundary overrides the canonical
+variables; shared components consume only the canonical `theme-*` bridge and follow the
+nearest scope. **No palette props. No duplicated components. Child components never
+apply or remember the wrapper.**
+
+D-8 rejected `.d9-room` because it was **dead** — *"creates a silent requirement that
+every consumer remember a wrapper."* A scope a layout applies once, at an enumerated
+boundary, carries no such requirement. **The distinction is application, not wrappers.**
+
+#### The constraint that makes wave 1 atomic
+
+The d9 keys read canonical triplets (`tailwind.config.ts:91-97` — `d9bg` reads
+`--ground-rgb`, `d9sf` reads `--panel-rgb`). **So applying the outer legacy artist
+policy alone would make the already-warm room inherit legacy values and visibly
+regress.** The outer policy and the room's warm override must land in **one change**;
+no intermediate commit may produce that tree. Verified against the config, not assumed.
+
+#### Surface-boundary honesty
+
+**A warm scope inside the room cannot recolour ancestor navigation or header.** This
+phase closes **"Writer's Room content surface complete"** — not the whole screen. The
+global artist shell stays a separately owned legacy surface for a later cluster, and
+every completion report must state whether it covers route content, shared shell,
+modal/portal roots, or all three. *"Do not use 'route complete' to mean 'the page
+subtree is complete except for the shell' without saying so."*
+
+#### The one check, and both halves must be proved
+
+```
+reachable_modules(surface) ∩ legacy_palette_consumers = ∅
+```
+
+The **surface palette-closure gate**. It must name the surface, entry point, scope
+owner, reachable module set, legacy-consumer set, the exact intersection, the import
+path from entry to each violation, and any unresolved import edge. It must fail on a
+missing entry point, an **empty reachable set**, an unclassifiable import, a missing or
+wrong scope marker, or an unknown candidate.
+
+Five mutation proofs before it is trusted: a legacy key in the **deepest reachable**
+leaf fails and names the import path · restoring passes · the same token in an
+**unreachable** sibling must **not** be claimed reachable while the repo-wide gate still
+fails · removing or disguising an import edge must fail a population assertion rather
+than silently shrinking the set · removing the scope marker must fail **even with a zero
+token intersection**.
+
+Two enumerations again, symmetric difference committed and every difference classified
+— a previously reachable file disappearing without a recorded import-graph explanation
+is a failure, not a cleanup.
+
+> ## EXECUTED 2026-12-17 — all four waves plus a mechanism amendment, verified and gap-closed
+>
+> **Decision contract: D-2 through D-14. D-1 is framing only** — it defines what 42.2 and
+> the later clusters are, and carries no 42.2 deliverable, so it is not scored.
+>
+> **The Writer's Room content surface is closed.** `reachable_modules(surface) ∩
+> legacy_palette_consumers = ∅` over **100 modules**, with the intersection measured
+> empty and the enumeration committed as a named set rather than a count.
+>
+> **Final gate:** `verify:token-contract` **98/98** named checks · Jest **766 suites /
+> 9,998 tests** · `typecheck:strict`, `lint` (0 warnings), `security:migrations:verify`,
+> `audit:gate` all clean · `npm run build` exit 0. Verifier count reported separately
+> from Jest's on purpose.
+>
+> **Goal-backward verification scored 10/13 and returned `gaps_found`. All six gaps are
+> closed**, two of them real defects in the mechanism later clusters inherit:
+>
+> 1. **The compat inventory gate accepted any decimal-prefix line number.** Membership was
+>    checked with `startsWith`, meant to tolerate the inventory's `(border)` /
+>    `(background)` qualifiers; it also made `CollaboratorForm.tsx:13` and `:1` satisfy an
+>    entry for `:136`. Replaced with a qualifier-stripped exact match, proved closed with
+>    the repo's own `isKnownCompatSite`.
+> 2. **It was the only one of the gate's nine fail conditions with no must-fail partner** —
+>    zero occurrences of `artist-compat` in the gate's test file — and a summary claimed
+>    all nine had one. For exactly the conjunct D-14 says matters most. Partner added,
+>    including a regression guard for the prefix collision.
+> 3. **The retirement predicate was a label**, returning `inventory.length > 0` — whether
+>    someone emptied an array, not D-14's condition that a named component has callers
+>    under **both** policies. The real caller sets were already computed and never
+>    asserted on; now they are.
+>
+> **Nothing wrong shipped**, which was measured rather than assumed: an escaped compat
+> class still resolved canonically, and the per-component arms caught the verifier's
+> intruder. But those arms are hardcoded to 42.2's three components and do not travel,
+> while the gate is what later clusters inherit — hence gaps, fixed now.
+>
+> **Also landed:** one shared comment stripper (`lib/source-text/strip-comments.ts`),
+> retiring the eleven local copies that let a comment be read as code three times in this
+> programme · an automated 4.5:1 floor for `ink-3`, which sits **one channel step** above
+> it, so a later re-space of `ink-2` cannot breach it silently · a baseline-vs-live
+> assertion for `room-reachable-set.json`, which had zero code consumers.
+>
+> **STILL OWNER-ONLY, and the phase does NOT claim it:** the authenticated-room visual
+> review. D-12 forbids greening the visual gate from computed checks, so the record reads
+> *"Automated palette closure complete; owner visual verification pending."* The typeface
+> remains deferred by owner decision pending font shopping.
+
+Plans: **ALL FOUR EXECUTED**, plus a D-14 mechanism amendment inside wave 1. Written at
+`26a1cd2d`, revised for four plan-checker blockers at `eeb514e4`; two of the checker's
+findings were refused with measurements and the refusals held.
+
+**REPAIRED 2026-12-17.** This line previously read `Plans: 2/4 plans executed` with the
+rest of its own sentence destroyed and a dangling `plan-checker blockers at eeb514e4`
+fragment beneath it. `gsd-tools`' roadmap progress updater replaced the first line of a
+multi-line paragraph and orphaned the continuation — the identical failure it caused in
+Phase 42.1's entry, which is why that one is hand-maintained. It also left stale text
+claiming two owner decisions were open and O-1 was still out with Codex. **All of those
+are closed:** D-7 decided (`panel-2` 39 36 33, `ink-3` 137 129 114, `border-2` cream at
+`.16`), D-13 accepted the `app/profile-preview` move, O-1 closed (brandindigo fans to
+both accents, 3 doing / 6 people), and D-14 added the compatibility seam.
+
+- [x] **42.2-01-PLAN.md** — wave 0. define the mechanism: legacy and warm artist policy values, one reusable
+  scope boundary, computed-style tests for both policies. Applies nothing.
+
+- [x] **42.2-02-PLAN.md** — wave 1. apply **atomically**: legacy policy at the shared artist boundary and
+  warm policy at the room's content boundary in one change, preserving both the room's
+  current computed colours and unported callers' current computed colours.
+
+- [x] **42.2-03-PLAN.md** — wave 2. complete the room: port `CopyLyricMenu.tsx`, `MicroReactionBar.tsx`,
+  `TakeMarkerExport.tsx`; convert `LearnWhy.tsx` and `CollaboratorPicker.tsx` to
+  canonical theme consumers, proved under **both** policies, with no palette prop and
+  **no caller edits**.
+
+- [x] **42.2-04-PLAN.md** — wave 3. prove and close: the whole reachable-surface gate, computed and visual
+  evidence, the committed named reachable set and zero-intersection result, the five
+  mutation proofs, and a reusable handoff template for later clusters.
+
+#### Scope fences
+
+Not the artist shell · not admin (39 usages, separately owned) · not the root variables
+(`var(--ink)` 1,161 consumers, `var(--border)` 535 — **do not repoint them globally
+during artist route waves**) · no legacy definition deletion · no artist light · **no
+concurrent edit to `MetadataStudio.tsx`** while CodeQL remediation holds it.
+
+After the CodeQL work lands: merge it before executing any plan that reads the
+MetadataStudio import graph, re-run the caller and reachability enumeration, and confirm
+it did not change `CollaboratorPicker` ownership or add a shared edge.
+
+---
 
 ### Phase 43: Writer's Room — the musical grid
 
