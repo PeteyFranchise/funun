@@ -33,6 +33,97 @@ See: .planning/PROJECT.md (updated 2026-07-03)
 
 ## Current Position
 
+### UPDATE 2026-12-17 — PHASE 42.2 IS EXECUTED, VERIFIED AND GAP-CLOSED (branch `phase-42.2-execution`, pushed, no PR)
+
+**Decision contract: D-2 through D-14. D-1 is framing only** — it defines what 42.2 and the
+later clusters are and carries no 42.2 deliverable, so it is not scored.
+
+Four waves plus a D-14 mechanism amendment inside wave 1, then verification and a
+gap-closure pass. **Pushed; no PR open.** 42.1 is on `main` at `1879419f`.
+
+**What the phase delivered.** The artist surface has a palette-scope mechanism it
+**actually applies** — `.fnart-legacy` at `app/(artist)/layout.tsx`, `.fnart-canon` on the
+route's existing content div, both landing in **one commit** because the d9 keys read
+canonical triplets and an outer-policy-only tree would have regressed the already-warm
+room. All **54** in-surface usages converted: 6 through the compatibility seam, 3 direct,
+45 structural. The closure gate proves `reachable_modules(surface) ∩
+legacy_palette_consumers = ∅` over **100 modules**, rooted at the marked JSX boundary so
+`Topbar` falls outside **structurally, never by filename**.
+
+**Final gate:** `verify:token-contract` **98/98** · Jest **766 suites / 9,998 tests** ·
+`typecheck:strict`, `lint` (0 warnings), `security:migrations:verify`, `audit:gate` clean ·
+`npm run build` exit 0. **No migrations.**
+
+**Four decisions the owner or Codex made that shaped the phase:**
+
+- **D-7** — warm `panel-2` `39 36 33`, `ink-3` `137 129 114`, `border-2` cream at `.16`,
+  with `theme-border` staying cream at `.11`. One hue authority, two strengths. `ink-3`
+  sits **one channel step** from its 4.5:1 floor, which is now an automated arm.
+- **O-1** — `brandindigo` has no one-to-one alias; it fans across **both** accents, 3
+  `doing` and 6 `people`, recorded per usage rather than as a global equation.
+- **D-13** — the owner accepted a colour move on `app/profile-preview`, dev-gated with
+  mock data, with a root-only test arm added so the class of movement is caught next time.
+- **D-14** — a bounded compatibility seam, because D-6's preservation guarantee and the
+  closure gate could not both hold for a shared component whose target role the room
+  already owns. **A migration adapter, not a permanent third palette**, with a retirement
+  condition.
+
+**Three mistakes of mine this phase, all caught by agents that stopped rather than
+proceeded.** Recorded because the pattern is consistent, not to flagellate:
+
+1. **I inverted O-1's direction**, telling wave 0 to declare the accent channels as
+   brandindigo in `.fnart-legacy`. O-1 rules that nine usages *become* `doing`/`people`
+   consumers; it does not make brandindigo an authority *over* those roles, which have
+   **151 live consumers** via `d9ac`/`d9ac2`. Every one resolved periwinkle until wave 1's
+   executor measured it and stopped. **D-6 had already forbidden exactly this** — *"do not
+   invent mappings merely to fill the table"* — and I overrode it.
+2. **My conflict inventory was short by two.** `CollaboratorPicker` is shared with
+   `MetadataStudio`, making it cross-policy. I had that caller in Plan 01's own table and
+   did not carry it into the prompt.
+3. **My five-of-eleven legacy-key vocabulary** and a **comment counted as a usage**
+   produced a 65% undercount earlier in the programme.
+
+Each came from asserting absence after a partial look. The standing rule in `CLAUDE.md`
+names this, and knowing the rule has not stopped me breaking it.
+
+**Verification scored 10/13 and all six gaps are closed**, two of them real defects in the
+mechanism later clusters inherit: the compat gate accepted any **decimal-prefix** line
+number (`:13` satisfied an entry for `:136`), it was the **only** fail condition with no
+must-fail partner while a summary claimed all nine had one, and the retirement predicate
+returned `inventory.length > 0` — a label, not D-14's caller condition. **Nothing wrong
+shipped**, measured rather than assumed.
+
+**A false red worth remembering.** Wave 2's interrupted gate reported **3 failed suites /
+20 failed tests** at `Time: 215617s` — about 60 hours. The machine had been suspended
+mid-suite; a clean re-run passed 764/764 in 100.6s. **A gate interrupted by suspension is
+not a gate result**, and three failing suites right after a 54-usage recolour is exactly
+what one would start debugging.
+
+**`gsd-tools`' roadmap progress updater damaged the ROADMAP entry a second time**, the same
+way it damaged 42.1's: it replaces the first line of a multi-line paragraph and orphans the
+continuation. Repaired by hand, with the repair noting what the line used to say. **Both
+42.1's and 42.2's entries are hand-maintained for this reason.**
+
+**OWNER-ONLY, and the phase does not claim it:** the **authenticated-room visual review**.
+D-12 forbids greening the visual gate from computed checks, so the record reads
+*"Automated palette closure complete; owner visual verification pending."* Its checklist
+includes two items the rulings created — the cream `.11` / `.16` boundary pair reading as
+one family, and `panel-2` reading as raised at 1.15:1. **The typeface stays deferred**
+pending font shopping.
+
+**ALSO OPEN:** PR **#252** (CodeQL triage, 15 real alerts fixed plus 10 the board never
+listed) is **BLOCKED** on two of its own `js/path-injection` alerts — test-only,
+`process.env` source, literal filenames, the same mechanism that PR documents as a false
+positive for fifteen others. **Dismissal is the owner's call.** Main still reads 21
+critical / 13 high because those 21 are the very alerts #252 fixes, unscanned until it
+merges.
+
+**NEXT:** open 42.2's PR, then the remaining artist dark route clusters (`42.x`,
+boundaries drawn from the import graph, each independently closable), then final
+artist-dark closure, then artist light. The **admin legacy-key migration** owns the global
+legacy-definition deletion and gates every later closure:
+`.planning/todos/pending/2026-12-11-admin-legacy-key-migration.md`.
+
 ### UPDATE 2026-12-10 — PHASE 42.1 IS EXECUTED, VERIFIED AND GAP-CLOSED (branch `phase-42-execution`, unpushed)
 
 **Decision contract: D-2 through D-11. D-1 is framing only** — it defines what 42.2 and 42.3 are

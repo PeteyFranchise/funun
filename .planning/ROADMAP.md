@@ -3365,6 +3365,53 @@ Two enumerations again, symmetric difference committed and every difference clas
 — a previously reachable file disappearing without a recorded import-graph explanation
 is a failure, not a cleanup.
 
+> ## EXECUTED 2026-12-17 — all four waves plus a mechanism amendment, verified and gap-closed
+>
+> **Decision contract: D-2 through D-14. D-1 is framing only** — it defines what 42.2 and
+> the later clusters are, and carries no 42.2 deliverable, so it is not scored.
+>
+> **The Writer's Room content surface is closed.** `reachable_modules(surface) ∩
+> legacy_palette_consumers = ∅` over **100 modules**, with the intersection measured
+> empty and the enumeration committed as a named set rather than a count.
+>
+> **Final gate:** `verify:token-contract` **98/98** named checks · Jest **766 suites /
+> 9,998 tests** · `typecheck:strict`, `lint` (0 warnings), `security:migrations:verify`,
+> `audit:gate` all clean · `npm run build` exit 0. Verifier count reported separately
+> from Jest's on purpose.
+>
+> **Goal-backward verification scored 10/13 and returned `gaps_found`. All six gaps are
+> closed**, two of them real defects in the mechanism later clusters inherit:
+>
+> 1. **The compat inventory gate accepted any decimal-prefix line number.** Membership was
+>    checked with `startsWith`, meant to tolerate the inventory's `(border)` /
+>    `(background)` qualifiers; it also made `CollaboratorForm.tsx:13` and `:1` satisfy an
+>    entry for `:136`. Replaced with a qualifier-stripped exact match, proved closed with
+>    the repo's own `isKnownCompatSite`.
+> 2. **It was the only one of the gate's nine fail conditions with no must-fail partner** —
+>    zero occurrences of `artist-compat` in the gate's test file — and a summary claimed
+>    all nine had one. For exactly the conjunct D-14 says matters most. Partner added,
+>    including a regression guard for the prefix collision.
+> 3. **The retirement predicate was a label**, returning `inventory.length > 0` — whether
+>    someone emptied an array, not D-14's condition that a named component has callers
+>    under **both** policies. The real caller sets were already computed and never
+>    asserted on; now they are.
+>
+> **Nothing wrong shipped**, which was measured rather than assumed: an escaped compat
+> class still resolved canonically, and the per-component arms caught the verifier's
+> intruder. But those arms are hardcoded to 42.2's three components and do not travel,
+> while the gate is what later clusters inherit — hence gaps, fixed now.
+>
+> **Also landed:** one shared comment stripper (`lib/source-text/strip-comments.ts`),
+> retiring the eleven local copies that let a comment be read as code three times in this
+> programme · an automated 4.5:1 floor for `ink-3`, which sits **one channel step** above
+> it, so a later re-space of `ink-2` cannot breach it silently · a baseline-vs-live
+> assertion for `room-reachable-set.json`, which had zero code consumers.
+>
+> **STILL OWNER-ONLY, and the phase does NOT claim it:** the authenticated-room visual
+> review. D-12 forbids greening the visual gate from computed checks, so the record reads
+> *"Automated palette closure complete; owner visual verification pending."* The typeface
+> remains deferred by owner decision pending font shopping.
+
 Plans: **ALL FOUR EXECUTED**, plus a D-14 mechanism amendment inside wave 1. Written at
 `26a1cd2d`, revised for four plan-checker blockers at `eeb514e4`; two of the checker's
 findings were refused with measurements and the refusals held.
