@@ -20,8 +20,6 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 
-const ROOT = process.env.FUNUN_FETCH_GUARD_ROOT ?? process.cwd()
-
 // Client components whose fetch routes interpolate a dynamic segment the
 // browser-side caller does not own. Adding a file here is how a new
 // component opts into the contract.
@@ -113,14 +111,45 @@ describe('every guarded client fetch encodes its dynamic path segments', () => {
     // Without this, a renamed file or a changed call shape would make the
     // guard below scan nothing and pass while enforcing nothing.
     const empty = GUARDED_FILES.filter(f => {
-      const src = readFileSync(path.join(ROOT, f), 'utf8')
+      const src = readFileSync(path.join(process.cwd(), f), 'utf8')
       return !/\bfetch\(\s*`[^`]*`/.test(src)
     })
     expect(empty).toEqual([])
   })
 
   it.each(GUARDED_FILES)('%s', file => {
-    const source = readFileSync(path.join(ROOT, file), 'utf8')
+    const source = readFileSync(path.join(process.cwd(), file), 'utf8')
     expect(unencodedSegments(source)).toEqual([])
+  })
+
+  // The predicate's own before/after proof. This used to be demonstrated by
+  // pointing the guard's file reader at a git-historical tree via
+  // FUNUN_FETCH_GUARD_ROOT — an environment-controlled filesystem root that
+  // was itself the two js/path-injection sinks CodeQL flagged in this file
+  // (readFileSync(path.join(ROOT, f)) at the two `readFileSync` call sites
+  // above). unencodedSegments is pure: it takes source text, not a path, so
+  // the before-case is exercised with an inline fixture string instead of a
+  // file reader. The historical 9-failed/19-passed run this proved stays in
+  // the security triage as evidence; this test proves the mechanism still
+  // works going forward without any env-controlled or caller-chosen path.
+  it('flags the un-encoded shape the historical defect actually had', () => {
+    const before = "fetch(`/api/vault/${projectId}/documents/${docId}`, { method: 'DELETE' })"
+    expect(unencodedSegments(before)).toEqual([
+      '/api/vault/${projectId}/documents/${docId}  ->  ${projectId}',
+      '/api/vault/${projectId}/documents/${docId}  ->  ${docId}',
+    ])
+  })
+
+  it('clears once the same shape is encoded, with the closed-union exemption intact', () => {
+    const after = "fetch(`/api/vault/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(docId)}`)"
+    expect(unencodedSegments(after)).toEqual([])
+
+    const closedUnion = 'fetch(`/api/tools/${slug}`)'
+    expect(unencodedSegments(closedUnion)).toEqual([])
+
+    const stillUnsafeAlongsideAClosedUnion = 'fetch(`/api/tools/${slug}/${rawId}`)'
+    expect(unencodedSegments(stillUnsafeAlongsideAClosedUnion)).toEqual([
+      '/api/tools/${slug}/${rawId}  ->  ${rawId}',
+    ])
   })
 })
