@@ -3234,7 +3234,7 @@ activatable**. Phase 42's light mode (42-28) is deferred behind it.
 
 The app-wide carry of d9's warm dark palette, which Phase 42 applied to the Writer's Room only.
 Palette decisions already locked and **not reopened here**: warn amber `#fbbf24`; earnings teal
-`#2dd4bf` for **figures, never chips**; gradients retired; `money`/`money2` retired; SOLID amber is a
+`#2dd4bf` for **figures, never chips**; gradients retired; `money`/`money2` retired **from the Writer's Room surface only — CORRECTED 2026-12-18, they are NOT repository-wide retired and three live consumers sit in `components/split-sheets/StagedFlagPanel.tsx`; do not describe them as retired until a repository census proves zero consumers**; SOLID amber is a
 condition the song found, DASHED amber is a mode you turned on.
 
 **When light mode eventually returns, use d9's own light pair** — doing `#ff5a36`, people `#3b6cff`.
