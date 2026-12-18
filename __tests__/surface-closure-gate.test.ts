@@ -19,6 +19,7 @@ import {
   buildSurfaceClosureReport,
   findLegacyUsages,
   LEGACY_VOCABULARY,
+  classifySpecifier,
 } from '@/lib/tailwind-guard/surface-closure'
 
 const REAL_ENTRY = 'app/(artist)/vault/works/[workId]/page.tsx'
@@ -45,6 +46,14 @@ describe('surface closure gate — must-succeed arms (the real room)', () => {
     expect(report.reachableFromModule).toHaveLength(101)
     expect(report.reachableFromModule).toContain(SIBLING_LAYOUT_MODULE)
     expect(report.intersection).toHaveLength(0)
+    // 02a amendment B: a single-boundary surface still reports exactly one
+    // named boundary, matching entryPoint/scopeOwner exactly.
+    expect(report.boundaries).toHaveLength(1)
+    expect(report.boundaries[0].markedElementLine).toBe(report.entryPoint.markedElementLine)
+    expect(report.boundaries[0].scopeOwner).toBe(report.scopeOwner)
+    expect(report.boundaries[0].reachableFromBoundary).toEqual(report.reachableFromBoundary)
+    // 02a amendment A: the default surfaceId is unchanged.
+    expect(report.surfaceId).toBe('writers-room-content-surface')
   })
 
   it('externalSpecifiers names next/link, so the identifier inside the marked subtree is accounted for rather than dropped', () => {
@@ -125,6 +134,253 @@ describe('the committed .planning/baselines/room-reachable-set.json — asserted
     const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
     const driftedFloor = report.reachableFromBoundary.length + 1
     expect(() => expect(driftedFloor).toBe(report.reachableFromBoundary.length)).toThrow()
+  })
+})
+
+// ─── 02a amendment A: surfaceId ─────────────────────────────────────────
+describe('surfaceId (02a amendment A — per-surface identity)', () => {
+  it('defaults to the Writer\'s Room identity when not supplied, so the committed 42.2 baseline stays valid', () => {
+    const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+    expect(report.surfaceId).toBe('writers-room-content-surface')
+  })
+
+  it('carries an explicit surfaceId in a PASSING report', () => {
+    const report = buildSurfaceClosureReport({
+      entryModuleRelPath: REAL_ENTRY,
+      policyClassName: POLICY_CLASS,
+      surfaceId: 'rights-identity-cluster',
+    })
+    expect(report.passed).toBe(true)
+    expect(report.surfaceId).toBe('rights-identity-cluster')
+  })
+
+  it('carries an explicit surfaceId in a FAILING report too — all three return sites read the option', () => {
+    const report = buildSurfaceClosureReport({
+      entryModuleRelPath: 'app/does-not-exist.tsx',
+      policyClassName: POLICY_CLASS,
+      surfaceId: 'rights-identity-cluster',
+    })
+    expect(report.passed).toBe(false)
+    expect(report.surfaceId).toBe('rights-identity-cluster')
+  })
+})
+
+// ─── 02a amendment C: node: builtin specifiers ──────────────────────────
+describe('classifySpecifier — node: builtin widening (02a amendment C)', () => {
+  it('a node: builtin specifier classifies as external', () => {
+    expect(classifySpecifier('node:crypto')).toBe('external')
+    expect(classifySpecifier('node:fs')).toBe('external')
+  })
+
+  it('whitespace, inside or around a node:-prefixed specifier, still classifies as unknown', () => {
+    expect(classifySpecifier('node: crypto')).toBe('unknown')
+    expect(classifySpecifier(' node:crypto')).toBe('unknown')
+  })
+
+  it('a template-literal residue specifier still classifies as unknown', () => {
+    expect(classifySpecifier('weird ${specifier}')).toBe('unknown')
+  })
+
+  it('a colon-bearing specifier that is NOT a node: builtin still classifies as unknown', () => {
+    expect(classifySpecifier('data:text/js')).toBe('unknown')
+  })
+
+  it('an empty specifier still classifies as unknown', () => {
+    expect(classifySpecifier('')).toBe('unknown')
+  })
+})
+
+describe('surface closure gate — a real node: builtin reachable from a boundary (02a amendment C)', () => {
+  it('node:crypto, imported the way lib/split-sheets/identity-policy.ts imports it, classifies external and is named in externalSpecifiers rather than hard-failing the gate', () => {
+    const dir = fixtureDir('node-builtin')
+    try {
+      writeFile(
+        dir,
+        'app/entry.tsx',
+        `
+        import { Widget } from '@/components/Widget'
+        export default function Entry() {
+          return <div className="fnart-canon"><Widget /></div>
+        }
+      `
+      )
+      writeFile(
+        dir,
+        'components/Widget.tsx',
+        [
+          "import { createHash } from 'node:crypto'",
+          'export function Widget() {',
+          "  createHash('sha256')",
+          '  return <div>w</div>',
+          '}',
+        ].join('\n')
+      )
+      const report = buildSurfaceClosureReport({
+        repoRoot: dir,
+        entryModuleRelPath: 'app/entry.tsx',
+        policyClassName: POLICY_CLASS,
+        reachableFloor: 0,
+        sharedComponentRelPaths: [],
+      })
+      expect(report.passed).toBe(true)
+      const entry = report.externalSpecifiers.find(e => e.specifier === 'node:crypto')
+      expect(entry).toBeDefined()
+      expect(entry!.usedBy.length).toBeGreaterThan(0)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+// ─── 02a amendment B: multiple rendered boundaries ──────────────────────
+describe('expectedMarkerCount — multiple rendered boundaries (02a amendment B)', () => {
+  it('declaring two boundaries and carrying two PASSES, naming both boundaries with their own lines, own scope owners and own reachable sets, and the aggregate reachable set is their union', () => {
+    const dir = fixtureDir('two-boundaries-pass')
+    try {
+      writeFile(
+        dir,
+        'app/entry.tsx',
+        `
+        import { WidgetA } from '@/components/WidgetA'
+        import { WidgetB } from '@/components/WidgetB'
+        export function Alt() {
+          return <div className="fnart-canon"><WidgetB /></div>
+        }
+        export default function Entry() {
+          return <div className="fnart-canon"><WidgetA /></div>
+        }
+      `
+      )
+      writeFile(dir, 'components/WidgetA.tsx', `export function WidgetA() { return <div>a</div> }`)
+      writeFile(dir, 'components/WidgetB.tsx', `export function WidgetB() { return <div>b</div> }`)
+      const report = buildSurfaceClosureReport({
+        repoRoot: dir,
+        entryModuleRelPath: 'app/entry.tsx',
+        policyClassName: POLICY_CLASS,
+        expectedMarkerCount: 2,
+        reachableFloor: 0,
+        sharedComponentRelPaths: [],
+      })
+      expect(report.passed).toBe(true)
+      expect(report.boundaries).toHaveLength(2)
+      expect(new Set(report.boundaries.map(b => b.markedElementLine)).size).toBe(2)
+      const altBoundary = report.boundaries.find(b => b.reachableFromBoundary.includes('components/WidgetB.tsx'))
+      const entryBoundary = report.boundaries.find(b => b.reachableFromBoundary.includes('components/WidgetA.tsx'))
+      expect(altBoundary).toBeDefined()
+      expect(entryBoundary).toBeDefined()
+      expect(altBoundary!.reachableFromBoundary.slice().sort()).toEqual(['app/entry.tsx', 'components/WidgetB.tsx'])
+      expect(entryBoundary!.reachableFromBoundary.slice().sort()).toEqual(['app/entry.tsx', 'components/WidgetA.tsx'])
+      // The aggregate is the UNION, not either boundary alone.
+      expect(report.reachableFromBoundary.slice().sort()).toEqual([
+        'app/entry.tsx',
+        'components/WidgetA.tsx',
+        'components/WidgetB.tsx',
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('a legacy class injected into the SECOND marked region is reported by the entry scan, not treated as outside the boundary', () => {
+    const dir = fixtureDir('two-boundaries-second-region-legacy')
+    try {
+      writeFile(
+        dir,
+        'app/entry.tsx',
+        `
+        import { WidgetA } from '@/components/WidgetA'
+        import { WidgetB } from '@/components/WidgetB'
+        export function Alt() {
+          return <div className="fnart-canon bg-card"><WidgetB /></div>
+        }
+        export default function Entry() {
+          return <div className="fnart-canon"><WidgetA /></div>
+        }
+      `
+      )
+      writeFile(dir, 'components/WidgetA.tsx', `export function WidgetA() { return <div>a</div> }`)
+      writeFile(dir, 'components/WidgetB.tsx', `export function WidgetB() { return <div>b</div> }`)
+      const report = buildSurfaceClosureReport({
+        repoRoot: dir,
+        entryModuleRelPath: 'app/entry.tsx',
+        policyClassName: POLICY_CLASS,
+        expectedMarkerCount: 2,
+        reachableFloor: 0,
+        sharedComponentRelPaths: [],
+      })
+      expect(report.passed).toBe(false)
+      expect(report.failReason).toContain('non-empty undeferred intersection')
+      expect(report.intersection.some(c => c.token === 'card' && c.site.startsWith('app/entry.tsx:'))).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('declaring two boundaries but carrying only one fails with a NEW marker-count reason naming both numbers, textually distinct from the ambiguous-marker reason', () => {
+    const dir = fixtureDir('two-declared-one-found')
+    try {
+      writeFile(
+        dir,
+        'app/entry.tsx',
+        `
+        import { WidgetA } from '@/components/WidgetA'
+        export default function Entry() {
+          return <div className="fnart-canon"><WidgetA /></div>
+        }
+      `
+      )
+      writeFile(dir, 'components/WidgetA.tsx', `export function WidgetA() { return <div>a</div> }`)
+      const report = buildSurfaceClosureReport({
+        repoRoot: dir,
+        entryModuleRelPath: 'app/entry.tsx',
+        policyClassName: POLICY_CLASS,
+        expectedMarkerCount: 2,
+        reachableFloor: 0,
+        sharedComponentRelPaths: [],
+      })
+      expect(report.passed).toBe(false)
+      expect(report.failReason).not.toContain('ambiguous scope marker')
+      expect(report.failReason).toContain('2')
+      expect(report.failReason).toContain('1')
+      expect(report.failReason).toContain('app/entry.tsx')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('declaring one and carrying two still fails with the UNCHANGED ambiguous-marker reason, verbatim, so 42.2\'s own must-fail partner keeps asserting the string it asserts today', () => {
+    const dir = fixtureDir('one-declared-two-found')
+    try {
+      writeFile(
+        dir,
+        'app/entry.tsx',
+        `
+        import { Widget } from '@/components/Widget'
+        export default function Entry() {
+          return (
+            <>
+              <div className="fnart-canon"><Widget /></div>
+              <div className="fnart-canon">second</div>
+            </>
+          )
+        }
+      `
+      )
+      writeFile(dir, 'components/Widget.tsx', `export function Widget() { return <div>w</div> }`)
+      const report = buildSurfaceClosureReport({
+        repoRoot: dir,
+        entryModuleRelPath: 'app/entry.tsx',
+        policyClassName: POLICY_CLASS,
+        reachableFloor: 0,
+      })
+      expect(report.passed).toBe(false)
+      expect(report.failReason).toContain('ambiguous scope marker')
+      expect(report.failReason).toContain(
+        '2 elements in app/entry.tsx carry className "fnart-canon" — D-1 allows exactly one'
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

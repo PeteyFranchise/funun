@@ -160,6 +160,19 @@ function isLocalSpecifier(specifier: string): boolean {
   return specifier.startsWith('.') || specifier.startsWith('@/')
 }
 
+// A real Node builtin specifier, and ONLY that form: `node:` followed by a
+// bare module name (letters, digits, `_`, `-` — no further colon, no
+// whitespace, no slash-qualified subpath needed by anything this gate
+// reaches today). The base regex below rejects every colon, which is
+// correct for a made-up colon-bearing specifier (`data:text/js`) but wrong
+// for `node:crypto` (lib/split-sheets/identity-policy.ts:53, reachable from
+// this cluster) — a legitimate Node builtin, not a disguise. Widened to
+// accept exactly this one colon-bearing shape and nothing else with a
+// colon.
+function isNodeBuiltinSpecifier(specifier: string): boolean {
+  return /^node:[a-zA-Z][\w-]*$/.test(specifier)
+}
+
 // A conservative, deliberately narrow "this looks like a real npm/node
 // bare specifier" test — letters, digits, `@`, `.`, `/`, `_`, `-` only, no
 // template-literal residue (`${`), no whitespace, non-empty. Anything that
@@ -167,6 +180,7 @@ function isLocalSpecifier(specifier: string): boolean {
 // resolvable locally nor recognizably external.
 function looksLikeValidExternalSpecifier(specifier: string): boolean {
   if (specifier.length === 0) return false
+  if (isNodeBuiltinSpecifier(specifier)) return true
   return /^[a-zA-Z@][\w@./-]*$/.test(specifier)
 }
 
@@ -620,7 +634,13 @@ export type SurfaceClosureReport = {
   surfaceId: string
   entryPoint: { module: string; markedElementLine: number }
   scopeOwner: string
-  reachableFromBoundary: string[] // relative paths, sorted
+  /** One entry per marked boundary (42.3-02a amendment B). For a
+   * single-boundary surface this is always length 1 and its one entry's
+   * fields equal `entryPoint.markedElementLine` / `scopeOwner` /
+   * `reachableFromBoundary` exactly — the pre-amendment report shape is a
+   * special case of this one, not a divergent one. */
+  boundaries: { markedElementLine: number; scopeOwner: string; reachableFromBoundary: string[] }[]
+  reachableFromBoundary: string[] // relative paths, sorted — the UNION across all boundaries
   reachableFromModule: string[] // relative paths, sorted
   legacyConsumers: LegacyConsumer[] // within reachableFromBoundary, named
   intersection: LegacyConsumer[] // legacyConsumers minus deferrals
@@ -639,6 +659,19 @@ export type SurfaceClosureOptions = {
   repoRoot?: string
   entryModuleRelPath: string
   policyClassName: string
+  /** This surface's own stable identity, named in every returned report.
+   * Defaults to the Writer's Room identity so no existing caller's
+   * behaviour changes — the committed 42.2 baseline keeps matching a
+   * report built with no override. */
+  surfaceId?: string
+  /** How many elements carrying `policyClassName` the entry module is
+   * expected to declare. Defaults to 1 (today's single-boundary rule,
+   * unchanged). A surface with mutually exclusive rendered branches (e.g.
+   * `split-sheets/[id]`'s initiator vs. read-only-party branches) declares
+   * more than one; each marked element becomes its own boundary, walked
+   * separately, then unioned — see `<measured_surface>` in
+   * 42.3-02a-PLAN.md. */
+  expectedMarkerCount?: number
   /** The four shared components this gate names explicitly when reporting
    * `sharedComponentsCrossingPolicies` — real module paths, never display
    * names. */
@@ -718,6 +751,8 @@ function buildImportPath(roots: readonly string[], target: string, repoRoot: str
  */
 export function buildSurfaceClosureReport(options: SurfaceClosureOptions): SurfaceClosureReport {
   const repoRoot = options.repoRoot ?? process.cwd()
+  const surfaceId = options.surfaceId ?? 'writers-room-content-surface'
+  const expectedMarkerCount = options.expectedMarkerCount ?? 1
   const sharedComponentRelPaths = options.sharedComponentRelPaths ?? DEFAULT_SHARED_COMPONENTS
   const compatInventory = options.compatInventory ?? ARTIST_COMPAT_INVENTORY
   const deferrals = options.deferrals ?? []
@@ -725,9 +760,10 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
 
   const entryAbsPath = path.join(repoRoot, options.entryModuleRelPath)
   const fail = (reason: string): SurfaceClosureReport => ({
-    surfaceId: 'writers-room-content-surface',
+    surfaceId,
     entryPoint: { module: options.entryModuleRelPath, markedElementLine: -1 },
     scopeOwner: options.entryModuleRelPath,
+    boundaries: [],
     reachableFromBoundary: [],
     reachableFromModule: [],
     legacyConsumers: [],
@@ -758,86 +794,160 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
   if (markedElements.length === 0) {
     return fail(`missing-scope-marker: no JSX element in ${options.entryModuleRelPath} carries className "${options.policyClassName}"`)
   }
-  if (markedElements.length > 1) {
+  if (markedElements.length !== expectedMarkerCount) {
+    // The single-boundary default (`expectedMarkerCount` 1) keeps emitting
+    // TODAY's exact reason string verbatim — 42.2's own must-fail partner
+    // (`__tests__/surface-closure-gate.test.ts:144` as of this amendment)
+    // asserts it by identity. A surface declaring more than one boundary
+    // gets a NEW reason, textually distinct, naming both numbers.
+    if (expectedMarkerCount === 1) {
+      return fail(
+        `ambiguous scope marker: ${markedElements.length} elements in ${options.entryModuleRelPath} carry className "${options.policyClassName}" — D-1 allows exactly one`
+      )
+    }
     return fail(
-      `ambiguous scope marker: ${markedElements.length} elements in ${options.entryModuleRelPath} carry className "${options.policyClassName}" — D-1 allows exactly one`
+      `boundary count mismatch: declared ${expectedMarkerCount} boundaries in ${options.entryModuleRelPath}, found ${markedElements.length} elements carrying className "${options.policyClassName}"`
     )
   }
-  const markedElement = markedElements[0]
-  const markedElementLine = entrySource.getLineAndCharacterOfPosition(markedElement.getStart(entrySource)).line + 1
-  const boundaryRegion = { start: markedElement.getStart(entrySource), end: markedElement.getEnd() }
 
-  // ─── Boundary walk: every top-level import whose usage is not confined
-  // to a JSX tag rendered OUTSIDE the marked subtree (see
-  // `collectBoundaryIncludedBindings`'s header for the full reasoning). ──
+  // ─── Per-boundary walk. For the default single-boundary surface this is
+  // byte-for-byte the original single-marker algorithm, run once; for a
+  // surface declaring more than one boundary (C-2/C-3's mutually exclusive
+  // rendered branches, e.g. `split-sheets/[id]`'s initiator vs. read-only-
+  // party branches, each a local function in the SAME module), the SAME
+  // per-boundary algorithm runs once per marked element and the results are
+  // unioned below. ──────────────────────────────────────────────────────
   const bindings = collectImportBindings(entrySource)
   const bindingLocalNames = new Set(bindings.map(b => b.localName))
-  const jsxIdentifiersInBoundary = collectJsxComponentIdentifiers(entrySource, boundaryRegion.start, boundaryRegion.end)
-  for (const identifier of jsxIdentifiersInBoundary) {
-    if (!bindingLocalNames.has(identifier)) {
-      return fail(`unclassifiable import: JSX identifier "${identifier}" inside the marked boundary in ${options.entryModuleRelPath} has no import binding`)
-    }
+
+  type BoundaryOk = {
+    ok: true
+    markedElementLine: number
+    scopeOwner: string
+    region: { start: number; end: number }
+    reachedAbs: Set<string>
+    boundaryRootsAbs: string[]
+    externalSpecifiersMap: Map<string, Set<string>>
   }
-  const includedBindings = collectBoundaryIncludedBindings(entrySource, bindings, boundaryRegion)
+  type BoundaryFail = { ok: false; failReason: string }
 
-  const boundaryRoots: string[] = []
-  const externalSpecifiersMap = new Map<string, Set<string>>()
-  const unknownCandidates: string[] = []
-  const unresolvedImportEdges: string[] = []
+  function computeOneBoundary(markedElement: ts.JsxElement): BoundaryOk | BoundaryFail {
+    const markedElementLine = entrySource.getLineAndCharacterOfPosition(markedElement.getStart(entrySource)).line + 1
+    const region = { start: markedElement.getStart(entrySource), end: markedElement.getEnd() }
 
-  for (const { localName, specifier } of includedBindings) {
-    const cls = classifySpecifier(specifier)
-    if (cls === 'local') {
-      const resolved = resolveLocalSpecifier(specifier, path.dirname(entryAbsPath), repoRoot)
-      if (resolved) {
-        boundaryRoots.push(resolved)
-      } else {
-        unresolvedImportEdges.push(`${options.entryModuleRelPath} -> ${specifier} (binding "${localName}", no file on disk for this specifier)`)
+    // ── Boundary walk: every top-level import whose usage is not confined
+    // to a JSX tag rendered OUTSIDE this marked subtree (see
+    // `collectBoundaryIncludedBindings`'s header for the full reasoning). ─
+    const jsxIdentifiersInBoundary = collectJsxComponentIdentifiers(entrySource, region.start, region.end)
+    for (const identifier of jsxIdentifiersInBoundary) {
+      if (!bindingLocalNames.has(identifier)) {
+        return {
+          ok: false,
+          failReason: `unclassifiable import: JSX identifier "${identifier}" inside the marked boundary in ${options.entryModuleRelPath} has no import binding`,
+        }
       }
-    } else if (cls === 'external') {
-      if (!externalSpecifiersMap.has(specifier)) externalSpecifiersMap.set(specifier, new Set())
-      externalSpecifiersMap.get(specifier)!.add(options.entryModuleRelPath)
-    } else {
-      unknownCandidates.push(`${options.entryModuleRelPath} -> ${specifier} (binding "${localName}")`)
+    }
+    const includedBindings = collectBoundaryIncludedBindings(entrySource, bindings, region)
+
+    const boundaryRootsAbs: string[] = []
+    const externalSpecifiersMap = new Map<string, Set<string>>()
+    const unknownCandidates: string[] = []
+    const unresolvedImportEdges: string[] = []
+
+    for (const { localName, specifier } of includedBindings) {
+      const cls = classifySpecifier(specifier)
+      if (cls === 'local') {
+        const resolved = resolveLocalSpecifier(specifier, path.dirname(entryAbsPath), repoRoot)
+        if (resolved) {
+          boundaryRootsAbs.push(resolved)
+        } else {
+          unresolvedImportEdges.push(`${options.entryModuleRelPath} -> ${specifier} (binding "${localName}", no file on disk for this specifier)`)
+        }
+      } else if (cls === 'external') {
+        if (!externalSpecifiersMap.has(specifier)) externalSpecifiersMap.set(specifier, new Set())
+        externalSpecifiersMap.get(specifier)!.add(options.entryModuleRelPath)
+      } else {
+        unknownCandidates.push(`${options.entryModuleRelPath} -> ${specifier} (binding "${localName}")`)
+      }
+    }
+    if (unresolvedImportEdges.length > 0) {
+      return { ok: false, failReason: `unresolved import edge: ${unresolvedImportEdges.join('; ')}` }
+    }
+    if (unknownCandidates.length > 0) {
+      return { ok: false, failReason: `unknown candidate: ${unknownCandidates.join('; ')}` }
+    }
+
+    const boundaryClosure = transitiveClosure(boundaryRootsAbs, repoRoot)
+    if (boundaryClosure.unresolvedImportEdges.length > 0) {
+      return { ok: false, failReason: `unresolved import edge: ${boundaryClosure.unresolvedImportEdges.join('; ')}` }
+    }
+    if (boundaryClosure.unknownCandidates.length > 0) {
+      return { ok: false, failReason: `unknown candidate: ${boundaryClosure.unknownCandidates.join('; ')}` }
+    }
+    for (const [spec, files] of boundaryClosure.externalSpecifiers) {
+      if (!externalSpecifiersMap.has(spec)) externalSpecifiersMap.set(spec, new Set())
+      for (const f of files) externalSpecifiersMap.get(spec)!.add(f)
+    }
+
+    if (boundaryClosure.reached.size === 0) {
+      return {
+        ok: false,
+        failReason: 'empty reachable set: the boundary walk reached zero modules — the single most dangerous green, an empty intersection over an empty set',
+      }
+    }
+
+    // The entry module itself is one of the "modules reachable from the
+    // boundary" — the boundary lives inside it, so the file that OWNS the
+    // boundary is trivially reachable from it. Included AFTER the emptiness
+    // check above, which must still be able to fire on a genuinely empty
+    // walk — the same ordering the original single-boundary algorithm used,
+    // preserved per-boundary here.
+    boundaryClosure.reached.add(entryAbsPath)
+
+    return {
+      ok: true,
+      markedElementLine,
+      scopeOwner: `${options.entryModuleRelPath}:${markedElementLine}`,
+      region,
+      reachedAbs: boundaryClosure.reached,
+      boundaryRootsAbs,
+      externalSpecifiersMap,
     }
   }
-  if (unresolvedImportEdges.length > 0) {
-    return fail(`unresolved import edge: ${unresolvedImportEdges.join('; ')}`)
+
+  const boundaryComputations = markedElements.map(computeOneBoundary)
+  const firstFailure = boundaryComputations.find((b): b is BoundaryFail => !b.ok)
+  if (firstFailure) {
+    return fail(firstFailure.failReason)
   }
-  if (unknownCandidates.length > 0) {
-    return fail(`unknown candidate: ${unknownCandidates.join('; ')}`)
+  const okBoundaries = boundaryComputations as BoundaryOk[]
+
+  // ─── Aggregate across boundaries. For a single-boundary surface this is
+  // exactly that one boundary's own set — the floor and the token
+  // intersection are always computed over the UNION. ──────────────────────
+  const aggregateReached = new Set<string>()
+  const aggregateExternalSpecifiersMap = new Map<string, Set<string>>()
+  const aggregateBoundaryRootsAbs: string[] = []
+  for (const b of okBoundaries) {
+    for (const f of b.reachedAbs) aggregateReached.add(f)
+    for (const [spec, files] of b.externalSpecifiersMap) {
+      if (!aggregateExternalSpecifiersMap.has(spec)) aggregateExternalSpecifiersMap.set(spec, new Set())
+      for (const f of files) aggregateExternalSpecifiersMap.get(spec)!.add(f)
+    }
+    aggregateBoundaryRootsAbs.push(...b.boundaryRootsAbs)
   }
 
-  const boundaryClosure = transitiveClosure(boundaryRoots, repoRoot)
-  if (boundaryClosure.unresolvedImportEdges.length > 0) {
-    return fail(`unresolved import edge: ${boundaryClosure.unresolvedImportEdges.join('; ')}`)
-  }
-  if (boundaryClosure.unknownCandidates.length > 0) {
-    return fail(`unknown candidate: ${boundaryClosure.unknownCandidates.join('; ')}`)
-  }
-  for (const [spec, files] of boundaryClosure.externalSpecifiers) {
-    if (!externalSpecifiersMap.has(spec)) externalSpecifiersMap.set(spec, new Set())
-    for (const f of files) externalSpecifiersMap.get(spec)!.add(f)
-  }
-
-  if (boundaryClosure.reached.size === 0) {
-    return fail('empty reachable set: the boundary walk reached zero modules — the single most dangerous green, an empty intersection over an empty set')
-  }
-
-  // The entry module itself is one of the "modules reachable from the
-  // boundary" — the boundary lives inside it, so the file that OWNS the
-  // boundary is trivially reachable from it. Included in both walks for
-  // this reason (AFTER the emptiness check above, which must still be able
-  // to fire on a genuinely empty walk), which is also why the two counts
-  // (100 and 101) differ by exactly one (the sibling layout component)
-  // rather than by two.
-  boundaryClosure.reached.add(entryAbsPath)
-
-  if (boundaryClosure.reached.size < reachableFloor) {
+  if (aggregateReached.size < reachableFloor) {
     return fail(
-      `reachable set below committed floor: boundary walk reached ${boundaryClosure.reached.size} modules, floor is ${reachableFloor} — a silently shrinking graph would pass a token check while hiding files (see <floor_revision> for the legitimate way to move this floor)`
+      `reachable set below committed floor: boundary walk reached ${aggregateReached.size} modules, floor is ${reachableFloor} — a silently shrinking graph would pass a token check while hiding files (see <floor_revision> for the legitimate way to move this floor)`
     )
   }
+
+  const boundaries = okBoundaries.map(b => ({
+    markedElementLine: b.markedElementLine,
+    scopeOwner: b.scopeOwner,
+    reachableFromBoundary: [...b.reachedAbs].map(f => rel(f, repoRoot)).sort(),
+  }))
 
   // ─── Module walk: EVERY top-level static import of the entry module ────
   const moduleRootSpecifiers = collectTopLevelImportSpecifiers(entrySource)
@@ -861,20 +971,31 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
 
   // ─── Legacy-consumer classification ─────────────────────────────────────
   // Region rule applies ONLY to the entry module (it is the one module that
-  // contains both in-boundary and out-of-boundary JSX); every transitively
-  // reached module is reached only from inside the boundary, so it is
-  // classified whole-file.
+  // contains both in-boundary and out-of-boundary JSX), and now over EVERY
+  // declared region — a legacy class in the SECOND marked region must be
+  // reported, not treated as outside the boundary (C-3's six-for-five).
+  // Every transitively reached module outside the entry module is reached
+  // only from inside some boundary, so it is classified whole-file.
   const legacyConsumers: LegacyConsumer[] = []
+  const legacySeen = new Set<string>()
+  function addLegacyConsumer(site: string, token: LegacyToken) {
+    const key = `${site}|${token}`
+    if (legacySeen.has(key)) return
+    legacySeen.add(key)
+    legacyConsumers.push({ site, token })
+  }
 
   const entryBlanked = blankCommentsPreservingPositions(readFileSync(entryAbsPath, 'utf8'))
-  for (const usage of findLegacyUsages(entryBlanked, boundaryRegion)) {
-    legacyConsumers.push({ site: `${options.entryModuleRelPath}:${usage.line}`, token: usage.token })
+  for (const b of okBoundaries) {
+    for (const usage of findLegacyUsages(entryBlanked, b.region)) {
+      addLegacyConsumer(`${options.entryModuleRelPath}:${usage.line}`, usage.token)
+    }
   }
-  for (const file of boundaryClosure.reached) {
+  for (const file of aggregateReached) {
     if (file === entryAbsPath) continue // already scanned region-sensitively above
     const blanked = blankCommentsPreservingPositions(readFileSync(file, 'utf8'))
     for (const usage of findLegacyUsages(blanked)) {
-      legacyConsumers.push({ site: `${rel(file, repoRoot)}:${usage.line}`, token: usage.token })
+      addLegacyConsumer(`${rel(file, repoRoot)}:${usage.line}`, usage.token)
     }
   }
 
@@ -898,20 +1019,21 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
       importPaths[c.site] =
         file === options.entryModuleRelPath
           ? [options.entryModuleRelPath]
-          : [options.entryModuleRelPath, ...buildImportPath(boundaryRoots, target, repoRoot)]
+          : [options.entryModuleRelPath, ...buildImportPath(aggregateBoundaryRootsAbs, target, repoRoot)]
     }
     return {
-      surfaceId: 'writers-room-content-surface',
-      entryPoint: { module: options.entryModuleRelPath, markedElementLine },
-      scopeOwner: `${options.entryModuleRelPath}:${markedElementLine}`,
-      reachableFromBoundary: [...boundaryClosure.reached].map(f => rel(f, repoRoot)).sort(),
+      surfaceId,
+      entryPoint: { module: options.entryModuleRelPath, markedElementLine: okBoundaries[0].markedElementLine },
+      scopeOwner: okBoundaries[0].scopeOwner,
+      boundaries,
+      reachableFromBoundary: [...aggregateReached].map(f => rel(f, repoRoot)).sort(),
       reachableFromModule: [...moduleClosure.reached].map(f => rel(f, repoRoot)).sort(),
       legacyConsumers,
       intersection,
       importPaths,
       unresolvedImportEdges: [],
       unknownCandidates: [],
-      externalSpecifiers: [...externalSpecifiersMap].map(([specifier, files]) => ({ specifier, usedBy: [...files].sort() })),
+      externalSpecifiers: [...aggregateExternalSpecifiersMap].map(([specifier, files]) => ({ specifier, usedBy: [...files].sort() })),
       sharedComponentsCrossingPolicies: [],
       portalInventory: [],
       deferrals: [...deferrals],
@@ -932,7 +1054,7 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
   }
 
   // ─── Shared components crossing policies ────────────────────────────────
-  const sharedComponentsCrossingPolicies = findSharedComponentCrossings(sharedComponentRelPaths, boundaryClosure.reached, repoRoot)
+  const sharedComponentsCrossingPolicies = findSharedComponentCrossings(sharedComponentRelPaths, aggregateReached, repoRoot)
 
   // ─── D-14's second conjunct: every reachable compatibility consumer
   // resolves to its declared canonical target. This gate's STRUCTURAL half
@@ -948,7 +1070,7 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
   // (that half requires a DOM, which this module never imports). ────────
   const COMPAT_CLASS_PATTERN = /artist-compat-(?:doing|people)/g
   const unknownCompatSites: string[] = []
-  for (const file of boundaryClosure.reached) {
+  for (const file of aggregateReached) {
     const content = readFileSync(file, 'utf8')
     let m: RegExpExecArray | null
     const re = new RegExp(COMPAT_CLASS_PATTERN)
@@ -971,24 +1093,25 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
   }
 
   // ─── Portal inventory (D-5) ──────────────────────────────────────────────
-  const portalInventory = findPortalsInReachableGraph([...boundaryClosure.reached], repoRoot)
+  const portalInventory = findPortalsInReachableGraph([...aggregateReached], repoRoot)
   const unresolvedPortals = portalInventory.filter(p => p.destination === 'unresolved')
   if (unresolvedPortals.length > 0) {
     return fail(`unresolved portal destination: ${unresolvedPortals.map(p => p.site).join(', ')}`)
   }
 
   return {
-    surfaceId: 'writers-room-content-surface',
-    entryPoint: { module: options.entryModuleRelPath, markedElementLine },
-    scopeOwner: `${options.entryModuleRelPath}:${markedElementLine}`,
-    reachableFromBoundary: [...boundaryClosure.reached].map(f => rel(f, repoRoot)).sort(),
+    surfaceId,
+    entryPoint: { module: options.entryModuleRelPath, markedElementLine: okBoundaries[0].markedElementLine },
+    scopeOwner: okBoundaries[0].scopeOwner,
+    boundaries,
+    reachableFromBoundary: [...aggregateReached].map(f => rel(f, repoRoot)).sort(),
     reachableFromModule: [...moduleClosure.reached].map(f => rel(f, repoRoot)).sort(),
     legacyConsumers,
     intersection: [],
     importPaths: {},
     unresolvedImportEdges: [],
     unknownCandidates: [],
-    externalSpecifiers: [...externalSpecifiersMap].map(([specifier, files]) => ({ specifier, usedBy: [...files].sort() })),
+    externalSpecifiers: [...aggregateExternalSpecifiersMap].map(([specifier, files]) => ({ specifier, usedBy: [...files].sort() })),
     sharedComponentsCrossingPolicies,
     portalInventory,
     deferrals: [...deferrals],
