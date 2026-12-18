@@ -299,21 +299,38 @@ function runFullCensus(): void {
     return
   }
 
+  // ─── Pinned-anchor re-measurement (42.3-03, Task 1) ───────────────────
+  // This anchor originally pinned to `components/collaborators/CollaboratorCard.tsx:140`
+  // / `hairstrong`, true only while the collaborators side was still unconverted.
+  // Plan 02b converted all 94 of its wave-1 usages (CollaboratorCard.tsx included),
+  // so that coordinate no longer carries a legacy token — not a regression, the
+  // intended outcome of 02b landing. Re-pointed to a wave-2 coordinate that is
+  // still unconverted as this script runs in plan 03's Task 1, preserving the
+  // check's actual purpose (proving coordinate resolution against a real,
+  // single-token line, not a tautology).
   const pinnedAnchor = legacyConsumers.find(
-    c => c.site === 'components/collaborators/CollaboratorCard.tsx:140'
+    c => c.site === 'components/vault/MetadataStudio.tsx:531'
   )
-  if (!pinnedAnchor || pinnedAnchor.token !== 'hairstrong') {
+  if (!pinnedAnchor || pinnedAnchor.token !== 'card') {
     console.error(
-      'pinned anchor components/collaborators/CollaboratorCard.tsx:140 / hairstrong is absent — re-measure before adjusting this assertion'
+      'pinned anchor components/vault/MetadataStudio.tsx:531 / card is absent — re-measure before adjusting this assertion'
     )
     process.exitCode = 1
     return
   }
 
-  const partyPickerAnchor = legacyConsumers.find(c => c.site.startsWith('components/split-sheets/PartyPicker.tsx:'))
+  // `components/split-sheets/PartyPicker.tsx` was also fully converted by 02b
+  // (wave-1), so it no longer carries a legacy usage either. Re-pointed to the
+  // other wave-2 route file so the two anchors below still probe two distinct
+  // files, same as originally intended.
+  const metadataRouteAnchor = legacyConsumers.find(c =>
+    c.site.startsWith('app/(artist)/vault/[projectId]/metadata/page.tsx:')
+  )
   const metadataStudioAnchor = legacyConsumers.find(c => c.site.startsWith('components/vault/MetadataStudio.tsx:'))
-  if (!partyPickerAnchor) {
-    console.error('no anchor found in components/split-sheets/PartyPicker.tsx — expected at least one usage')
+  if (!metadataRouteAnchor) {
+    console.error(
+      'no anchor found in app/(artist)/vault/[projectId]/metadata/page.tsx — expected at least one usage'
+    )
     process.exitCode = 1
     return
   }
@@ -471,7 +488,17 @@ function runFullCensus(): void {
 // a throwaway in-memory comparison, never a mutated file on disk — nothing
 // is written and nothing survives in `git status`. ─────────────────────────
 function runStripCommentsMustFailProbe(unionReachableModules: string[]): void {
-  const target = 'components/collaborators/CollaboratorCard.tsx'
+  // Originally targeted `components/collaborators/CollaboratorCard.tsx`
+  // (the file 42.3-01's own comment named as losing 13 lines under
+  // `stripComments`). Plan 02b converted every legacy usage in that file,
+  // so it no longer carries any coordinate for the probe to discriminate
+  // on — not a regression, the intended outcome of 02b landing. Re-pointed
+  // to `components/vault/MetadataStudio.tsx`, the file 42.3-03's own
+  // `<measured_surface>` names as shifting by exactly 4 lines under
+  // `stripComments`; still unconverted as this probe runs in Task 1,
+  // confirmed to discriminate (all 9 coordinates mismatch under
+  // `stripComments`) before relying on it.
+  const target = 'components/vault/MetadataStudio.tsx'
   if (!unionReachableModules.includes(target)) {
     throw new Error(`must-fail probe requires ${target} in the union — it is absent; re-measure`)
   }

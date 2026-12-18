@@ -83,34 +83,6 @@
   ],
   "legacyConsumers": [
     {
-      "site": "app/(artist)/split-sheets/[id]/page.tsx:237",
-      "token": "lavdim"
-    },
-    {
-      "site": "app/(artist)/split-sheets/[id]/page.tsx:238",
-      "token": "lav"
-    },
-    {
-      "site": "app/(artist)/split-sheets/[id]/page.tsx:279",
-      "token": "lavdim"
-    },
-    {
-      "site": "app/(artist)/split-sheets/[id]/page.tsx:280",
-      "token": "lav"
-    },
-    {
-      "site": "app/(artist)/split-sheets/[id]/page.tsx:298",
-      "token": "brandindigo"
-    },
-    {
-      "site": "app/(artist)/split-sheets/new/page.tsx:55",
-      "token": "lavdim"
-    },
-    {
-      "site": "app/(artist)/split-sheets/new/page.tsx:56",
-      "token": "lav"
-    },
-    {
       "site": "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx:141",
       "token": "hair"
     },
@@ -133,242 +105,6 @@
     {
       "site": "app/(artist)/vault/[projectId]/metadata/page.tsx:196",
       "token": "lav"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:140",
-      "token": "hairstrong"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:140",
-      "token": "card2"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:260",
-      "token": "hair"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:260",
-      "token": "card"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:261",
-      "token": "card2"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:261",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:265",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:293",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:367",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:392",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:397",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:402",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:439",
-      "token": "hair"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:439",
-      "token": "card"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:447",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:458",
-      "token": "hair"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:458",
-      "token": "card"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:466",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/CollaboratorCard.tsx:96",
-      "token": "lav"
-    },
-    {
-      "site": "components/collaborators/CollaboratorInvitePrompt.tsx:48",
-      "token": "hair"
-    },
-    {
-      "site": "components/collaborators/CollaboratorInvitePrompt.tsx:48",
-      "token": "card"
-    },
-    {
-      "site": "components/collaborators/CollaboratorInvitePrompt.tsx:50",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/collaborators/CollaboratorInvitePrompt.tsx:58",
-      "token": "hairstrong"
-    },
-    {
-      "site": "components/collaborators/CollaboratorInvitePrompt.tsx:58",
-      "token": "card2"
-    },
-    {
-      "site": "components/collaborators/CollaboratorInvitePrompt.tsx:58",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/collaborators/CollaboratorInvitePrompt.tsx:64",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/CollaboratorRoster.tsx:216",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/CollaboratorRoster.tsx:219",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/CollaboratorRoster.tsx:233",
-      "token": "hairstrong"
-    },
-    {
-      "site": "components/collaborators/CollaboratorRoster.tsx:243",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/CollaboratorRoster.tsx:267",
-      "token": "hairstrong"
-    },
-    {
-      "site": "components/collaborators/CollaboratorRoster.tsx:267",
-      "token": "lav"
-    },
-    {
-      "site": "components/collaborators/CollaboratorRoster.tsx:356",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/CollaboratorRoster.tsx:371",
-      "token": "hairstrong"
-    },
-    {
-      "site": "components/collaborators/CollaboratorRoster.tsx:371",
-      "token": "lav"
-    },
-    {
-      "site": "components/collaborators/CollaboratorRoster.tsx:438",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/CollaboratorRoster.tsx:479",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:138",
-      "token": "hair"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:138",
-      "token": "card"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:147",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:147",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:147",
-      "token": "lav"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:152",
-      "token": "hair"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:152",
-      "token": "card2"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:152",
-      "token": "lav"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:156",
-      "token": "hair"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:156",
-      "token": "card2"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:156",
-      "token": "lav"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:166",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:202",
-      "token": "hair"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:206",
-      "token": "hairstrong"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:206",
-      "token": "lav"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:214",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:226",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:242",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:36",
-      "token": "hairstrong"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:36",
-      "token": "card2"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:36",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/collaborators/QuickInviteModal.tsx:36",
-      "token": "brandindigo"
     },
     {
       "site": "components/layout/Topbar.tsx:14",
@@ -389,118 +125,6 @@
     {
       "site": "components/layout/Topbar.tsx:27",
       "token": "lavdim"
-    },
-    {
-      "site": "components/split-sheets/PartyPicker.tsx:131",
-      "token": "hairstrong"
-    },
-    {
-      "site": "components/split-sheets/PartyPicker.tsx:131",
-      "token": "card"
-    },
-    {
-      "site": "components/split-sheets/PartyPicker.tsx:169",
-      "token": "hair"
-    },
-    {
-      "site": "components/split-sheets/PartyPicker.tsx:173",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/split-sheets/PartyPicker.tsx:219",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/split-sheets/PartyPicker.tsx:437",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/split-sheets/PartyPicker.tsx:457",
-      "token": "ink"
-    },
-    {
-      "site": "components/split-sheets/PartyPicker.tsx:461",
-      "token": "ink"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:389",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:426",
-      "token": "ink"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:481",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:567",
-      "token": "card"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:603",
-      "token": "ink"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:632",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:632",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:634",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:739",
-      "token": "brandindigo"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:764",
-      "token": "ink"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:851",
-      "token": "ink"
-    },
-    {
-      "site": "components/split-sheets/SplitSheetBuilder.tsx:865",
-      "token": "ink"
-    },
-    {
-      "site": "components/split-sheets/StagedFlagPanel.tsx:55",
-      "token": "money"
-    },
-    {
-      "site": "components/split-sheets/StagedFlagPanel.tsx:55",
-      "token": "money"
-    },
-    {
-      "site": "components/split-sheets/StagedFlagPanel.tsx:57",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/split-sheets/StagedFlagPanel.tsx:58",
-      "token": "lav"
-    },
-    {
-      "site": "components/split-sheets/StagedFlagPanel.tsx:64",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/split-sheets/StagedFlagPanel.tsx:72",
-      "token": "money"
-    },
-    {
-      "site": "components/split-sheets/StagedFlagPanel.tsx:82",
-      "token": "lavdim"
-    },
-    {
-      "site": "components/split-sheets/StagedFlagPanel.tsx:88",
-      "token": "brandindigo"
     },
     {
       "site": "components/vault/IdentifierGuide.tsx:47",
@@ -549,16 +173,6 @@
   ],
   "perFileAssignment": [
     {
-      "file": "app/(artist)/split-sheets/[id]/page.tsx",
-      "usages": 5,
-      "assignment": "wave-1"
-    },
-    {
-      "file": "app/(artist)/split-sheets/new/page.tsx",
-      "usages": 2,
-      "assignment": "wave-1"
-    },
-    {
       "file": "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx",
       "usages": 3,
       "assignment": "wave-2"
@@ -569,44 +183,9 @@
       "assignment": "wave-2"
     },
     {
-      "file": "components/collaborators/CollaboratorCard.tsx",
-      "usages": 19,
-      "assignment": "wave-1"
-    },
-    {
-      "file": "components/collaborators/CollaboratorInvitePrompt.tsx",
-      "usages": 7,
-      "assignment": "wave-1"
-    },
-    {
-      "file": "components/collaborators/CollaboratorRoster.tsx",
-      "usages": 11,
-      "assignment": "wave-1"
-    },
-    {
-      "file": "components/collaborators/QuickInviteModal.tsx",
-      "usages": 22,
-      "assignment": "wave-1"
-    },
-    {
       "file": "components/layout/Topbar.tsx",
       "usages": 5,
       "assignment": "scope-fence"
-    },
-    {
-      "file": "components/split-sheets/PartyPicker.tsx",
-      "usages": 8,
-      "assignment": "wave-1"
-    },
-    {
-      "file": "components/split-sheets/SplitSheetBuilder.tsx",
-      "usages": 12,
-      "assignment": "wave-1"
-    },
-    {
-      "file": "components/split-sheets/StagedFlagPanel.tsx",
-      "usages": 8,
-      "assignment": "wave-1"
     },
     {
       "file": "components/vault/IdentifierGuide.tsx",
@@ -620,10 +199,10 @@
     }
   ],
   "waveSums": {
-    "wave1": 94,
+    "wave1": 0,
     "wave2": 17,
     "fenced": 5,
-    "total": 116
+    "total": 22
   },
   "compatComponentCallers": [
     {
@@ -778,9 +357,7 @@
     }
   ],
   "unresolvedImportEdges": [],
-  "unknownCandidates": [
-    "lib/split-sheets/identity-policy.ts:53 -> node:crypto"
-  ],
+  "unknownCandidates": [],
   "externalSpecifiers": [
     {
       "specifier": "@supabase/ssr",
@@ -854,6 +431,12 @@
       ]
     },
     {
+      "specifier": "node:crypto",
+      "usedBy": [
+        "lib/split-sheets/identity-policy.ts"
+      ]
+    },
+    {
       "specifier": "fs",
       "usedBy": [
         "lib/vault/demo-store.ts"
@@ -897,11 +480,67 @@
     },
     "postMeasurement": {
       "modules": 53,
-      "files": 14,
-      "usages": 116
+      "files": 5,
+      "usages": 22
     },
     "addedFiles": [],
-    "removedFiles": [],
-    "usageDeltaByFile": {}
+    "removedFiles": [
+      "app/(artist)/split-sheets/[id]/page.tsx",
+      "app/(artist)/split-sheets/new/page.tsx",
+      "components/collaborators/CollaboratorCard.tsx",
+      "components/collaborators/CollaboratorInvitePrompt.tsx",
+      "components/collaborators/CollaboratorRoster.tsx",
+      "components/collaborators/QuickInviteModal.tsx",
+      "components/split-sheets/PartyPicker.tsx",
+      "components/split-sheets/SplitSheetBuilder.tsx",
+      "components/split-sheets/StagedFlagPanel.tsx"
+    ],
+    "usageDeltaByFile": {
+      "app/(artist)/split-sheets/[id]/page.tsx": {
+        "pre": 5,
+        "post": 0,
+        "delta": -5
+      },
+      "app/(artist)/split-sheets/new/page.tsx": {
+        "pre": 2,
+        "post": 0,
+        "delta": -2
+      },
+      "components/collaborators/CollaboratorCard.tsx": {
+        "pre": 19,
+        "post": 0,
+        "delta": -19
+      },
+      "components/collaborators/CollaboratorInvitePrompt.tsx": {
+        "pre": 7,
+        "post": 0,
+        "delta": -7
+      },
+      "components/collaborators/CollaboratorRoster.tsx": {
+        "pre": 11,
+        "post": 0,
+        "delta": -11
+      },
+      "components/collaborators/QuickInviteModal.tsx": {
+        "pre": 22,
+        "post": 0,
+        "delta": -22
+      },
+      "components/split-sheets/PartyPicker.tsx": {
+        "pre": 8,
+        "post": 0,
+        "delta": -8
+      },
+      "components/split-sheets/SplitSheetBuilder.tsx": {
+        "pre": 12,
+        "post": 0,
+        "delta": -12
+      },
+      "components/split-sheets/StagedFlagPanel.tsx": {
+        "pre": 8,
+        "post": 0,
+        "delta": -8
+      }
+    }
   }
 }
