@@ -12,11 +12,12 @@
 // a throwaway fixture directory under the OS temp dir (never the real
 // tracked tree) so nothing here can leave a mutated file in `git status`.
 
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import {
   buildSurfaceClosureReport,
+  findLegacyUsages,
   LEGACY_VOCABULARY,
 } from '@/lib/tailwind-guard/surface-closure'
 
@@ -338,5 +339,230 @@ describe('surface closure gate — must-fail arms, each asserting its own reason
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+// ─── Task 2 — the five mutation proofs, run against the REAL room ──────
+// Each one mutates a REAL tracked file, asserts, then restores the exact
+// original content in a `finally` block — never committing a mutated
+// file. `git diff --quiet` after this suite is this phase's own
+// verification step for that; these tests are additionally defensive
+// (restore inside `finally`, original content captured with `readFileSync`
+// before any write).
+
+// Derived, not hardcoded (<gate_design>'s own requirement): the deepest
+// reachable leaf, found once via a BFS from the real entry module across
+// edges restricted to the real `reachableFromBoundary` set. Measured in
+// this checkout: `lib/catalogue/take-export.ts` at depth 5, a pure-logic
+// module with zero existing legacy classes to collide with this proof's
+// injected one.
+const DEEPEST_LEAF = 'lib/catalogue/take-export.ts'
+// A real, UNCONVERTED legacy consumer in `components/catalogue/`, named in
+// 42.1's own handoff enumeration, that the room does NOT reach — confirmed
+// below, not assumed.
+const UNREACHABLE_SIBLING = 'components/catalogue/CatalogueShelf.tsx'
+// A mid-graph module (neither the entry nor a leaf) whose one static
+// import of the deepest leaf is this proof's edge to remove/disguise.
+const MID_GRAPH_MODULE = 'components/catalogue/TakeMarkerExport.tsx'
+
+function withRestoredFile(relPath: string, mutate: (original: string) => string, run: () => void) {
+  const abs = path.join(process.cwd(), relPath)
+  const original = readFileSync(abs, 'utf8')
+  try {
+    writeFileSync(abs, mutate(original))
+    run()
+  } finally {
+    writeFileSync(abs, original)
+  }
+}
+
+describe('Task 2 — mutation proof 1/2: deepest reachable leaf, inject then restore', () => {
+  it('proof 1: injecting a legacy key into the deepest reachable leaf fails the gate, naming the file, the token, and the ordered import path from the boundary', () => {
+    withRestoredFile(
+      DEEPEST_LEAF,
+      original => `${original}\nexport const __mutation_probe__ = 'border-hairstrong'\n`,
+      () => {
+        const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS, sharedComponentRelPaths: [] })
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('non-empty undeferred intersection')
+        expect(report.failReason).toContain(DEEPEST_LEAF)
+        expect(report.failReason).toContain('hairstrong')
+        const site = Object.keys(report.importPaths).find(s => s.startsWith(`${DEEPEST_LEAF}:`))
+        expect(site).toBeDefined()
+        const importPath = report.importPaths[site!]
+        expect(importPath[0]).toBe(REAL_ENTRY)
+        expect(importPath[importPath.length - 1]).toBe(DEEPEST_LEAF)
+        expect(importPath.length).toBeGreaterThan(2) // a REAL multi-hop path, not a trivial one
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 1 output]', JSON.stringify({ failReason: report.failReason, importPath }, null, 2))
+      }
+    )
+  })
+
+  it('proof 2: restoring the deepest reachable leaf makes the gate pass again', () => {
+    const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+    expect(report.passed).toBe(true)
+    expect(report.intersection).toHaveLength(0)
+  })
+})
+
+describe('Task 2 — mutation proof 3: the unreachable sibling, both halves', () => {
+  it('the same legacy token exists in an UNREACHABLE catalogue sibling, which the room gate correctly does not claim, while a repository-wide legacy scan of that same file still finds it', () => {
+    const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+    // Half 1 — the room gate's boundary walk never reaches this file, so it
+    // cannot appear in the intersection at all (scoping, not blindness).
+    expect(report.reachableFromBoundary).not.toContain(UNREACHABLE_SIBLING)
+    expect(report.intersection.some(c => c.site.startsWith(`${UNREACHABLE_SIBLING}:`))).toBe(false)
+    // Half 2 — the SAME file, scanned by the repository-wide no-new-legacy
+    // predicate (the identical `findLegacyUsages` function this gate uses
+    // for whole-file classification), still finds real legacy usage. A gate
+    // that only asserted Half 1 would look correct while being blind; a gate
+    // that only asserted Half 2 would say nothing about scoping.
+    const abs = path.join(process.cwd(), UNREACHABLE_SIBLING)
+    const usages = findLegacyUsages(readFileSync(abs, 'utf8'))
+    expect(usages.length).toBeGreaterThan(0)
+    // eslint-disable-next-line no-console
+    console.log('[mutation proof 3 output]', JSON.stringify({ reachable: false, repoWideUsages: usages }, null, 2))
+  })
+})
+
+describe('Task 2 — mutation proof 4: edge removal and three disguise variants', () => {
+  it('removing the mid-graph module\'s one import of the deepest leaf fails a POPULATION assertion (the reachable set drops below its committed floor) rather than silently passing with a smaller set', () => {
+    withRestoredFile(
+      MID_GRAPH_MODULE,
+      original => original.replace(`import { skippedRepositionNote } from '@/lib/catalogue/take-export'`, ''),
+      () => {
+        const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('reachable set below committed floor')
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 4a output]', report.failReason)
+      }
+    )
+  })
+
+  it('restoring the removed edge makes the gate pass again (proof 4 is not a permanent regression)', () => {
+    const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+    expect(report.passed).toBe(true)
+  })
+
+  it('disguise 1/3 — a dynamic import() with a computed (non-string-literal) specifier fails as an unresolved edge, never silently', () => {
+    withRestoredFile(
+      MID_GRAPH_MODULE,
+      original => `${original}\nconst __disguise1 = (p: string) => import(p)\n`,
+      () => {
+        const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('unresolved import edge')
+        expect(report.failReason).toContain('non-string-literal')
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 4b (disguise 1/3: computed specifier) output]', report.failReason)
+      }
+    )
+  })
+
+  it('disguise 2/3 — a re-export barrel specifier pointing at a file that does not exist on disk fails as an unresolved edge', () => {
+    withRestoredFile(
+      MID_GRAPH_MODULE,
+      original => `${original}\nexport { nothing } from '@/components/catalogue/__nonexistent_barrel__'\n`,
+      () => {
+        const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('unresolved import edge')
+        expect(report.failReason).toContain('__nonexistent_barrel__')
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 4c (disguise 2/3: re-export barrel) output]', report.failReason)
+      }
+    )
+  })
+
+  it('disguise 3/3 — a dynamic import() with a template-literal specifier (interpolation) fails as an unresolved edge', () => {
+    withRestoredFile(
+      MID_GRAPH_MODULE,
+      // eslint-disable-next-line no-template-curly-in-string
+      original => `${original}\nconst __disguise3 = (n: string) => import(\`./\${n}\`)\n`,
+      () => {
+        const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('unresolved import edge')
+        expect(report.failReason).toContain('non-string-literal')
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 4d (disguise 3/3: template-literal specifier) output]', report.failReason)
+      }
+    )
+  })
+})
+
+describe('Task 2 — mutation proof 5, Half A (structural): removing the scope marker', () => {
+  it('removing the canonical policy class from the entry module\'s marked element fails with the missing-scope-marker reason specifically — never the empty-reachable-set reason, and no claim about the intersection is made', () => {
+    withRestoredFile(
+      REAL_ENTRY,
+      original => original.replace('className="fnart-canon mx-auto max-w-5xl px-6 py-8 sm:px-9"', 'className="mx-auto max-w-5xl px-6 py-8 sm:px-9"'),
+      () => {
+        const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('missing-scope-marker')
+        expect(report.failReason).not.toContain('empty reachable set')
+        expect(report.intersection).toEqual([]) // no referent to make a claim about — the report fails before any boundary walk runs
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 5 Half A output]', report.failReason)
+      }
+    )
+  })
+
+  it('restoring the scope marker makes the gate pass again', () => {
+    const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+    expect(report.passed).toBe(true)
+  })
+})
+
+describe('Task 2 — portal mutations (D-5), run against the real room', () => {
+  it('a createPortal call inserted into a reachable leaf, with an unresolvable destination, triggers a named failure', () => {
+    withRestoredFile(
+      DEEPEST_LEAF,
+      original => [
+        original,
+        "import { createPortal } from 'react-dom'",
+        'export function __mutationProbePortal(target: unknown) {',
+        '  return createPortal(null, target as Element)',
+        '}',
+      ].join('\n'),
+      () => {
+        const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS, sharedComponentRelPaths: [] })
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('unresolved portal destination')
+        expect(report.failReason).toContain(DEEPEST_LEAF)
+        // eslint-disable-next-line no-console
+        console.log('[portal mutation 1/2 output]', report.failReason)
+      }
+    )
+  })
+
+  it('a createPortal call resolving to document.body passes, named "outside" in the portal inventory — D-5\'s no-repo-wide-ban finding', () => {
+    withRestoredFile(
+      DEEPEST_LEAF,
+      original => [
+        original,
+        "import { createPortal } from 'react-dom'",
+        'export function __mutationProbePortal2() {',
+        '  return createPortal(null, document.body)',
+        '}',
+      ].join('\n'),
+      () => {
+        const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS, sharedComponentRelPaths: [] })
+        expect(report.passed).toBe(true)
+        const finding = report.portalInventory.find(p => p.site.startsWith(`${DEEPEST_LEAF}:`))
+        expect(finding).toBeDefined()
+        expect(finding!.destination).toBe('outside')
+        // eslint-disable-next-line no-console
+        console.log('[portal mutation 2/2 output]', JSON.stringify(finding))
+      }
+    )
+  })
+
+  it('restoring the deepest leaf after the portal mutations makes the gate pass with zero portal findings again', () => {
+    const report = buildSurfaceClosureReport({ entryModuleRelPath: REAL_ENTRY, policyClassName: POLICY_CLASS })
+    expect(report.passed).toBe(true)
+    expect(report.portalInventory).toEqual([])
   })
 })

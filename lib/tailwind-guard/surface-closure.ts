@@ -119,7 +119,7 @@ export type LegacyConsumer = { site: string; token: LegacyToken }
  * whose start offset falls within `[region.start, region.end)` are
  * returned — the entry module's region-sensitive rule from
  * `<gate_design>`. */
-function findLegacyUsages(
+export function findLegacyUsages(
   content: string,
   region?: { start: number; end: number }
 ): { line: number; token: LegacyToken }[] {
@@ -894,7 +894,10 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
     for (const c of intersection) {
       const file = c.site.split(':')[0]
       const target = path.join(repoRoot, file)
-      importPaths[c.site] = file === options.entryModuleRelPath ? [options.entryModuleRelPath] : buildImportPath(boundaryRoots, target, repoRoot)
+      importPaths[c.site] =
+        file === options.entryModuleRelPath
+          ? [options.entryModuleRelPath]
+          : [options.entryModuleRelPath, ...buildImportPath(boundaryRoots, target, repoRoot)]
     }
     return {
       surfaceId: 'writers-room-content-surface',

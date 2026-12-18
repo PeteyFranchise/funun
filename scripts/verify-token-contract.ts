@@ -1575,6 +1575,77 @@ async function main() {
     console.log(`         LearnWhy root-only: ${J4_ROLES[0].realClass} was ${J4_ROLES[0].legacy}, now ${ROOT_ONLY_EXPECTED.learnWhyColor} (app/profile-preview/page.tsx, dev-gated, mock data)`)
   })
 
+  console.log('\n── Group J5: 42.2-04 Task 2, mutation proof 5 Half B — the computed half of "removing the marker changes the colour" ──')
+  // Half A (structural, __tests__/surface-closure-gate.test.ts) proves the
+  // STRING is gone: removing the canonical policy class from the entry
+  // module's marked element fails the gate with the missing-scope-marker
+  // reason. That proves a marker is absent; it cannot prove the marker
+  // CONTROLLED anything, because with no boundary there is no intersection
+  // to resolve. D-6's own reason for existing is a COLOUR claim --
+  // "without an outer policy, removing the room marker still yields the
+  // same warm colours inherited from :root, so the mutation would prove
+  // only that a marker string exists, not that the marker controls the
+  // palette" -- so the other half of this proof has to resolve a real
+  // colour, which means it belongs here, not in Jest.
+  //
+  // What the REAL tree becomes when the marker is deleted is NOT "no
+  // wrapper at all" -- the outer `.fnart-legacy` shell (applied once, at
+  // app/(artist)/layout.tsx:138) is untouched by a change to the INNER
+  // marker. So the correct mutation is: render the room's own converted
+  // classes inside `.fnart-legacy` ALONE (no nested `.fnart-canon`), and
+  // assert they resolve to the LEGACY policy's values -- paired, in the
+  // SAME check, with the unmutated nested arrangement resolving warm.
+
+  const j5SyntheticCss = await compileStylesheet(
+    globalsCssSource,
+    syntheticConfigFor(realTailwindConfig, ['bg-theme-panel', 'bg-theme-ink', 'bg-theme-ink-2']) as never,
+    'verify-token-contract: Group J5 marker-removal synthetic compile'
+  )
+  const j5CascadeCss = j5SyntheticCss + '\n' + ARTIST_PALETTE_CSS
+
+  function resolveJ5(probeClass: string, nested: boolean): string {
+    const probeId = 'j5-probe'
+    const inner = `<div id="${probeId}" class="${probeClass}"></div>`
+    const markup = nested ? `<div class="fnart-legacy"><div class="fnart-canon">${inner}</div></div>` : `<div class="fnart-legacy">${inner}</div>`
+    const window = createStyleDocument(j5CascadeCss, markup)
+    return normalizeColor(computedProperty(window, `#${probeId}`, 'backgroundColor'))
+  }
+
+  const J5_ROLES: { probeClass: string; legacy: string; canon: string }[] = [
+    { probeClass: 'bg-theme-panel', legacy: 'rgb(18, 18, 20)', canon: 'rgb(26, 24, 21)' },
+    { probeClass: 'bg-theme-ink', legacy: 'rgb(255, 255, 255)', canon: 'rgb(236, 230, 218)' },
+    { probeClass: 'bg-theme-ink-2', legacy: 'rgb(212, 212, 216)', canon: 'rgb(138, 130, 115)' },
+  ]
+
+  await check('non-vacuity: every Group J5 probe resolves to a parseable colour under BOTH the legacy-alone and nested-canon arrangements before any equality claim is made', () => {
+    for (const role of J5_ROLES) {
+      assert.notStrictEqual(resolveJ5(role.probeClass, false), 'UNRESOLVED', `${role.probeClass} (legacy-alone) resolved to UNRESOLVED`)
+      assert.notStrictEqual(resolveJ5(role.probeClass, true), 'UNRESOLVED', `${role.probeClass} (nested-canon) resolved to UNRESOLVED`)
+    }
+  })
+
+  await check(
+    'mutation proof 5, Half B (the computed half): rendering the room\'s own converted classes inside .fnart-legacy ALONE -- the real tree\'s shape once the inner .fnart-canon marker is deleted -- resolves EVERY role to the LEGACY policy\'s value, paired with the SAME roles under the real nested arrangement resolving the canonical warm value. Two numbers per role, bracketing the one the mutation produces.',
+    () => {
+      for (const role of J5_ROLES) {
+        const legacyAlone = resolveJ5(role.probeClass, false)
+        const nestedCanon = resolveJ5(role.probeClass, true)
+        assert.strictEqual(legacyAlone, role.legacy, `${role.probeClass} under .fnart-legacy alone (marker deleted): expected ${role.legacy}, got ${legacyAlone}`)
+        assert.strictEqual(nestedCanon, role.canon, `${role.probeClass} nested .fnart-legacy > .fnart-canon (marker present): expected ${role.canon}, got ${nestedCanon}`)
+        assert.notStrictEqual(legacyAlone, nestedCanon, `${role.probeClass}: the marker-deleted value must differ from the marker-present value -- otherwise the marker controls nothing`)
+        console.log(`         ${role.probeClass}: marker deleted -> ${legacyAlone} | marker present -> ${nestedCanon}`)
+      }
+    }
+  )
+
+  await check('must-fail partner: a wrong expectation about the marker-deleted arrangement (claiming it resolves the CANONICAL value) itself fails -- proving the comparator discriminates rather than passing either number', () => {
+    assert.throws(
+      () => assert.strictEqual(resolveJ5('bg-theme-panel', false), 'rgb(26, 24, 21)'),
+      assert.AssertionError,
+      'a wrong expectation that the marker-deleted arrangement resolves canonical must itself fail'
+    )
+  })
+
   console.log('\n── Informational: repository comments asserting jsdom\'s absence ──')
 
   const jsdomAbsenceCount = countJsdomAbsenceComments()
