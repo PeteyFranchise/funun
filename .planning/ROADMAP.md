@@ -3365,13 +3365,19 @@ Two enumerations again, symmetric difference committed and every difference clas
 — a previously reachable file disappearing without a recorded import-graph explanation
 is a failure, not a cleanup.
 
-Plans: 2/4 plans executed
-plan-checker blockers at `eeb514e4`. Two of the checker's findings were refused with
-measurements and the refusals held (see `42.2-04-PLAN.md` and the revision commit).
-**Two owner decisions are open before execution** — the `theme-border-2` hue pairing
-folded into D-7's checkpoint, and whether to accept the `app/profile-preview` colour
-move. **O-1 (`brandindigo`) is still out with Codex**; it gates 9 of 54 in-surface
-usages and no wave blocks on it.
+Plans: **ALL FOUR EXECUTED**, plus a D-14 mechanism amendment inside wave 1. Written at
+`26a1cd2d`, revised for four plan-checker blockers at `eeb514e4`; two of the checker's
+findings were refused with measurements and the refusals held.
+
+**REPAIRED 2026-12-17.** This line previously read `Plans: 2/4 plans executed` with the
+rest of its own sentence destroyed and a dangling `plan-checker blockers at eeb514e4`
+fragment beneath it. `gsd-tools`' roadmap progress updater replaced the first line of a
+multi-line paragraph and orphaned the continuation — the identical failure it caused in
+Phase 42.1's entry, which is why that one is hand-maintained. It also left stale text
+claiming two owner decisions were open and O-1 was still out with Codex. **All of those
+are closed:** D-7 decided (`panel-2` 39 36 33, `ink-3` 137 129 114, `border-2` cream at
+`.16`), D-13 accepted the `app/profile-preview` move, O-1 closed (brandindigo fans to
+both accents, 3 doing / 6 people), and D-14 added the compatibility seam.
 
 - [x] **42.2-01-PLAN.md** — wave 0. define the mechanism: legacy and warm artist policy values, one reusable
   scope boundary, computed-style tests for both policies. Applies nothing.
@@ -3380,12 +3386,12 @@ usages and no wave blocks on it.
   warm policy at the room's content boundary in one change, preserving both the room's
   current computed colours and unported callers' current computed colours.
 
-- [ ] **42.2-03-PLAN.md** — wave 2. complete the room: port `CopyLyricMenu.tsx`, `MicroReactionBar.tsx`,
+- [x] **42.2-03-PLAN.md** — wave 2. complete the room: port `CopyLyricMenu.tsx`, `MicroReactionBar.tsx`,
   `TakeMarkerExport.tsx`; convert `LearnWhy.tsx` and `CollaboratorPicker.tsx` to
   canonical theme consumers, proved under **both** policies, with no palette prop and
   **no caller edits**.
 
-- [ ] **42.2-04-PLAN.md** — wave 3. prove and close: the whole reachable-surface gate, computed and visual
+- [x] **42.2-04-PLAN.md** — wave 3. prove and close: the whole reachable-surface gate, computed and visual
   evidence, the committed named reachable set and zero-intersection result, the five
   mutation proofs, and a reusable handoff template for later clusters.
 
