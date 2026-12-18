@@ -23,6 +23,19 @@ const PLAN_BASE_SHA_PATH = path.join(
 )
 const BASE_SHA = readFileSync(PLAN_BASE_SHA_PATH, 'utf8').trim()
 
+/** The closed end of the no-edit range below: 42.2's own last commit, also
+ * tagged `phase-42.2-evidence`. Pinned by SHA, not by tag name -- a tag is
+ * a mutable ref and this assertion needs an immutable one. Using the open
+ * end (`BASE_SHA` to the working tree, i.e. `git diff BASE_SHA -- <paths>`)
+ * measures "everything that has happened since 42.2's base", which breaks
+ * the moment any later, unrelated plan legitimately touches one of the nine
+ * paths -- exactly what happened when this PR's `encodeURIComponent` fixes
+ * landed in `components/vault/MetadataStudio.tsx` and
+ * `components/vault/TrackList.tsx`. Pinning both endpoints measures 42.2's
+ * actual changes instead, which is what the assertion was always meant to
+ * prove. */
+const PLAN_END_SHA = '2588bc0e03222facafe473aad1423ab01c9201ff'
+
 /** 42.2-06: every git call in this file runs through `execFileSync` with an
  * argv array, never a shell-interpolated string -- the prior `execSync(
  * \`git show ${'${BASE_SHA}'}:"${'${rel}'}"\`)` shape is exactly
@@ -283,7 +296,7 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     }
   })
 
-  it('the no-edit path list holds exactly nine paths, and git diff from the recorded base across this whole plan touches none of them', () => {
+  it('the no-edit path list holds exactly nine paths, and git diff over 42.2\'s own closed range (BASE_SHA to PLAN_END_SHA) touches none of them', () => {
     const NO_EDIT_PATHS = [
       'components/profile/RightsContractsSections.tsx',
       'components/collaborators/CollaboratorRoster.tsx',
@@ -296,7 +309,17 @@ describe('Task 3 — the four shared components, converted with no prop and no c
       'components/catalogue/HumFirstMoment.tsx',
     ]
     expect(NO_EDIT_PATHS.length).toBe(9)
-    const diffOutput = safeGit(['diff', BASE_SHA, '--name-only', '--', ...NO_EDIT_PATHS]).trim()
+    // Closed range, not open-ended: this measures 42.2's own changes
+    // (BASE_SHA..PLAN_END_SHA), not "everything since 42.2's base" --
+    // see the PLAN_END_SHA comment above for why.
+    const diffOutput = safeGit([
+      'diff',
+      BASE_SHA,
+      PLAN_END_SHA,
+      '--name-only',
+      '--',
+      ...NO_EDIT_PATHS,
+    ]).trim()
     expect(diffOutput).toBe('')
   })
 
