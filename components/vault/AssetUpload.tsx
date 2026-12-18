@@ -32,7 +32,7 @@ export function AssetUpload({ projectId }: { projectId: string }) {
     body.append('file', file)
     body.append('type', type)
 
-    const res = await fetch(`/api/vault/${projectId}/assets`, { method: 'POST', body })
+    const res = await fetch(`/api/vault/${encodeURIComponent(projectId)}/assets`, { method: 'POST', body })
     if (!res.ok) {
       const json = await res.json().catch(() => ({}))
       setError(json.error ?? 'Upload failed')

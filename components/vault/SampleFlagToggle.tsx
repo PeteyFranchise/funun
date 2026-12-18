@@ -57,7 +57,7 @@ export function SampleFlagToggle({
     setBusy(true)
     setError(null)
     try {
-      const res = await fetch(`/api/vault/${projectId}/tracks/${trackId}`, {
+      const res = await fetch(`/api/vault/${encodeURIComponent(projectId)}/tracks/${encodeURIComponent(trackId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

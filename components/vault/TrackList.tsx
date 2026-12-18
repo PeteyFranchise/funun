@@ -286,7 +286,7 @@ export function TrackList({
     try {
       const duration = role === 'share' ? await readDuration(file) : null
       const intentResponse = await fetch(
-        `/api/vault/${projectId}/tracks/${trackId}/audio/upload-intent`,
+        `/api/vault/${encodeURIComponent(projectId)}/tracks/${encodeURIComponent(trackId)}/audio/upload-intent`,
         {
           method: 'POST',
           headers: {
@@ -317,7 +317,7 @@ export function TrackList({
         return
       }
 
-      const res = await fetch(`/api/vault/${projectId}/tracks/${trackId}/audio/complete`, {
+      const res = await fetch(`/api/vault/${encodeURIComponent(projectId)}/tracks/${encodeURIComponent(trackId)}/audio/complete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path: intent.path, role, duration }),
