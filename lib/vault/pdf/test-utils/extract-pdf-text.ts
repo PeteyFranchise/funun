@@ -228,6 +228,20 @@ function decodeLiteralString(raw: string): string {
   return out
 }
 
+// Matches, in document order: a font selector, an array text-show (TJ), or
+// a single hex/literal text-show (Tj). Only one of the three alternatives
+// matches per iteration.
+//
+// The TJ-array alternative's catch-all excludes `(` and `)` as well as the
+// brackets. Without that it read `[^[\\]]`, which could match `(` and `)`
+// individually while `\\([^)]*\\)` matched the same pair as one unit — two
+// parses of every `()`, so 2^n parses of n pairs, and exponential
+// backtracking once the closing `]` failed to arrive (CodeQL js/redos,
+// alert 1 on refs/heads/main). Exported so the regression test times the
+// pattern this module actually uses rather than a copy of it.
+export const OP_PATTERN_SOURCE =
+  String.raw`\/(\w+)\s+[\d.]+\s+Tf|\[((?:<[0-9a-fA-F]*>|\([^)]*\)|[^[\]()])*)\]\s*TJ|<([0-9a-fA-F]+)>\s*Tj|\(([^)]*)\)\s*Tj`
+
 /**
  * Decodes one content stream's visible text, tracking the active font
  * resource (set by `/FN size Tf`) so each hex-encoded text-showing
@@ -237,10 +251,10 @@ function extractTextFromContentStream(content: string, fontCMaps: Map<string, CM
   let out = ''
   let currentCMap: CMap | undefined
 
-  // Matches, in document order: a font selector, an array text-show
-  // (TJ), or a single hex/literal text-show (Tj). Only one of the three
-  // alternatives matches per iteration.
-  const opPattern = /\/(\w+)\s+[\d.]+\s+Tf|\[((?:<[0-9a-fA-F]*>|\([^)]*\)|[^[\]])*)\]\s*TJ|<([0-9a-fA-F]+)>\s*Tj|\(([^)]*)\)\s*Tj/g
+  // Built fresh per call: OP_PATTERN_SOURCE carries the /g flag's
+  // `lastIndex`, so a module-level shared instance would resume mid-stream
+  // on the second content stream of the same document.
+  const opPattern = new RegExp(OP_PATTERN_SOURCE, 'g')
   let match: RegExpExecArray | null
 
   const decodeHex = (hex: string): string => {

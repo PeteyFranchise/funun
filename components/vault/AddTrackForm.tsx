@@ -19,7 +19,7 @@ export function AddTrackForm({ projectId }: { projectId: string }) {
     setSubmitting(true)
     setError(null)
 
-    const res = await fetch(`/api/vault/${projectId}/tracks`, {
+    const res = await fetch(`/api/vault/${encodeURIComponent(projectId)}/tracks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: title.trim(), isrc: isrc.trim() || null }),

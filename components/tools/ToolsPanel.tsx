@@ -270,7 +270,7 @@ export function ToolsPanel({ projectId, outputs }: { projectId: string; outputs:
     let cancelled = false
     async function loadActiveCampaign() {
       try {
-        const res = await fetch(`/api/launchpad/${projectId}/campaigns`)
+        const res = await fetch(`/api/launchpad/${encodeURIComponent(projectId)}/campaigns`)
         if (!res.ok) return
         const json = await res.json().catch(() => ({}))
         const campaigns: SocialCampaign[] = (json.data as SocialCampaign[]) ?? []

@@ -146,7 +146,7 @@ export function VersionComparisonPanel({
     setLoading(true)
     setError(null)
     void Promise.all([sideA.id, sideB.id].map(async versionId => {
-      const response = await fetch(`/api/works/${workId}/versions/${versionId}/comments`, { cache: 'no-store' })
+      const response = await fetch(`/api/works/${encodeURIComponent(workId)}/versions/${encodeURIComponent(versionId)}/comments`, { cache: 'no-store' })
       const body = (await response.json().catch(() => ({}))) as { data?: WorkVersionCommentView[]; error?: string }
       if (!response.ok) throw new Error(body.error ?? 'Could not load version comments.')
       return [versionId, Array.isArray(body.data) ? body.data : []] as const
@@ -280,7 +280,7 @@ export function VersionComparisonPanel({
     if (!selected || !selectedVersion || saving) return
     setSaving(true)
     setError(null)
-    const response = await fetch(`/api/works/${workId}/versions/${selected.versionId}/comments/${selected.id}`, {
+    const response = await fetch(`/api/works/${encodeURIComponent(workId)}/versions/${encodeURIComponent(selected.versionId)}/comments/${encodeURIComponent(selected.id)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ resolved: selected.resolvedAt === null }),

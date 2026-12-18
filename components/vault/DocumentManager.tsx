@@ -37,7 +37,7 @@ export function DocumentManager({
   async function addDocument() {
     setAdding(true)
     setError(null)
-    const res = await fetch(`/api/vault/${projectId}/documents`, {
+    const res = await fetch(`/api/vault/${encodeURIComponent(projectId)}/documents`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: newType, status: 'pending' }),
@@ -56,7 +56,7 @@ export function DocumentManager({
   async function resetStatus(docId: string) {
     setBusyId(docId)
     setError(null)
-    const res = await fetch(`/api/vault/${projectId}/documents/${docId}`, {
+    const res = await fetch(`/api/vault/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(docId)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'pending' }),
@@ -72,7 +72,7 @@ export function DocumentManager({
   async function removeDocument(docId: string) {
     setBusyId(docId)
     setError(null)
-    const res = await fetch(`/api/vault/${projectId}/documents/${docId}`, { method: 'DELETE' })
+    const res = await fetch(`/api/vault/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(docId)}`, { method: 'DELETE' })
     if (!res.ok) {
       const json = await res.json().catch(() => ({}))
       setError(json.error ?? 'Could not delete document')

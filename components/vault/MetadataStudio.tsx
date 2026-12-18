@@ -305,9 +305,10 @@ export function MetadataStudio({
     setDeliveryState(s => ({ ...s, [t.id]: { busy: true, kind } }))
     try {
       const endpoint = kind === 'tagged_mp3' ? 'embed' : 'sidecar'
-      const res = await fetch(`/api/vault/${projectId}/tracks/${t.id}/metadata/${endpoint}`, {
-        method: 'POST',
-      })
+      const res = await fetch(
+        `/api/vault/${encodeURIComponent(projectId)}/tracks/${encodeURIComponent(t.id)}/metadata/${endpoint}`,
+        { method: 'POST' }
+      )
       const json = await res.json()
       if (!res.ok) {
         setDeliveryState(s => ({
@@ -335,7 +336,10 @@ export function MetadataStudio({
   async function generateIsrc(t: StudioTrack) {
     setIsrcState(s => ({ ...s, [t.id]: { busy: true } }))
     try {
-      const res = await fetch(`/api/vault/${projectId}/tracks/${t.id}/isrc`, { method: 'POST' })
+      const res = await fetch(
+        `/api/vault/${encodeURIComponent(projectId)}/tracks/${encodeURIComponent(t.id)}/isrc`,
+        { method: 'POST' }
+      )
       const json = await res.json()
       if (!res.ok) {
         setIsrcState(s => ({
@@ -787,19 +791,19 @@ function ExportBar({ projectId, ready }: { projectId: string; ready: boolean }) 
   return (
     <div className="flex items-center gap-2">
       <a
-        href={`/api/vault/${projectId}/metadata/export?format=csv`}
+        href={`/api/vault/${encodeURIComponent(projectId)}/metadata/export?format=csv`}
         className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-white/30 hover:text-white"
       >
         Export CSV
       </a>
       <a
-        href={`/api/vault/${projectId}/metadata/export?format=ddex`}
+        href={`/api/vault/${encodeURIComponent(projectId)}/metadata/export?format=ddex`}
         className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-white/30 hover:text-white"
       >
         DDEX ERN
       </a>
       <a
-        href={`/api/vault/${projectId}/metadata/export?format=rdr`}
+        href={`/api/vault/${encodeURIComponent(projectId)}/metadata/export?format=rdr`}
         className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-white/70 transition hover:border-white/30 hover:text-white"
       >
         RDR-N XML
