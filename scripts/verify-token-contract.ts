@@ -1288,6 +1288,7 @@ async function main() {
     compatSeamStillNeeded,
     compatSeamRetirementConditionCanBeFalse,
   } = await import('../lib/tailwind-guard/artist-compat-inventory')
+  const { buildSurfaceClosureReport } = await import('../lib/tailwind-guard/surface-closure')
 
   const COMPAT_CLASS_NAMES = ['text-artist-compat-doing', 'text-artist-compat-people', 'border-artist-compat-people/20', 'bg-artist-compat-people/5'] as const
 
@@ -1421,9 +1422,23 @@ async function main() {
     assert.deepStrictEqual(unknown, ['components/vault/TrackList.tsx'], 'a consumer outside the named inventory must fail the gate by name, not by a bare count')
   })
 
-  await check('the retirement condition (D-14): the seam reports it is still needed while the real inventory is non-empty, and the predicate can report false — a run non-vacuity partner, not prose only', () => {
-    assert.strictEqual(compatSeamStillNeeded(compatInventory), true, 'the real six-usage inventory must still need the seam')
-    assert.strictEqual(compatSeamRetirementConditionCanBeFalse(), true, 'the retirement predicate must be able to report false against an empty inventory')
+  await check('the retirement condition (D-14): read from the REAL import graph — at least one named compat component still has both an in-surface and an out-of-surface caller, and the predicate can report false against the empty case', () => {
+    const report = buildSurfaceClosureReport({ entryModuleRelPath: 'app/(artist)/vault/works/[workId]/page.tsx', policyClassName: 'fnart-canon' })
+    assert.strictEqual(report.passed, true, 'sanity: the real gate must pass before its crossings are trusted')
+    assert.strictEqual(
+      compatSeamStillNeeded(report.sharedComponentsCrossingPolicies),
+      true,
+      'at least one of the three named compat components must still have both an in-surface and an out-of-surface caller, read from the real gate output'
+    )
+    assert.strictEqual(compatSeamRetirementConditionCanBeFalse(), true, 'the retirement predicate must be able to report false against an empty crossings array')
+    // Sanity against the pattern this predicate replaces: a non-empty array
+    // (even the real inventory's six usages) must NOT by itself satisfy the
+    // retirement condition unless it carries real caller-set data.
+    assert.strictEqual(
+      compatSeamStillNeeded(compatInventory.map(u => ({ component: u.component, inSurfaceCallers: [], outOfSurfaceCallers: [] }))),
+      false,
+      'a non-empty crossings array with no real caller data must not satisfy the retirement condition'
+    )
   })
 
   console.log('\n── Group J4: the four shared components (42.2-03, Wave 2) — every converted non-compat role, tied to the real source, under both policies plus the one root-only arm ──')
@@ -1643,6 +1658,53 @@ async function main() {
       () => assert.strictEqual(resolveJ5('bg-theme-panel', false), 'rgb(26, 24, 21)'),
       assert.AssertionError,
       'a wrong expectation that the marker-deleted arrangement resolves canonical must itself fail'
+    )
+  })
+
+  console.log('\n── Group J6: D-7\'s 4.5:1 floor on ink-3, enforced rather than merely re-derived (42.2 gap closure) ──')
+  // D-7 ruled ink-3 (137 129 114) sits "one channel step" above the 4.5:1
+  // floor, with only 0.09 of headroom above its own stated minimum, and
+  // the no-darker-step claim is arithmetic, re-derivable from the real
+  // committed triplets. `42.2-VERIFICATION.md`'s caveat: the four files
+  // that compute contrast in this repo (lib/tailwind-guard/contrast.ts,
+  // __tests__/status-contrast.test.ts, __tests__/status-contrast-source.
+  // test.ts, scripts/generate-status-contrast-baseline.ts) reference none
+  // of panel-2/ink-3/border-2 — so nothing in CI would catch a future
+  // re-space of ink-2/panel breaking ink-3's floor. This group is that
+  // arm: pure arithmetic (no DOM), against app/globals.css's own
+  // committed triplets, never a retyped literal.
+  const { relativeLuminanceWCAG: ink3RelLum, contrastRatio: ink3ContrastRatio } = await import('../lib/tailwind-guard/contrast')
+
+  function extractRootRgbTriplet(css: string, varName: string): [number, number, number] {
+    const re = new RegExp(`--${varName}-rgb:\\s*(\\d+)\\s+(\\d+)\\s+(\\d+)`)
+    const m = css.match(re)
+    if (!m) throw new Error(`extractRootRgbTriplet: no match for --${varName}-rgb in app/globals.css`)
+    return [Number(m[1]), Number(m[2]), Number(m[3])]
+  }
+
+  const d7Panel = extractRootRgbTriplet(globalsCssSource, 'panel')
+  const d7Ground = extractRootRgbTriplet(globalsCssSource, 'ground')
+  const d7Ink3 = extractRootRgbTriplet(globalsCssSource, 'ink-3')
+
+  const contrastOf = (fg: readonly [number, number, number], bg: readonly [number, number, number]) =>
+    ink3ContrastRatio(ink3RelLum(...fg), ink3RelLum(...bg))
+
+  await check("D-7's floor: ink-3 (137,129,114) resolves >= 4.5:1 against BOTH panel and ground, re-derived from app/globals.css's own committed triplets (not a retyped literal) — the room's two surfaces ink-3 actually sits on", () => {
+    const vsPanel = contrastOf(d7Ink3, d7Panel)
+    const vsGround = contrastOf(d7Ink3, d7Ground)
+    assert.ok(vsPanel >= 4.5, `ink-3 vs panel: expected >= 4.5:1, got ${vsPanel.toFixed(2)}:1`)
+    assert.ok(vsGround >= 4.5, `ink-3 vs ground: expected >= 4.5:1, got ${vsGround.toFixed(2)}:1`)
+    console.log(`         ink-3 vs panel: ${vsPanel.toFixed(2)}:1 | ink-3 vs ground: ${vsGround.toFixed(2)}:1`)
+  })
+
+  await check('must-fail partner, run: darkening ink-3 past D-7\'s own stated floor (one channel step below the ruling\'s cited (136,128,113)) breaches 4.5:1 against panel, by name -- proving this arm discriminates rather than passing any value', () => {
+    const darkened: [number, number, number] = [135, 127, 112]
+    const vsPanel = contrastOf(darkened, d7Panel)
+    assert.ok(vsPanel < 4.5, `sanity: the darkened triplet must actually breach the floor against panel, got ${vsPanel.toFixed(2)}:1`)
+    assert.throws(
+      () => assert.ok(vsPanel >= 4.5, `ink-3 vs panel: expected >= 4.5:1, got ${vsPanel.toFixed(2)}:1`),
+      assert.AssertionError,
+      'the floor assertion must fail once ink-3 is darkened past the floor'
     )
   })
 
