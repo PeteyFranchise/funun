@@ -106,7 +106,7 @@ function tokenFromMatch(rawMatch: string): LegacyToken {
  * one still refuses to let comment TEXT satisfy the legacy-class match; it
  * only differs in HOW it refuses (blank, not delete).
  */
-function blankCommentsPreservingPositions(source: string): string {
+export function blankCommentsPreservingPositions(source: string): string {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '))
     .replace(/\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '))
