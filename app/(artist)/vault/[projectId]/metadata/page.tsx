@@ -186,7 +186,7 @@ export default async function MetadataPage({
     })
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-10">
+    <div className="fnart-canon mx-auto max-w-5xl px-6 py-10">
       <div className="flex items-center justify-between gap-4">
         <Link href={`/vault/${projectId}`} className="text-sm text-white/50 transition hover:text-white">
           ← {project.title}

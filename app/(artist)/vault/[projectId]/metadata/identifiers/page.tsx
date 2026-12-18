@@ -131,7 +131,7 @@ export default async function IdentifiersPage({
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10">
+    <div className="fnart-canon mx-auto max-w-4xl px-6 py-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Link href={`/vault/${projectId}/metadata`} className="text-sm text-white/50 transition hover:text-white">
           ← {project.title}

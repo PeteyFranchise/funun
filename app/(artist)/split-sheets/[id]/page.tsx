@@ -232,7 +232,7 @@ export default async function SplitSheetDetailPage({
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="fnart-canon mx-auto max-w-3xl px-6 py-10">
       <header className="mb-8 border-b border-white/10 pb-6">
         <p className="mb-1 text-[11px] font-bold uppercase tracking-[.18em] text-lavdim">
           <Link href="/split-sheets" className="text-lav underline-offset-2 hover:underline">
@@ -274,7 +274,7 @@ function ReadOnlyPartySummary({
   viewerUserId: string
 }) {
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="fnart-canon mx-auto max-w-3xl px-6 py-10">
       <header className="mb-8 border-b border-white/10 pb-6">
         <p className="mb-1 text-[11px] font-bold uppercase tracking-[.18em] text-lavdim">
           <Link href="/split-sheets" className="text-lav underline-offset-2 hover:underline">
