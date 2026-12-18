@@ -3455,6 +3455,82 @@ it did not change `CollaboratorPicker` ownership or add a shared edge.
 
 ---
 
+### Phase 42.3: The rights and identity cluster — and the compatibility seam retired
+
+**Created 2026-12-18.** The first artist dark **route cluster**. Its boundary was derived
+from the import graph, per the scope ruling's instruction not to fix cluster numbers or
+boundaries until that graph exists
+(`.planning/reviews/CODEX-RESPONSE-261211-phase-42.2-scope.md`).
+
+**Goal:** Port five routes that move together because they share components, and in doing
+so **retire 42.2's `artist-compat-*` seam entirely** — turning a temporary migration
+adapter into deleted code rather than letting it ossify.
+
+**The routes:** `collaborators` · `split-sheets/[id]` · `split-sheets/new` ·
+`vault/[projectId]/metadata` · `vault/[projectId]/metadata/identifiers`.
+
+**Measured 2026-12-18** (union of the five transitive import graphs, comments stripped,
+eleven-key vocabulary, enumerated with `git ls-files`): **53 reachable modules · 14 files
+carrying legacy keys · 116 usages.** For comparison the room's closed surface was 100
+modules / 9 files / 54 usages — so this cluster is **denser, not broader**.
+
+#### Why this cluster, and why not the heaviest one
+
+**The artist surface is barely coupled.** Of roughly 150 components reachable from artist
+routes, **133 serve exactly one route**. Only **nine** are both shared and legacy-carrying,
+and eight of those are shared by just two routes. So clusters can be drawn almost freely —
+except where a shared component forces two routes to move together, which is the only
+constraint the graph actually imposes.
+
+**This is the one cluster that retires the compatibility seam.**
+`CollaboratorIdentityLabel` spans five routes and `CollaboratorForm` three; the Writer's
+Room is ported and the rest are not, which is exactly why D-14's adapter exists. Its
+retirement condition is that **every reachable caller becomes canonical**, and these five
+routes are precisely that set.
+
+**The owner chose this over the heaviest routes** (`contracts` alone carries 142 usages),
+on the reasoning that an adapter left in place is an adapter that becomes permanent.
+`contracts` shares almost nothing and can be its own cluster at any time.
+
+It also absorbs three two-route pairs cleanly — `PartyPicker`/`SplitSheetBuilder`,
+`IdentifierGuide`, `CollaboratorPicker` — so under **D-14 rule 2** (*"a component shared
+exclusively by already-ported surfaces also converts directly"*) those need **no adapter at
+all**.
+
+#### What this phase inherits rather than invents
+
+`42.2-SURFACE-HANDOFF-TEMPLATE.md` is the contract. The closure gate, the two predicates,
+the five mutation proofs, the portal inventory, the two-enumeration rule and the
+floor-revision procedure all already exist in `lib/tailwind-guard/surface-closure.ts`.
+**This phase supplies a new surface, not a new mechanism.**
+
+The **second predicate still binds**: every reachable compatibility consumer must resolve
+to its declared canonical target. It stops binding only when the last compat consumer is
+gone, which is this phase's own closing act.
+
+#### The retirement, which is the deliverable
+
+When every reachable artist caller of the named components is canonical:
+`artist-compat-doing` → `theme-doing` · `artist-compat-people` → `theme-people` · **delete
+both channels and both Tailwind keys** · require the compatibility inventory count to reach
+**zero**. The retirement predicate added in 42.2's gap-closure pass
+(`compatSeamStillNeeded`, asserting a named component has callers on **both** sides) is
+what proves the condition is genuinely met rather than that an array was emptied.
+
+#### Scope fences
+
+Not the artist shell · **not `Topbar`** (15 routes, outside every cluster until the shell
+is deliberately ported) · not admin, which separately owns the global legacy-definition
+deletion
+(`.planning/todos/pending/2026-12-11-admin-legacy-key-migration.md`) · **never repoint the
+root legacy variables** · **no legacy definition deletion** — that remains the future
+platform gate's, after admin · no artist light, which follows final artist-dark closure ·
+**no typeface, the owner's deferred design choice.**
+
+Plans: **not yet written.**
+
+---
+
 ### Phase 43: Writer's Room — the musical grid
 
 **Goal:** Let a writer talk in bars instead of timecodes. "The bass drops at bar 17" is what people
