@@ -128,7 +128,7 @@ export function PartyPicker({ onSelect }: Props) {
 
       {open && (
         <div
-          className="absolute left-0 top-full z-50 mt-1 w-[360px] max-w-[92vw] rounded-xl border border-hairstrong bg-card shadow-xl"
+          className="absolute left-0 top-full z-50 mt-1 w-[360px] max-w-[92vw] rounded-xl border border-theme-border-2 bg-theme-panel shadow-xl"
           role={addingNew ? undefined : 'listbox'}
         >
           {addingNew ? (
@@ -166,11 +166,11 @@ export function PartyPicker({ onSelect }: Props) {
                 )}
               </ul>
 
-              <div className="border-t border-hair">
+              <div className="border-t border-theme-border">
                 <button
                   type="button"
                   onClick={() => setAddingNew(true)}
-                  className="w-full px-4 py-2 text-left text-sm font-medium text-brandindigo hover:bg-white/5"
+                  className="w-full px-4 py-2 text-left text-sm font-medium text-theme-doing hover:bg-white/5"
                 >
                   + Fast-add a new collaborator
                 </button>
@@ -216,7 +216,7 @@ function PartyPickerItem({
             align="left"
             nameClassName="text-sm text-white"
           />
-          <span className="block text-xs text-lavdim">{proLabel}</span>
+          <span className="block text-xs text-theme-ink-3">{proLabel}</span>
         </span>
         <span
           className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
@@ -434,7 +434,7 @@ function FastAddForm({
       <button
         type="button"
         onClick={() => setShowAdvanced(prev => !prev)}
-        className="text-xs font-medium text-brandindigo hover:text-white"
+        className="text-xs font-medium text-theme-doing hover:text-white"
       >
         {showAdvanced ? '– Hide advanced information' : '+ Advanced information'}
       </button>
@@ -454,11 +454,11 @@ function FastAddForm({
             <div>
               <label className={labelClass}>PRO</label>
               <select value={pro} onChange={e => setPro(e.target.value)} className={`mt-1 ${inputClass}`}>
-                <option value="" className="bg-ink">
+                <option value="" className="bg-theme-ground">
                   Select PRO (optional)
                 </option>
                 {PRO_VALUES.map(v => (
-                  <option key={v} value={v} className="bg-ink">
+                  <option key={v} value={v} className="bg-theme-ground">
                     {PRO_LABELS[v]}
                   </option>
                 ))}
