@@ -112,10 +112,27 @@ Two interpolations in the touched files were deliberately **left alone**, with r
    `fetch` template must be an `encodeURIComponent(…)` call or a declared closed union (with its
    reason recorded in the test, not just its name).
 
-The guard was run against the pre-fix sources (`git show HEAD:…` into a temp root via
-`FUNUN_FETCH_GUARD_ROOT`, so the predicate is identical in both runs): **9 failed → 19 passed**.
+The guard was first run against the pre-fix sources (`git show HEAD:…` into a temp root via
+`FUNUN_FETCH_GUARD_ROOT`, so the predicate was identical in both runs): **9 failed → 19 passed**.
 It also asserts each guarded file contains at least one `fetch` template, so a rename cannot
 make it scan nothing and pass while enforcing nothing.
+
+**Correction (2026-12-18):** `FUNUN_FETCH_GUARD_ROOT` was itself the thing CodeQL flagged —
+`js/path-injection` at `__tests__/client-fetch-route-encoding.test.ts:116,123`, because that
+environment variable fed `readFileSync(path.join(ROOT, f))` directly, and `GUARDED_FILES` is a
+hardcoded literal array contributing nothing to the taint, so the env var was the whole source.
+Per `CODEX-RESPONSE-261218-phase-42.3-discuss.md` Q1, these two alerts were **fixed, not
+dismissed**: `FUNUN_FETCH_GUARD_ROOT` is removed from the committed test entirely, the real scan
+now always reads from `process.cwd()`, and the historical 9-failed/19-passed before/after
+comparison recorded above is preserved as evidence in this document rather than reproduced by a
+permanent env-controlled file reader. The guard's forward demonstrability is now two tests that
+feed inline fixture strings directly to the `unencodedSegments` predicate (which is pure — it
+takes source text, not a path) rather than a historical git tree: one asserting the predicate
+flags the real `/api/vault/${projectId}/documents/${docId}` shape the defect actually had, one
+asserting it clears once encoded and that the closed-union exemption still only exempts the
+declared name. No `readFileSync` in that test file takes a path derived from `process.env`
+anymore — confirmed by `grep -n 'readFileSync' __tests__/client-fetch-route-encoding.test.ts`,
+which shows both call sites now joined against `process.cwd()`.
 
 ### Not fixed here, and worth its own task
 
