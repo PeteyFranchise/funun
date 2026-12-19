@@ -404,8 +404,22 @@ function inDeletionGateScope(relPath: string): boolean {
   return DELETION_GATE_SCOPE.extensions.some(e => relPath.endsWith(e))
 }
 
+/** Full metacharacter escape, matching this repository's existing idiom
+ * (`__tests__/d9-dead-ownership-removed.test.ts:93`, four other sites).
+ * The previous form escaped only `-`, which is literal outside a character
+ * class anyway and left the BACKSLASH unescaped — CodeQL's
+ * `js/incomplete-sanitization` flagged exactly that, and it was right to.
+ * Nothing untrusted reaches here today (the names are module-local,
+ * assembled from `RETIRED_KEY_STEM`), but a partial escaper is the same
+ * shape as a control that looks like it filters and does not, and this
+ * repository has shipped four of those. Escaping every metacharacter means
+ * a future retired name carrying one cannot change what this matches. */
+function escapeRegExpLiteral(name: string): string {
+  return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 const RETIRED_NAME_PATTERN = new RegExp(
-  RETIRED_COMPAT_NAMES.map(n => n.replace(/[-]/g, '\\-')).join('|'),
+  RETIRED_COMPAT_NAMES.map(escapeRegExpLiteral).join('|'),
   'g'
 )
 
