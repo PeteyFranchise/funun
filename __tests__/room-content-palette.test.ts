@@ -7,7 +7,10 @@
 //
 // O-1 CLOSED 2026-12-14 before this plan executed. All 54 in-surface usages
 // convert: 45 structural, 3 direct (theme-doing/theme-people, no adapter),
-// 6 compat (artist-compat-doing/artist-compat-people, D-14's named seam).
+// 6 that went through D-14's named bridging seam. HISTORICAL as of
+// 2026-12-19 (42.3-04b, C-5): that seam no longer exists in any form — the
+// six now carry their direct canonical replacement, recorded as
+// `lib/tailwind-guard/compat-retirement.ts`'s FORMER_SITES manifest.
 // Nothing in this file's assertions is `BLOCKED` — see
 // `.planning/phases/42.2-artist-palette-scoping-and-the-writers-room-content-surface/42.2-USAGE-INVENTORY.md`
 // for the full per-usage record.
@@ -214,7 +217,7 @@ describe('Task 3 — the four shared components, converted with no prop and no c
   const formSrc = readFileSync(path.join(ROOT, FORM_REL), 'utf8')
   const identityLabelSrc = readFileSync(path.join(ROOT, IDENTITY_LABEL_REL), 'utf8')
 
-  it('LearnWhy, CollaboratorPicker, CollaboratorForm: zero legacy-vocabulary usages survive — both brandindigo sites per file convert through the artist-compat seam, not left blocked', () => {
+  it('LearnWhy, CollaboratorPicker, CollaboratorForm: zero legacy-vocabulary usages survive — RESTATED for 42.3-04b (C-5): both brandindigo sites per file WENT THROUGH D-14\'s bridging seam in 42.2-03 and now carry their direct canonical replacement; the seam itself is retired', () => {
     expect(countLegacyUsages(learnWhySrc).matches).toEqual([])
     expect(countLegacyUsages(pickerSrc).matches).toEqual([])
     expect(countLegacyUsages(formSrc).matches).toEqual([])
@@ -273,7 +276,7 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     expect(dividerClass).not.toBeNull()
   })
 
-  it('D-10: the "closed" state is the trigger alone — the dropdown panel\'s entire markup (including both compat and structural roles) is gated behind `{open && (`, so none of CollaboratorPicker\'s converted roles render when closed', () => {
+  it('D-10: the "closed" state is the trigger alone — the dropdown panel\'s entire markup (including both accent and structural roles) is gated behind `{open && (`, so none of CollaboratorPicker\'s converted roles render when closed', () => {
     const openGateIdx = pickerSrc.indexOf('{open && (')
     const triggerIdx = pickerSrc.indexOf('<button')
     expect(openGateIdx).toBeGreaterThan(0)
@@ -368,11 +371,51 @@ describe('Task 3 — the four shared components, converted with no prop and no c
 })
 
 describe('Closure accounting (42.2-03): 54 = 45 structural + 3 direct + 6 compat, all converted, none BLOCKED', () => {
-  it('the inventory module records exactly 6 compat + 3 direct = 9, matching the 54-usage closure set\'s O-1 fan-out', async () => {
-    const { ARTIST_COMPAT_INVENTORY, ARTIST_DIRECT_CONVERSIONS } = await import('../lib/tailwind-guard/artist-compat-inventory')
-    expect(ARTIST_COMPAT_INVENTORY.length).toBe(6)
-    expect(ARTIST_DIRECT_CONVERSIONS.length).toBe(3)
-    expect(ARTIST_COMPAT_INVENTORY.length + ARTIST_DIRECT_CONVERSIONS.length).toBe(9)
+  // REKEYED 2026-12-19 (42.3-04b, C-5, ledger Amendment 4). This test used
+  // to dynamically import `lib/tailwind-guard/artist-compat-inventory` and
+  // read `ARTIST_COMPAT_INVENTORY.length` / `ARTIST_DIRECT_CONVERSIONS.
+  // length`. 04b deleted that module. The accounting is re-keyed to BOTH
+  // named populations, never to a bare literal 3 with no source behind it:
+  //   - the SIX former bridging sites: `compat-retirement.ts`'s exact
+  //     `FORMER_SITES` manifest (its own tuple-set identity asserted in
+  //     `__tests__/compat-retirement.test.ts`);
+  //   - the THREE direct sites, each read out of REAL source below by the
+  //     exact class it carries at the exact file the inventory named.
+  // They must still close as 6 + 3 = 9 against O-1's fan-out.
+  it('the 6 former bridging sites and the 3 direct sites close exactly as 9, both populations named and the three direct ones read from real source', async () => {
+    const { FORMER_SITES } = await import('../lib/tailwind-guard/compat-retirement')
+    expect(FORMER_SITES).toHaveLength(6)
+
+    // The three direct conversions, by file and by the literal class each
+    // one carries today. Every entry is checked against the file's real
+    // source, so this population cannot drift into a hand-maintained count.
+    const DIRECT_SITES = [
+      {
+        name: "the Writer's Room route's direct doing usage",
+        file: 'app/(artist)/vault/works/[workId]/page.tsx',
+        class: 'text-theme-doing',
+      },
+      {
+        name: "MicroReactionBar's direct people BORDER usage",
+        file: 'components/catalogue/MicroReactionBar.tsx',
+        class: 'border-theme-people/70',
+      },
+      {
+        name: "MicroReactionBar's direct people BACKGROUND usage",
+        file: 'components/catalogue/MicroReactionBar.tsx',
+        class: 'bg-theme-people/15',
+      },
+    ] as const
+
+    const missing: string[] = []
+    for (const site of DIRECT_SITES) {
+      const source = readFileSync(path.join(ROOT, site.file), 'utf8')
+      if (!source.includes(site.class)) missing.push(`${site.name}: ${site.file} no longer carries ${site.class}`)
+    }
+    expect(missing).toEqual([])
+    expect(DIRECT_SITES).toHaveLength(3)
+
+    expect(FORMER_SITES.length + DIRECT_SITES.length).toBe(9)
   })
 
   it('the usage inventory document exists and records all 54 rows with zero remaining BLOCKED markers', () => {

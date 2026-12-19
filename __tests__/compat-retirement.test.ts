@@ -9,7 +9,7 @@
 // fixtures live under the OS temp dir via `mkdtempSync`, never the
 // tracked tree.
 
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import {
@@ -19,8 +19,16 @@ import {
   findRemainingCompatClasses,
   findProductionImportersOfCompatRetirement,
   readComponentSource,
+  scanTrackedSourceForRetiredCompatNames,
+  assertRetiredCompatNamesAbsent,
+  retiredCompatModuleExists,
+  findReferencesToRetiredCompatModule,
+  RETIRED_COMPAT_NAMES,
+  RETIRED_COMPAT_MODULE_PATH,
+  DELETION_GATE_SCOPE,
   type FormerCompatSite,
 } from '../lib/tailwind-guard/compat-retirement'
+import { trackedFiles } from '../lib/tailwind-guard/surface-closure'
 
 const ROOT = process.cwd()
 
@@ -256,5 +264,159 @@ describe('the three real components contain no compatibility class after convers
       const source = readComponentSource(component, ROOT)
       expect(source).not.toMatch(/artist-compat-(doing|people)/)
     }
+  })
+})
+
+// ─── 42.3-04b Task 1 step 6 — the repository-wide deletion gate, plus the
+// retired module's own non-existence. ──────────────────────────────────
+
+describe('certificate conjunct 4 — the repository-wide deletion gate', () => {
+  jest.setTimeout(120_000)
+
+  it('names exactly the four retired names — both Tailwind class forms AND both policy channel forms', () => {
+    expect([...RETIRED_COMPAT_NAMES].sort()).toEqual(
+      ['--artist-compat-doing-rgb', '--artist-compat-people-rgb', 'artist-compat-doing', 'artist-compat-people'].sort()
+    )
+  })
+
+  it('must-succeed FIRST: the scan read a NON-EMPTY tracked-file set, and the enumeration came from git ls-files rather than a filesystem walk', () => {
+    const scan = scanTrackedSourceForRetiredCompatNames(ROOT)
+    expect(scan.scannedFileCount).toBeGreaterThan(0)
+    expect(scan.searchSpace).toContain('git ls-files')
+    expect(scan.searchSpace).toContain('no filename allowlist')
+    // The gate's scope, independently enumerated from the same tracked set,
+    // must agree with what the gate says it read — so a silently narrowed
+    // scope is caught rather than trusted.
+    const expectedCount = [...trackedFiles(ROOT)].filter(f => {
+      if (DELETION_GATE_SCOPE.exactFiles.includes(f as never)) return true
+      if (!DELETION_GATE_SCOPE.prefixes.some(p => f.startsWith(p))) return false
+      return DELETION_GATE_SCOPE.extensions.some(e => f.endsWith(e))
+    }).length
+    expect(expectedCount).toBeGreaterThan(0)
+    expect(scan.scannedFileCount).toBe(expectedCount)
+  })
+
+  it('covers app/, components/, lib/, scripts/ and tailwind.config.ts, with tailwind.config.ts genuinely among the files read', () => {
+    expect([...DELETION_GATE_SCOPE.prefixes]).toEqual(['app/', 'components/', 'lib/', 'scripts/'])
+    expect([...DELETION_GATE_SCOPE.exactFiles]).toEqual(['tailwind.config.ts'])
+    // Proven by reading it: a reintroduction in tailwind.config.ts is caught.
+    const reintroduced = scanTrackedSourceForRetiredCompatNames(
+      ROOT,
+      () => ['tailwind.config.ts'],
+      () => `module.exports = { theme: { extend: { colors: { 'artist-compat-doing': 'x' } } } }\n`
+    )
+    expect(reintroduced.scannedFileCount).toBe(1)
+    expect(reintroduced.offenders).toEqual([
+      { file: 'tailwind.config.ts', line: 1, matchedName: 'artist-compat-doing' },
+    ])
+  })
+
+  it('must-succeed: zero offenders across the real tracked tree, and the gate accepts that zero only because the population was non-empty', () => {
+    const scan = scanTrackedSourceForRetiredCompatNames(ROOT)
+    expect(scan.offenders).toEqual([])
+    expect(() => assertRetiredCompatNamesAbsent(scan)).not.toThrow()
+  })
+
+  it('run, must-fail: a reintroduced CLASS in an otherwise unnamed file is reported by file, line and matched name', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'compat-deletion-gate-'))
+    try {
+      // Deliberately a file name that names nothing about this retirement —
+      // the gate has no allowlist and no naming convention to lean on.
+      const fixtureRel = 'components/widgets/PriceBadge.tsx'
+      const fixtureAbs = path.join(dir, fixtureRel)
+      mkdirSync(path.dirname(fixtureAbs), { recursive: true })
+      writeFileSync(fixtureAbs, `const a = 1\nexport const X = () => <span className="text-artist-compat-people" />\n`)
+      const scan = scanTrackedSourceForRetiredCompatNames(
+        dir,
+        () => [fixtureRel],
+        rel => readFileSync(path.join(dir, rel), 'utf8')
+      )
+      expect(scan.scannedFileCount).toBe(1)
+      expect(scan.offenders).toEqual([
+        { file: fixtureRel, line: 2, matchedName: 'artist-compat-people' },
+      ])
+      let thrown: Error | null = null
+      try {
+        assertRetiredCompatNamesAbsent(scan)
+      } catch (err) {
+        thrown = err as Error
+      }
+      expect(thrown).not.toBeNull()
+      expect(thrown!.message).toContain(`${fixtureRel}:2 (artist-compat-people)`)
+      expect(thrown!.message).toContain('1 scanned file(s)')
+      expect(thrown!.message).toContain('git ls-files')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('run, must-fail: a reintroduced CHANNEL is reported as the channel, not as the class name it contains as a substring', () => {
+    const scan = scanTrackedSourceForRetiredCompatNames(
+      ROOT,
+      () => ['components/artist/artist-theme.ts'],
+      () => `export const CSS = \`\n.fnart-legacy{--artist-compat-doing-rgb:129 140 248;}\n\`\n`
+    )
+    expect(scan.offenders).toEqual([
+      { file: 'components/artist/artist-theme.ts', line: 2, matchedName: '--artist-compat-doing-rgb' },
+    ])
+  })
+
+  it('run, must-fail: the gate REFUSES a zero over an empty enumeration rather than reporting it as clean', () => {
+    const scan = scanTrackedSourceForRetiredCompatNames(ROOT, () => [], () => '')
+    expect(scan.scannedFileCount).toBe(0)
+    expect(scan.offenders).toEqual([])
+    let thrown: Error | null = null
+    try {
+      assertRetiredCompatNamesAbsent(scan)
+    } catch (err) {
+      thrown = err as Error
+    }
+    expect(thrown).not.toBeNull()
+    expect(thrown!.message).toContain('read ZERO files')
+  })
+
+  it('a comment quoting a retired name verbatim does not trip the gate, and the line number of a real usage AFTER a block comment is still correct (blanked, never stripped)', () => {
+    const scan = scanTrackedSourceForRetiredCompatNames(
+      ROOT,
+      () => ['lib/probe.ts'],
+      () => `/* historical: artist-compat-doing\n   spanned two lines */\nconst live = 'artist-compat-people'\n`
+    )
+    expect(scan.offenders).toEqual([
+      { file: 'lib/probe.ts', line: 3, matchedName: 'artist-compat-people' },
+    ])
+  })
+})
+
+describe('the retired adapter module itself — absent, and referenced by nothing', () => {
+  jest.setTimeout(120_000)
+
+  it('the module file does not exist on disk, at its exact path', () => {
+    expect(RETIRED_COMPAT_MODULE_PATH).toBe('lib/tailwind-guard/artist-compat-inventory.ts')
+    expect(retiredCompatModuleExists(ROOT)).toBe(false)
+  })
+
+  it('no static import, dynamic import or re-export anywhere in the tracked tree resolves to it — over a non-empty scanned population, and by resolved module identity, never a filename substring', () => {
+    const { scannedFileCount, references } = findReferencesToRetiredCompatModule(ROOT)
+    expect(scannedFileCount).toBeGreaterThan(0)
+    expect(references).toEqual([])
+  })
+
+  it('must-succeed partner: pointed at a module that IS referenced, the same resolver finds BOTH a static import and a dynamic import — so the empty result above is a measurement, not a broken scan', () => {
+    const { scannedFileCount, references } = findReferencesToRetiredCompatModule(
+      ROOT,
+      'lib/tailwind-guard/compat-retirement.ts'
+    )
+    expect(scannedFileCount).toBeGreaterThan(0)
+    const byFile = references.map(r => r.file).sort()
+    // This very file imports it statically.
+    expect(byFile).toContain('__tests__/compat-retirement.test.ts')
+    // And two callers import it DYNAMICALLY — the arm the class-name search
+    // space cannot see at all (ledger Amendment 1, Finding 1).
+    expect(byFile).toContain('__tests__/room-content-palette.test.ts')
+    expect(byFile).toContain('scripts/verify-token-contract.ts')
+    expect(references.length).toBeGreaterThanOrEqual(3)
+    // The production-importer scan over app/ and components/ stays empty:
+    // this module is proof data, never an adapter.
+    expect(findProductionImportersOfCompatRetirement(ROOT)).toEqual([])
   })
 })

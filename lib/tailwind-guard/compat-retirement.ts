@@ -28,7 +28,7 @@
 // DOES NOT IMPORT `./computed-style` OR `./d9-colour-resolve`, directly or
 // transitively — this module and its test must load under Jest.
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import * as ts from 'typescript'
 import { blankCommentsPreservingPositions, trackedFiles, classifySpecifier, resolveLocalSpecifier } from './surface-closure'
@@ -321,6 +321,170 @@ export function findRemainingCompatClasses(
   return offenders
 }
 
+// ─── The repository-wide deletion gate (42.3-04b, C-5, ledger Amendment 3)
+//
+// `findRemainingCompatClasses` above scans only the three manifest
+// components. That is the right scope for the six-site certificate and the
+// wrong scope for "nothing UNNAMED reintroduced it either", which the
+// deleted `__tests__/artist-compat-inventory.test.ts` used to carry and
+// `lib/tailwind-guard/surface-closure.ts`'s deleted membership arm used to
+// enforce over one surface's reachable set. This gate is the successor to
+// BOTH, and is broader than either: it reads every tracked file under
+// app/, components/, lib/, scripts/ and tailwind.config.ts.
+//
+// Four retired names, not two — the two Tailwind colour keys AND the two
+// policy channels. A gate that checked only the class names would report
+// `tailwind.config.ts` clean while a channel declaration survived.
+//
+// No filename allowlist and no region exemption. The ONLY reason a mention
+// is not reported is that it sits inside a comment, and comments are
+// BLANKED (not stripped) so every reported line number is the real one.
+// ───────────────────────────────────────────────────────────────────────
+
+/**
+ * The exact four names retired by 42.3-04b, ordered longest-first so a
+ * channel declaration is reported as the channel rather than as the class
+ * name it contains as a substring.
+ *
+ * ASSEMBLED FROM FRAGMENTS ON PURPOSE, and this is not decoration. The
+ * deletion gate below scans every tracked file under `lib/` with NO
+ * filename allowlist and NO region exemption (ledger Amendment 3,
+ * condition 6). This module lives under `lib/`. A gate that spelled its own
+ * forbidden strings as code would report ITSELF as four offenders, and the
+ * only ways out would be an allowlist (forbidden), a region exemption
+ * (forbidden), or moving the vocabulary into a second copy somewhere out of
+ * scope (how a vocabulary goes stale — this file's sibling
+ * `surface-closure.ts` carries the same warning in its own header).
+ *
+ * So the file holds no retired name verbatim and the VALUES are still
+ * exactly the four. `__tests__/compat-retirement.test.ts` — which is
+ * outside the gate's scope — pins all four by literal equality, so the
+ * assembly cannot silently produce something else.
+ */
+const RETIRED_KEY_STEM = ['artist', 'compat'].join('-')
+export const RETIRED_COMPAT_NAMES: readonly string[] = [
+  `--${RETIRED_KEY_STEM}-doing-rgb`,
+  `--${RETIRED_KEY_STEM}-people-rgb`,
+  `${RETIRED_KEY_STEM}-doing`,
+  `${RETIRED_KEY_STEM}-people`,
+]
+
+export type RetiredCompatName = string
+
+/** The directory prefixes and the one exact file this gate reads. Stated
+ * as data so the gate can put its own search space into its failure
+ * message rather than only its number. */
+export const DELETION_GATE_SCOPE = {
+  prefixes: ['app/', 'components/', 'lib/', 'scripts/'] as const,
+  exactFiles: ['tailwind.config.ts'] as const,
+  extensions: ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.css'] as const,
+}
+
+export type RetiredNameOffender = {
+  file: string
+  line: number
+  matchedName: RetiredCompatName
+}
+
+export type CompatDeletionScan = {
+  /** Human-readable statement of what was searched — emitted in the
+   * failure message, per the plan's requirement that the gate state its
+   * search space and not only its number. */
+  searchSpace: string
+  /** How many files were actually READ. A zero offender count over a zero
+   * file count is the structurally-green shape this repository has shipped
+   * four times; `assertRetiredCompatNamesAbsent` refuses it. */
+  scannedFileCount: number
+  offenders: RetiredNameOffender[]
+}
+
+function inDeletionGateScope(relPath: string): boolean {
+  if ((DELETION_GATE_SCOPE.exactFiles as readonly string[]).includes(relPath)) return true
+  if (!DELETION_GATE_SCOPE.prefixes.some(p => relPath.startsWith(p))) return false
+  return DELETION_GATE_SCOPE.extensions.some(e => relPath.endsWith(e))
+}
+
+const RETIRED_NAME_PATTERN = new RegExp(
+  RETIRED_COMPAT_NAMES.map(n => n.replace(/[-]/g, '\\-')).join('|'),
+  'g'
+)
+
+/**
+ * Scans every tracked, in-scope file for any of the four retired names,
+ * with comments blanked. Returns every offender by FILE, LINE and MATCHED
+ * NAME — never a bare count and never a bare boolean.
+ *
+ * `enumerate` and `readSource` are injectable for the SAME reason
+ * `verifyFormerSiteReplacements` takes `readSource`: a must-fail fixture
+ * must be able to prove this gate reports a reintroduction without writing
+ * the reintroduction into the tracked tree. The DEFAULTS are the real
+ * `git ls-files` enumeration (never a `readdirSync` walk, which would read
+ * `.claude/worktrees/`'s untracked second checkout) and the real file
+ * reader; the real-tree test below asserts the default path produced a
+ * non-empty population.
+ */
+export function scanTrackedSourceForRetiredCompatNames(
+  repoRoot: string = process.cwd(),
+  enumerate: (root: string) => Iterable<string> = root => trackedFiles(root),
+  readSource: (relPath: string) => string = relPath => readFileSync(path.join(repoRoot, relPath), 'utf8')
+): CompatDeletionScan {
+  const searchSpace =
+    `every tracked file (git ls-files, never a filesystem walk) whose path starts with ` +
+    `${DELETION_GATE_SCOPE.prefixes.join(', ')} and ends with ` +
+    `${DELETION_GATE_SCOPE.extensions.join(', ')}, plus exactly ` +
+    `${DELETION_GATE_SCOPE.exactFiles.join(', ')} — no filename allowlist, no region exemption, ` +
+    `comments BLANKED (positions preserved) so a comment can never satisfy the match`
+
+  const offenders: RetiredNameOffender[] = []
+  let scannedFileCount = 0
+
+  for (const relPath of enumerate(repoRoot)) {
+    if (!inDeletionGateScope(relPath)) continue
+    let source: string
+    try {
+      source = readSource(relPath)
+    } catch {
+      continue
+    }
+    scannedFileCount++
+    const blanked = blankCommentsPreservingPositions(source)
+    const re = new RegExp(RETIRED_NAME_PATTERN)
+    let m: RegExpExecArray | null
+    while ((m = re.exec(blanked)) !== null) {
+      offenders.push({
+        file: relPath,
+        line: blanked.slice(0, m.index).split('\n').length,
+        matchedName: m[0] as RetiredCompatName,
+      })
+    }
+  }
+
+  return { searchSpace, scannedFileCount, offenders }
+}
+
+/**
+ * Throws unless the scan read a NON-EMPTY file set AND found zero
+ * offenders — in that order. The empty-population refusal comes first on
+ * purpose: accepting "zero offenders" from a scan that read nothing is
+ * exactly the failure this repository has shipped to production four
+ * times.
+ */
+export function assertRetiredCompatNamesAbsent(scan: CompatDeletionScan): void {
+  if (scan.scannedFileCount === 0) {
+    throw new Error(
+      `compat deletion gate read ZERO files — refusing to report zero offenders over an empty ` +
+        `enumeration. Search space was: ${scan.searchSpace}`
+    )
+  }
+  if (scan.offenders.length > 0) {
+    const named = scan.offenders.map(o => `${o.file}:${o.line} (${o.matchedName})`).join(', ')
+    throw new Error(
+      `compat deletion gate found ${scan.offenders.length} retired-name usage(s) across ` +
+        `${scan.scannedFileCount} scanned file(s): ${named}. Search space was: ${scan.searchSpace}`
+    )
+  }
+}
+
 /**
  * The module path of this file itself, relative to the repo root — the
  * one specifier `findProductionImportersOfThisModule` checks tracked
@@ -360,6 +524,104 @@ function collectStaticImportSpecifiers(absPath: string): MinimalImportDeclaratio
  * EXACTLY this module's path, resolved as a module specifier, never a
  * `.includes('compat-retirement')` filename substring.
  */
+// ─── The retired module's own non-existence, proven three ways ──────────
+//
+// A deletion gate keyed on the CLASS names cannot see a module reference:
+// `lib/tailwind-guard/surface-closure.ts` used to re-export symbols from
+// the retired module while writing neither class name, and was therefore
+// invisible to the class-name search entirely (ledger Amendment 1,
+// Finding 1). These two helpers close that space by module IDENTITY —
+// resolved specifiers, never a filename substring.
+// ───────────────────────────────────────────────────────────────────────
+
+/** The module 42.3-04b deleted. Named here so its absence is asserted
+ * against an exact path rather than a substring. */
+export const RETIRED_COMPAT_MODULE_PATH = 'lib/tailwind-guard/artist-compat-inventory.ts'
+
+/** True iff the retired adapter module is genuinely absent from disk. */
+export function retiredCompatModuleExists(repoRoot: string = process.cwd()): boolean {
+  return existsSync(path.join(repoRoot, RETIRED_COMPAT_MODULE_PATH))
+}
+
+/** Every top-level STATIC import/re-export specifier plus every DYNAMIC
+ * `import('...')` specifier in a file, via the TypeScript compiler API. The
+ * dynamic arm is the one that matters here: the deleted module's last two
+ * references in the test tree were `await import('...')` calls. */
+function collectAllImportSpecifiers(absPath: string): string[] {
+  const text = readFileSync(absPath, 'utf8')
+  const kind = absPath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  const sourceFile = ts.createSourceFile(absPath, text, ts.ScriptTarget.Latest, true, kind)
+  const out: string[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      out.push(node.moduleSpecifier.text)
+    }
+    if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      out.push(node.moduleSpecifier.text)
+    }
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+      node.arguments.length > 0 &&
+      ts.isStringLiteral(node.arguments[0])
+    ) {
+      out.push((node.arguments[0] as ts.StringLiteral).text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return out
+}
+
+export type RetiredModuleReference = { file: string; specifier: string }
+
+/**
+ * Enumerates EVERY tracked `.ts`/`.tsx` file — no directory restriction,
+ * because the last two references lived under `__tests__/` and
+ * `scripts/` — and reports every file whose static import, dynamic import
+ * or re-export specifier resolves to the retired module's exact path.
+ *
+ * Reports the number of files read alongside the references, so a zero can
+ * be distinguished from a scan that read nothing.
+ */
+export function findReferencesToRetiredCompatModule(
+  repoRoot: string = process.cwd(),
+  moduleRelPath: string = RETIRED_COMPAT_MODULE_PATH
+): {
+  scannedFileCount: number
+  references: RetiredModuleReference[]
+} {
+  const targetAbsPath = path.join(repoRoot, moduleRelPath)
+  const references: RetiredModuleReference[] = []
+  let scannedFileCount = 0
+  for (const relPath of trackedFiles(repoRoot)) {
+    if (!(relPath.endsWith('.ts') || relPath.endsWith('.tsx'))) continue
+    const absPath = path.join(repoRoot, relPath)
+    let specifiers: string[]
+    try {
+      specifiers = collectAllImportSpecifiers(absPath)
+    } catch {
+      continue
+    }
+    scannedFileCount++
+    for (const specifier of specifiers) {
+      if (classifySpecifier(specifier) !== 'local') continue
+      const resolved = resolveLocalSpecifier(specifier, path.dirname(absPath), repoRoot)
+      // `resolveLocalSpecifier` only resolves files that EXIST, so a
+      // specifier pointing at the deleted module no longer resolves. Fall
+      // back to an exact extension-completed path comparison so a dangling
+      // reference is still reported rather than silently dropped.
+      const candidates = resolved
+        ? [resolved]
+        : ['.ts', '.tsx'].map(ext => path.resolve(path.dirname(absPath), specifier + ext))
+      if (candidates.includes(targetAbsPath)) {
+        references.push({ file: relPath, specifier })
+      }
+    }
+  }
+  return { scannedFileCount, references }
+}
+
 export function findProductionImportersOfCompatRetirement(repoRoot: string = process.cwd()): string[] {
   const targetAbsPath = path.join(repoRoot, COMPAT_RETIREMENT_MODULE_PATH)
   const offenders: string[] = []

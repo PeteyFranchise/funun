@@ -3,8 +3,16 @@
 // WHAT THIS PROVES, as the ruling's own formula:
 //
 //   reachable_modules(surface) ∩ legacy_palette_consumers = ∅
-//     AND every reachable compatibility consumer resolves to its declared
-//     canonical target under the surface policy
+//
+// HISTORICAL (42.2 D-14, retired 2026-12-19 by 42.3-04b): this formula
+// carried a second conjunct — "every reachable compatibility consumer
+// resolves to its declared canonical target under the surface policy" —
+// enforced by a membership arm in `buildSurfaceClosureReport` keyed to a
+// named bridging inventory. That seam no longer exists in any form. Its
+// reintroduction guard is now the repository-wide deletion gate in
+// `lib/tailwind-guard/compat-retirement.ts`, which is broader: it scans
+// every tracked file under app/, components/, lib/, scripts/ and
+// tailwind.config.ts rather than only this surface's reachable set.
 //
 // The entry point is a marked JSX ELEMENT, not a module. D-3 forbids
 // excluding the entry module's sibling layout component by filename —
@@ -41,11 +49,6 @@ import { execSync } from 'node:child_process'
 import path from 'node:path'
 import * as ts from 'typescript'
 import { VARIANT_CHAIN, MODIFIER_GROUP } from './d9-census'
-import {
-  ARTIST_COMPAT_INVENTORY,
-  isKnownCompatSite,
-  type ArtistCompatUsage,
-} from './artist-compat-inventory'
 
 // ─── The eleven-key legacy vocabulary — ONE constant, read by the gate,
 // the tests and the report (interface_context's explicit instruction: a
@@ -676,10 +679,6 @@ export type SurfaceClosureOptions = {
    * `sharedComponentsCrossingPolicies` — real module paths, never display
    * names. */
   sharedComponentRelPaths?: readonly string[]
-  /** The compatibility inventory (D-14) consumers this gate verifies
-   * actually have a cross-policy caller — defaults to the real, committed
-   * inventory. */
-  compatInventory?: readonly ArtistCompatUsage[]
   /** The O-1 deferral list. Empty by default because O-1 CLOSED
    * 2026-12-14, BEFORE this gate's own plan executed — see
    * `42.2-CONTEXT.md`'s O-1 section. Accepted as a parameter (rather than
@@ -754,7 +753,6 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
   const surfaceId = options.surfaceId ?? 'writers-room-content-surface'
   const expectedMarkerCount = options.expectedMarkerCount ?? 1
   const sharedComponentRelPaths = options.sharedComponentRelPaths ?? DEFAULT_SHARED_COMPONENTS
-  const compatInventory = options.compatInventory ?? ARTIST_COMPAT_INVENTORY
   const deferrals = options.deferrals ?? []
   const reachableFloor = options.reachableFloor ?? 100
 
@@ -1055,42 +1053,6 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
 
   // ─── Shared components crossing policies ────────────────────────────────
   const sharedComponentsCrossingPolicies = findSharedComponentCrossings(sharedComponentRelPaths, aggregateReached, repoRoot)
-
-  // ─── D-14's second conjunct: every reachable compatibility consumer
-  // resolves to its declared canonical target. This gate's STRUCTURAL half
-  // verifies the NAMED inventory MEMBERSHIP only — every real `artist-
-  // compat-*` class this gate finds in a reachable file's source is a
-  // known, inventoried usage — never a caller-set inference (LearnWhy has
-  // an out-of-surface caller too, via `app/profile-preview`, but that
-  // caller is ROOT-ONLY under D-13, not cross-POLICY, and LearnWhy never
-  // writes an `artist-compat-*` class — D-14's seam does not apply to it).
-  // The COLOUR half — that the compat channel actually resolves to the
-  // declared canonical target under the surface policy — is Group J3/J4 in
-  // `scripts/verify-token-contract.ts`, which this gate does not duplicate
-  // (that half requires a DOM, which this module never imports). ────────
-  const COMPAT_CLASS_PATTERN = /artist-compat-(?:doing|people)/g
-  const unknownCompatSites: string[] = []
-  for (const file of aggregateReached) {
-    const content = readFileSync(file, 'utf8')
-    let m: RegExpExecArray | null
-    const re = new RegExp(COMPAT_CLASS_PATTERN)
-    while ((m = re.exec(content)) !== null) {
-      const line = content.slice(0, m.index).split('\n').length
-      const site = `${rel(file, repoRoot)}:${line}`
-      // Exact-site membership, delegated to the inventory module's own
-      // predicate (never re-implemented here — this file's own header
-      // warns that a second copy of a predicate is how a vocabulary goes
-      // stale). `isKnownCompatSite` strips the inventory's "(border)"/
-      // "(background)" qualifier before comparing, and the comparison is
-      // EXACT: a decimal PREFIX of an inventoried line (e.g. `:13` against
-      // an inventoried `:136`) must never be treated as a match — a
-      // `startsWith` check here previously accepted exactly that.
-      if (!isKnownCompatSite(site, compatInventory)) unknownCompatSites.push(site)
-    }
-  }
-  if (unknownCompatSites.length > 0) {
-    return fail(`unknown candidate: compatibility class usage(s) not in the named inventory: ${unknownCompatSites.join(', ')}`)
-  }
 
   // ─── Portal inventory (D-5) ──────────────────────────────────────────────
   const portalInventory = findPortalsInReachableGraph([...aggregateReached], repoRoot)
