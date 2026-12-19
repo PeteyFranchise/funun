@@ -220,18 +220,18 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     expect(countLegacyUsages(formSrc).matches).toEqual([])
   })
 
-  it('CollaboratorIdentityLabel: zero legacy-vocabulary usages survive — CORRECTED from PLAN.md\'s original "byte-identical, both BLOCKED(O-1)" framing, which predates O-1\'s closure. Both usages now route through artist-compat-people, matching lib/tailwind-guard/artist-compat-inventory.ts\'s named six-usage inventory', () => {
+  it('CollaboratorIdentityLabel: zero legacy-vocabulary usages survive — REWRITTEN for 42.3-04a (C-2/C-5): the artist-compat seam itself retired in favour of its direct canonical replacement. Both usages now route through theme-people directly, matching lib/tailwind-guard/compat-retirement.ts\'s named six-site manifest', () => {
     expect(countLegacyUsages(identityLabelSrc).matches).toEqual([])
     expect(identityLabelSrc).not.toContain('brandindigo')
-    const occurrences = (identityLabelSrc.match(/text-artist-compat-people/g) ?? []).length
+    const occurrences = (identityLabelSrc.match(/text-theme-people/g) ?? []).length
     expect(occurrences).toBe(2)
   })
 
-  it('every surviving brandindigo-adjacent class in CollaboratorPicker and CollaboratorForm is now the named artist-compat-* form, matching the D-14 inventory exactly', () => {
-    expect((pickerSrc.match(/artist-compat-doing/g) ?? []).length).toBe(1)
-    expect((formSrc.match(/artist-compat-people/g) ?? []).length).toBe(2) // one className attribute, two utilities (border-...  + bg-...)
-    expect((formSrc.match(/artist-compat-doing/g) ?? []).length).toBe(1)
-    expect(formSrc).toContain('border-artist-compat-people/20 bg-artist-compat-people/5')
+  it('every surviving brandindigo-adjacent class in CollaboratorPicker and CollaboratorForm is now the direct canonical theme-* form — REWRITTEN for 42.3-04a: the artist-compat-* intermediate seam is retired, matching compat-retirement.ts\'s FORMER_SITES manifest exactly', () => {
+    expect((pickerSrc.match(/text-theme-doing/g) ?? []).length).toBe(1)
+    expect((formSrc.match(/theme-people/g) ?? []).length).toBe(2) // one className attribute, two utilities (border-...  + bg-...)
+    expect((formSrc.match(/theme-doing/g) ?? []).length).toBe(1)
+    expect(formSrc).toContain('border-theme-people/20 bg-theme-people/5')
   })
 
   it('non-vacuity partner, RUN: the enumerator reports the true pre-edit legacy classes by name for all four files, from the plan\'s recorded base commit', () => {
@@ -242,8 +242,8 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     }
   })
 
-  it('D-10: CollaboratorForm\'s known seam is named in source location, not silently overlooked — the invite-nudge compat callout (:136) and the legal-name structural callout (:154) are two structurally parallel blocks on two different palettes today', () => {
-    const inviteCallout = classNameAttrContaining(formSrc, 'artist-compat-people/20')
+  it('D-10: CollaboratorForm\'s known seam is named in source location, not silently overlooked — REWRITTEN for 42.3-04a: the invite-nudge callout now reads its direct canonical theme-people class (no intermediate seam), and the legal-name structural callout (:154) are two structurally parallel blocks on two different palettes today', () => {
+    const inviteCallout = classNameAttrContaining(formSrc, 'theme-people/20')
     const legalCallout = classNameAttrContaining(formSrc, 'border-theme-ink/20')
     expect(inviteCallout).not.toBeNull()
     expect(legalCallout).not.toBeNull()
@@ -259,7 +259,7 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     // which is the add-new/create-mode default). This IS exercising the
     // add-new state: there is no narrower markup to produce for it.
     expect(formSrc).toContain('!isEditing')
-    expect(classNameAttrContaining(formSrc, 'artist-compat-people/20')).not.toBeNull()
+    expect(classNameAttrContaining(formSrc, 'theme-people/20')).not.toBeNull()
     expect(classNameAttrContaining(formSrc, 'border-theme-ink/20')).not.toBeNull()
   })
 

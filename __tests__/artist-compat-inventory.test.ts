@@ -214,8 +214,8 @@ describe('the scope fence, UPDATED for Wave 2 (42.2-03): the seam now has real c
     return out
   }
 
-  it('every tracked file under app/ or components/ (other than the theme module itself) that references artist-compat-doing or artist-compat-people is one of the three named inventory components — nothing unnamed picked it up', () => {
-    const EXPECTED_CONSUMERS = new Set(
+  it('REWRITTEN for 42.3-04a (C-2/C-5): no tracked file under app/ or components/ (other than the exempted theme module, which still declares the retiring channels for plan 04b) references artist-compat-doing or artist-compat-people any longer — the three previously-named inventory components converted through to their direct canonical replacement, so the bridging seam has zero live consumers anywhere in the tree', () => {
+    const PREVIOUSLY_NAMED_CONSUMERS = new Set(
       [...new Set(ARTIST_COMPAT_INVENTORY.map(u => u.component))].map(p => path.join(ROOT, p))
     )
     const found = new Set<string>()
@@ -228,19 +228,25 @@ describe('the scope fence, UPDATED for Wave 2 (42.2-03): the seam now has real c
         }
       }
     }
-    const unnamed = [...found].filter(f => !EXPECTED_CONSUMERS.has(f)).map(f => path.relative(ROOT, f))
-    expect(unnamed).toEqual([])
-    // Non-vacuity partner: the three named consumers really are in the
-    // found set today (Wave 2 converted them) — this isn't comparing two
-    // empty sets.
-    expect([...found].sort()).toEqual([...EXPECTED_CONSUMERS].sort())
+    // The gate this still gives up is real: an UNNAMED file picking up a
+    // compat class (or one of the three previously-named ones reverting
+    // to it) would populate `found` and fail this exact-equality check —
+    // not loosened to "found.size === 0" by inequality, but named against
+    // the empty set directly.
+    expect([...found].sort()).toEqual([])
+    // Non-vacuity partner: the three previously-named consumers are real,
+    // known components (ARTIST_COMPAT_INVENTORY still names them for
+    // plan 04b's ledger), so this isn't an empty set compared to another
+    // empty set by coincidence — it's a converted set compared to zero.
+    expect(PREVIOUSLY_NAMED_CONSUMERS.size).toBe(3)
   })
 
-  it('all six named inventory sites now read artist-compat-doing/people, and brandindigo no longer appears in any of the three named components (42.2-03, Wave 2 conversion)', () => {
+  it('REWRITTEN for 42.3-04a: all six former inventory sites now read their direct canonical theme-doing/theme-people class, and neither brandindigo nor artist-compat-(doing|people) appears in any of the three previously-named components', () => {
     for (const componentRelPath of new Set(ARTIST_COMPAT_INVENTORY.map(u => u.component))) {
       const content = stripComments(readFileSync(path.join(ROOT, componentRelPath), 'utf8'))
       expect(content).not.toMatch(/brandindigo/)
-      expect(content).toMatch(/artist-compat-(doing|people)/)
+      expect(content).not.toMatch(/artist-compat-(doing|people)/)
+      expect(content).toMatch(/theme-(doing|people)/)
     }
   })
 })

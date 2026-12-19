@@ -1178,6 +1178,15 @@ async function main() {
     // `bg-lav/20`/`border-lav/50` — a neutral translucent wash, not identity
     // or action — to `theme-ink-2` with the same alpha modifiers carried
     // through unchanged (`42.3-USAGE-INVENTORY.md`, 42.3-03 section).
+    //
+    // UPDATED AGAIN 2026-12-18 (42.3-04a, C-2/C-5): `bg-theme-people/5`
+    // added. Task 1 converted CollaboratorForm.tsx:136's invite-nudge
+    // callout from the retiring artist-compat-people bridging class
+    // directly to its canonical theme-people replacement, preserving the
+    // exact 5 percent fill opacity (`42.3-04a-PLAN.md`'s `<measured_surface>`
+    // table, entries 2-3). `text-theme-doing`, `text-theme-people`, and
+    // `border-theme-people/20` were already present from prior plans and
+    // need no new entry.
     const EXPECTED_THEME_CLASSES_POST_PLAN_03 = [
       'accent-theme-doing',
       'bg-theme-danger-bg',
@@ -1194,6 +1203,7 @@ async function main() {
       'bg-theme-people/[0.04]',
       'bg-theme-people/10',
       'bg-theme-people/15',
+      'bg-theme-people/5',
       'bg-theme-warning-bg',
       'bg-theme-wave-unplayed',
       'border-theme-border',

@@ -133,7 +133,7 @@ export function CollaboratorForm({ initial, onSaved, onCancel, onSwitchToInvite 
              control); CollaboratorRoster's "creating" instance is the only
              caller that currently passes it. ─────────────────────────── */}
       {!isEditing && (
-        <div className="rounded-lg border border-artist-compat-people/20 bg-artist-compat-people/5 px-4 py-3 text-sm text-white/70 space-y-1">
+        <div className="rounded-lg border border-theme-people/20 bg-theme-people/5 px-4 py-3 text-sm text-white/70 space-y-1">
           <p className="font-semibold text-white/90">
             Skip the hassle — invite them to Funūn and let them do the typing.
           </p>
@@ -142,7 +142,7 @@ export function CollaboratorForm({ initial, onSaved, onCancel, onSwitchToInvite 
             <button
               type="button"
               onClick={onSwitchToInvite}
-              className="text-xs font-semibold text-artist-compat-doing hover:text-white"
+              className="text-xs font-semibold text-theme-doing hover:text-white"
             >
               Invite instead
             </button>
