@@ -33,7 +33,7 @@ See: .planning/PROJECT.md (updated 2026-07-03)
 
 ## Current Position
 
-### UPDATE 2026-12-19 — PHASE 42.3 PLAN 05 TASKS 1-3 LANDED; **PHASE 42.3 IS NOT COMPLETE** (branch `phase-42.3-execution`, not pushed, no PR)
+### UPDATE 2026-12-19 — PHASE 42.3 PLAN 05 TASKS 1-3 LANDED; **PHASE 42.3 IS NOT COMPLETE** (branch `phase-42.3-execution`, PUSHED, **draft PR #255**)
 
 All six waves of the rights-and-identity cluster have executed and the automated half of the
 closure is done. **The phase does not close here.** Plan 05's Task 4 — the owner's
@@ -77,6 +77,38 @@ larger measured population (17 non-test files, 83 usages).
 Full record: `.planning/phases/42.3-the-rights-and-identity-cluster/42.3-CLOSURE-REPORT.md`
 (all eight sections, §6 pending) and `42.3-05-SUMMARY.md`. Commits `f3aa00d9`, `c5bf84fb`,
 `b7c57dbd` on `dbc97d07`.
+
+**DRAFT PR #255 IS OPEN** — https://github.com/PeteyFranchise/funun/pull/255 — pushed at HEAD
+`61814014`, 41 commits / 68 files measured two-dot from the pinned merge base `73cf6764`
+(which IS `origin/main`, so no squash-ancestry divergence). **Draft on purpose**, per the
+ordering ruling: the body states automated union closure complete · owner visual verification
+pending · Phase 42.3 not complete · no migrations · global legacy-definition deletion
+excluded. It does not assert a verdict that does not exist.
+
+**Every check is green:** `validate` pass (8m36s) · CodeQL pass · Analyze
+(javascript-typescript) pass · Analyze (actions) pass · Vercel preview deployed. The preview
+is what the owner walks the visual session on.
+
+**One CodeQL high alert was introduced by this branch and is FIXED, not dismissed.** Alert 72,
+`js/incomplete-sanitization` at `lib/tailwind-guard/compat-retirement.ts:408`, now
+`state: fixed`, zero open alerts on the PR head. The flagged code was
+`.replace(/[-]/g, '\\-')` over the four retired names: outside a character class a hyphen is
+already literal, so that escape did nothing, while the BACKSLASH went unescaped. A sanitiser
+that looks like it filters and does not is the same shape as the four structurally-green
+controls this repository has shipped — in the deletion gate's own pattern, of all places.
+Replaced at `61814014` with the full metacharacter escape already used in five places
+(`__tests__/d9-dead-ownership-removed.test.ts:93` and four others), not a sixth variant, and
+verified the pattern still matches all four retired names and still rejects `theme-doing` —
+discrimination, not just compilation.
+
+**TO RESUME:** nothing is blocked on a machine. The single remaining gate is the owner's
+authenticated browser session on #255's preview — 42.3's eighteen items (plan 05 Task 4) plus
+42.2's remaining ten, recorded as TWO SEPARATE records; no single "approved" discharges both
+phases. Item 13's eleven `<option>` sites were re-measured 2026-12-19 and all eleven lines
+hold. After the verdicts: update §6 of the SAME closure report in place (never a second
+report), complete `42.3-05-SUMMARY.md`, rerun validate, refresh the PR body from the final
+diff, and mark #255 ready only then. Owner's four permanently-modified files were never
+staged, stashed, reset or restored at any point in this session.
 
 ### UPDATE 2026-12-17 — PHASE 42.2 IS EXECUTED, VERIFIED AND GAP-CLOSED (branch `phase-42.2-execution`, pushed, no PR)
 
