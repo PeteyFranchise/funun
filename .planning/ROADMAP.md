@@ -3537,6 +3537,11 @@ Plans:
 - [ ] 42.3-04a-PLAN.md — C-2 wave 3A: the six direct replacements, the positive manifest, and the owner-approved retirement ledger
 - [ ] 42.3-04b-PLAN.md — C-2 wave 3B: delete the compatibility mechanism and assemble the positive certificate
 - [ ] 42.3-05-PLAN.md — C-2 wave 4: the single five-route union closure claim, seven mutation proofs, and 42.3's own visual review
+  - **Tasks 1-3 landed 2026-12-19** (`f3aa00d9`, `c5bf84fb`, `b7c57dbd`): the union closure
+    claim over 52 modules, all seven mutation proofs plus the branch pair, and
+    `42.3-CLOSURE-REPORT.md` with §6 PENDING. **Task 4 — the owner's eighteen-item
+    authenticated visual review — is OUTSTANDING, so Phase 42.3 is NOT complete and the
+    visual gate is NOT green.** 42.2's own eleven-item review is also undischarged.
 
 Frontmatter waves run 0 to 6 because the phase is strictly sequential; 02a/02b and 04a/04b
 are C-2's waves 1 and 3 split across two plan files each, which C-2 permits (it forbids
