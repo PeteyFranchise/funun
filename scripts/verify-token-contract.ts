@@ -31,6 +31,11 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { stripComments } from '../lib/source-text/strip-comments'
+// NOT `stripComments`: that helper DELETES comment text including its
+// newlines and shifts every later line number. Group J5C needs only the
+// blanking behaviour, and uses the gate's own exported function so the
+// utility census it derives matches the gate's own scan exactly.
+import { blankCommentsPreservingPositions } from '../lib/tailwind-guard/surface-closure'
 
 type CheckResult = { name: string; status: 'pass' | 'fail'; error?: string }
 const results: CheckResult[] = []
@@ -1658,6 +1663,145 @@ async function main() {
       'a wrong expectation that the marker-deleted arrangement resolves canonical must itself fail'
     )
   })
+
+  console.log('\n── Group J5C: 42.3-05 Task 2, mutation proof 5 Half B for the RIGHTS-AND-IDENTITY CLUSTER — the computed half, against THIS surface rather than the Writer\'s Room ──')
+  // §4 of the surface handoff template requires all seven proofs RUN
+  // against the surface being closed. Group J5 above ran Half B against the
+  // Writer's Room; a proof run against a different graph proves something
+  // about that graph, so this cluster's own converted roles are resolved
+  // here. The HELPERS are reused verbatim (`resolveClassUnderArtistWrapper`,
+  // `underLegacyAlone`, `underNestedCanon`, defined in Group J3R above) --
+  // no second cascade implementation is written.
+  //
+  // WHAT THE REAL TREE BECOMES when an inner `.fnart-canon` marker is
+  // deleted is NOT "no wrapper at all": `app/(artist)/layout.tsx:139`
+  // carries `.fnart-legacy` over every artist route, so the real DOM
+  // becomes the OUTER policy alone. That is the arrangement asserted here,
+  // paired in the same check with the real nested arrangement.
+
+  /** This surface's converted theme utilities, read out of the REAL source
+   * of the committed union rather than retyped. The union itself is
+   * asserted against a live gate walk by
+   * `__tests__/rights-identity-cluster-closure.test.ts`, so this list
+   * cannot quietly drift from the surface it claims to describe. */
+  const clusterUnionFiles = (
+    JSON.parse(readFileSync(path.join(process.cwd(), '.planning/baselines/rights-identity-cluster-reachable-set.json'), 'utf8')) as {
+      union: { reachableFromBoundary: string[] }
+    }
+  ).union.reachableFromBoundary
+
+  const CLUSTER_UTILITY_PATTERN =
+    /(?<![\w:-])(?:(?:hover|focus|active|group-hover|disabled|sm|md|lg|xl):)*(?:bg|text|border|outline|accent|decoration|ring|placeholder|divide|from|to|via|shadow|fill|stroke)-theme-[\w-]+(?:\/\d+)?/g
+
+  const clusterUtilities = [
+    ...new Set(
+      clusterUnionFiles.flatMap(relFile => {
+        const source = blankCommentsPreservingPositions(readFileSync(path.join(process.cwd(), relFile), 'utf8'))
+        return [...source.matchAll(CLUSTER_UTILITY_PATTERN)].map(m => m[0].replace(/^(?:\w+:)*/, ''))
+      })
+    ),
+  ].sort()
+
+  /** The role names BOTH artist policies actually declare, derived from the
+   * policy string itself -- never a hand-typed list of eight. A utility
+   * whose role is declared FORKS between the two policies; one whose role
+   * is not declared falls through to `:root` identically under both, which
+   * is a finding about the accent and status roles, not an omission. */
+  const DECLARED_POLICY_ROLES = new Set(
+    [...ARTIST_PALETTE_CSS.matchAll(/--([a-z0-9-]+)-rgb:/g)].map(m => m[1])
+  )
+  const roleOf = (utility: string) => utility.replace(/^[a-z-]+-theme-/, '').replace(/\/\d+$/, '')
+  const forkingUtilities = clusterUtilities.filter(u => DECLARED_POLICY_ROLES.has(roleOf(u)))
+  const nonForkingUtilities = clusterUtilities.filter(u => !DECLARED_POLICY_ROLES.has(roleOf(u)))
+
+  const j5cSyntheticCss = await compileStylesheet(
+    globalsCssSource,
+    syntheticConfigFor(realTailwindConfig, clusterUtilities) as never,
+    'verify-token-contract: Group J5C cluster marker-removal synthetic compile'
+  )
+  const j5cCascadeCss = j5cSyntheticCss + '\n' + ARTIST_PALETTE_CSS
+  const resolveJ5C = (className: string, wrapperHtml: (inner: string) => string) =>
+    resolveClassUnderArtistWrapper(j5cSyntheticCss, j5cCascadeCss, className, wrapperHtml)
+
+  await check(
+    'Group J5C partition: every converted theme utility this surface carries is accounted for by NAME in exactly one of the two arms — forking (its role is declared by both policies) or non-forking (no policy declares its role) — so nothing is silently omitted from Half B',
+    () => {
+      assert.ok(clusterUtilities.length > 0, 'zero theme utilities found across the committed union — an empty population, never a clean answer')
+      assert.deepStrictEqual(
+        [...forkingUtilities, ...nonForkingUtilities].sort(),
+        clusterUtilities,
+        'the two arms must partition the derived utility set exactly'
+      )
+      assert.ok(forkingUtilities.length > 0, 'zero forking utilities — Half B would be vacuous over this surface')
+      assert.ok(nonForkingUtilities.length > 0, 'zero non-forking utilities — the accent/status finding would be vacuous')
+      console.log(`         ${clusterUtilities.length} converted utilities: ${forkingUtilities.length} forking, ${nonForkingUtilities.length} non-forking`)
+      console.log(`         forking: ${forkingUtilities.join(', ')}`)
+      console.log(`         non-forking: ${nonForkingUtilities.join(', ')}`)
+    }
+  )
+
+  await check(
+    'non-vacuity: every one of this surface\'s converted utilities resolves to a parseable colour under BOTH the legacy-alone and the nested-canon arrangements, asserted BEFORE any equality claim — an equality over a null is a pass that proves nothing',
+    () => {
+      const unresolved: string[] = []
+      for (const className of clusterUtilities) {
+        for (const [arrangement, wrapperHtml] of [['legacy-alone', underLegacyAlone], ['nested-canon', underNestedCanon]] as const) {
+          const resolved = resolveJ5C(className, wrapperHtml)
+          if (!resolved || resolved.length === 0 || resolved === 'UNRESOLVED') unresolved.push(`${className} (${arrangement})`)
+        }
+      }
+      assert.deepStrictEqual(unresolved, [], `every converted utility must resolve under both arrangements; these did not: ${unresolved.join(', ')}`)
+    }
+  )
+
+  await check(
+    'mutation proof 5, Half B (computed), run against THIS surface: every FORKING converted role resolves to the OUTER policy\'s value under .fnart-legacy ALONE — the real tree\'s shape once the inner marker is deleted — paired in the same check with the SAME roles under the real nested arrangement resolving the canonical value, and the two differing. Half A proves a string is absent; only this proves the marker controls the palette.',
+    () => {
+      const sameUnderBoth: string[] = []
+      for (const className of forkingUtilities) {
+        const legacyAlone = resolveJ5C(className, underLegacyAlone)
+        const nestedCanon = resolveJ5C(className, underNestedCanon)
+        if (legacyAlone === nestedCanon) sameUnderBoth.push(`${className} resolved ${legacyAlone} under BOTH arrangements`)
+        console.log(`         ${className}: marker deleted -> ${legacyAlone} | marker present -> ${nestedCanon}`)
+      }
+      assert.deepStrictEqual(
+        sameUnderBoth,
+        [],
+        `a forking role that resolves identically with and without the inner marker is a role the marker does not control: ${sameUnderBoth.join('; ')}`
+      )
+    }
+  )
+
+  await check(
+    'the non-forking arm, stated as a measured FINDING rather than left unasked: this surface\'s accent and status utilities resolve IDENTICALLY under both arrangements, because neither artist policy declares their channels — so the marker\'s observable consequence on them is reachability, not colour',
+    () => {
+      const unexpectedFork: string[] = []
+      for (const className of nonForkingUtilities) {
+        const legacyAlone = resolveJ5C(className, underLegacyAlone)
+        const nestedCanon = resolveJ5C(className, underNestedCanon)
+        if (legacyAlone !== nestedCanon) unexpectedFork.push(`${className}: legacy-alone ${legacyAlone} vs nested ${nestedCanon}`)
+        console.log(`         ${className}: ${legacyAlone} under both arrangements`)
+      }
+      assert.deepStrictEqual(
+        unexpectedFork,
+        [],
+        `a role no policy declares must not fork; a fork here means a policy quietly grew a channel: ${unexpectedFork.join('; ')}`
+      )
+    }
+  )
+
+  await check(
+    'must-fail partner, RUN: claiming a forking role resolves its CANONICAL value under the marker-deleted arrangement itself fails — proving the comparator discriminates rather than passing either number',
+    () => {
+      const probe = forkingUtilities[0]
+      const nested = resolveJ5C(probe, underNestedCanon)
+      assert.throws(
+        () => assert.strictEqual(resolveJ5C(probe, underLegacyAlone), nested),
+        assert.AssertionError,
+        `a wrong expectation that ${probe} resolves its canonical value with the marker deleted must itself fail`
+      )
+    }
+  )
 
   console.log('\n── Group J6: D-7\'s 4.5:1 floor on ink-3, enforced rather than merely re-derived (42.2 gap closure) ──')
   // D-7 ruled ink-3 (137 129 114) sits "one channel step" above the 4.5:1

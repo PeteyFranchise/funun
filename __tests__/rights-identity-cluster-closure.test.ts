@@ -17,9 +17,6 @@
 //                                fenced-out sibling layout component)
 // None of these is reported here without the predicate it answers.
 //
-// Task 2 appends all seven inherited mutation proofs plus this cluster's
-// branch-coverage pair to this same file.
-//
 // Structural arms ONLY. This file never imports
 // `lib/tailwind-guard/computed-style.ts`, directly or transitively (the
 // real transitive edge is `lib/tailwind-guard/d9-colour-resolve.ts:26`) —
@@ -42,14 +39,20 @@
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import * as ts from 'typescript'
 import {
   findPortalsInReachableGraph,
   classifySpecifier,
+  findLegacyUsages,
+  blankCommentsPreservingPositions,
+  resolveLocalSpecifier,
+  buildSurfaceClosureReport,
   type SurfaceClosureReport,
 } from '@/lib/tailwind-guard/surface-closure'
 import {
   CLASSIFICATIONS,
   FORBIDDEN_CLASSIFICATION,
+  CLUSTER_POLICY_CLASS,
   CLUSTER_SURFACE_ID,
   classifySymmetricDifference,
   clusterComponentDirectories,
@@ -333,4 +336,442 @@ describe('42.3-05 Task 1 — two enumerations from genuinely different sources, 
   // The must-succeed partner over the REAL committed closure report is
   // added by task 3, when that document exists — see
   // "the committed closure report" describe block at the end of this file.
+})
+
+// ─── Mutation proofs (42.3-05 Task 2) ────────────────────────────────────
+//
+// All seven inherited proofs, plus this cluster's branch-coverage pair,
+// RUN against THIS surface. Citing 42.2's runs does not discharge them: a
+// proof run against a different graph proves something about that graph.
+//
+// Every mutation touches a REAL tracked file, asserts, then restores the
+// exact original content captured BEFORE the write, in a `finally`.
+// Deliberately NOT `git checkout --`: that restores to HEAD, not to
+// "before my mutation", and in 42.3-04b it silently reverted that task's
+// own uncommitted edits along with the mutation.
+
+function withRestoredFile(relPath: string, mutate: (original: string) => string, run: () => void) {
+  const abs = path.join(process.cwd(), relPath)
+  const original = readFileSync(abs, 'utf8')
+  try {
+    const mutated = mutate(original)
+    expect(mutated).not.toBe(original) // the mutation must actually mutate
+    writeFileSync(abs, mutated)
+    run()
+  } finally {
+    writeFileSync(abs, original)
+    // Positive restore assertion, never assumed (42.3-04b's near-miss).
+    expect(readFileSync(abs, 'utf8')).toBe(original)
+  }
+}
+
+/** Replaces the className on ONE given 1-based line. The two
+ * `split-sheets/[id]` markers carry byte-identical className strings, so a
+ * `String.replace` would always hit the first (the initiator branch) and
+ * silently never test the read-only branch. */
+function removePolicyClassOnLine(original: string, line: number): string {
+  const lines = original.split('\n')
+  const index = line - 1
+  if (!lines[index] || !lines[index].includes(CLUSTER_POLICY_CLASS)) {
+    throw new Error(`removePolicyClassOnLine: line ${line} does not carry "${CLUSTER_POLICY_CLASS}" — the mutation target moved, so this proof would have passed over nothing`)
+  }
+  lines[index] = lines[index].replace(`${CLUSTER_POLICY_CLASS} `, '')
+  return lines.join('\n')
+}
+
+function reportFor(route: { entryModule: string; expectedMarkerCount: number; reachableFloor: number }): SurfaceClosureReport {
+  return buildSurfaceClosureReport({
+    surfaceId: CLUSTER_SURFACE_ID,
+    entryModuleRelPath: route.entryModule,
+    policyClassName: CLUSTER_POLICY_CLASS,
+    expectedMarkerCount: route.expectedMarkerCount,
+    reachableFloor: route.reachableFloor,
+  })
+}
+
+// ─── The deepest reachable leaf, DERIVED BY BFS AT RUN TIME ──────────────
+//
+// Never hardcoded. A hardcoded leaf is a claim about a graph that may have
+// moved; the whole point of proof 1 is that the gate names the real
+// ordered import path from a real boundary.
+
+/** Every static import/export-from edge of a module, resolved with the
+ * gate's OWN exported resolver so this BFS follows the SAME edges the gate
+ * followed rather than deriving the graph a second, possibly-inconsistent
+ * way. Parsed with the TypeScript compiler API — never a regex pretending
+ * to understand module syntax. Each edge carries the source LINE so a
+ * mutation can target the exact statement. */
+function staticLocalEdgesOf(relFile: string): { target: string; line: number; text: string }[] {
+  const abs = path.join(process.cwd(), relFile)
+  const text = readFileSync(abs, 'utf8')
+  const sourceFile = ts.createSourceFile(
+    abs,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    abs.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  )
+  const lines = text.split('\n')
+  const out: { target: string; line: number; text: string }[] = []
+  function visit(node: ts.Node) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      const specifier = node.moduleSpecifier.text
+      if (classifySpecifier(specifier) === 'local') {
+        const resolved = resolveLocalSpecifier(specifier, path.dirname(abs), process.cwd())
+        if (resolved) {
+          const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+          out.push({
+            target: path.relative(process.cwd(), resolved).split(path.sep).join('/'),
+            line,
+            text: lines[line - 1],
+          })
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return out
+}
+
+function staticLocalImportsOf(relFile: string): string[] {
+  return staticLocalEdgesOf(relFile).map(e => e.target)
+}
+
+function bfsFromBoundaries(): { depth: Map<string, number>; parent: Map<string, string | null> } {
+  const depth = new Map<string, number>()
+  const parent = new Map<string, string | null>()
+  const queue: string[] = []
+  for (const route of routes) {
+    depth.set(route.entryModule, 0)
+    parent.set(route.entryModule, null)
+    queue.push(route.entryModule)
+  }
+  while (queue.length > 0) {
+    const file = queue.shift()!
+    for (const next of staticLocalImportsOf(file)) {
+      if (depth.has(next)) continue
+      depth.set(next, depth.get(file)! + 1)
+      parent.set(next, file)
+      queue.push(next)
+    }
+  }
+  return { depth, parent }
+}
+
+const { depth: bfsDepth, parent: bfsParent } = bfsFromBoundaries()
+const bfsCoveredUnion = liveUnion.reachableFromBoundary.filter(f => bfsDepth.has(f))
+const deepestDepth = Math.max(...bfsCoveredUnion.map(f => bfsDepth.get(f)!))
+/** Tie broken by sorted path so the derivation is deterministic across runs
+ * without becoming a hardcoded name. */
+const DEEPEST_LEAF = bfsCoveredUnion.filter(f => bfsDepth.get(f) === deepestDepth).sort()[0]
+/** The mid-graph module whose one static import reaches the deepest leaf —
+ * also derived, from the same BFS parent pointers. */
+const MID_GRAPH_MODULE = bfsParent.get(DEEPEST_LEAF)!
+/** The route whose boundary walk reaches the derived leaf, so the mutation
+ * is asserted against a gate run that actually contains it. */
+const LEAF_ROUTE = routes.find(r => {
+  const report = liveReports.find(x => x.entryPoint.module === r.entryModule)!
+  return report.reachableFromBoundary.includes(DEEPEST_LEAF)
+})!
+
+describe('42.3-05 Task 2 — the BFS derivation itself, before any mutation depends on it', () => {
+  it('the BFS covers the entire union, so the derived leaf is a real member of the claimed population rather than a file the BFS happened to see', () => {
+    expect(bfsCoveredUnion).toHaveLength(liveUnion.reachableFromBoundary.length)
+    expect(liveUnion.reachableFromBoundary).toContain(DEEPEST_LEAF)
+    expect(liveUnion.reachableFromBoundary).toContain(MID_GRAPH_MODULE)
+    expect(deepestDepth).toBeGreaterThan(2)
+    // eslint-disable-next-line no-console
+    console.log('[BFS derivation]', JSON.stringify({ deepestDepth, DEEPEST_LEAF, MID_GRAPH_MODULE, route: LEAF_ROUTE.entryModule }))
+  })
+})
+
+describe('42.3-05 Task 2 — mutation proof 1/2: the BFS-derived deepest reachable leaf, injected then restored', () => {
+  it('proof 1: injecting a legacy key into the derived deepest leaf fails the gate, naming the FILE, the TOKEN, and the ORDERED import path from the boundary', () => {
+    withRestoredFile(
+      DEEPEST_LEAF,
+      original => `${original}\nexport const __mutation_probe__ = 'border-hairstrong'\n`,
+      () => {
+        const report = reportFor(LEAF_ROUTE)
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('non-empty undeferred intersection')
+        expect(report.failReason).toContain(DEEPEST_LEAF)
+        expect(report.failReason).toContain('hairstrong')
+        const site = Object.keys(report.importPaths).find(s => s.startsWith(`${DEEPEST_LEAF}:`))
+        expect(site).toBeDefined()
+        const importPath = report.importPaths[site!]
+        expect(importPath[0]).toBe(LEAF_ROUTE.entryModule)
+        expect(importPath[importPath.length - 1]).toBe(DEEPEST_LEAF)
+        expect(importPath.length).toBeGreaterThan(2)
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 1 output]', JSON.stringify({ failReason: report.failReason, importPath }, null, 2))
+      }
+    )
+  })
+
+  it('proof 2: restoring the same leaf makes every route gate pass again, and the union intersection is empty again', () => {
+    const reports = clusterRouteReports(routes)
+    expect(reports.every(r => r.passed)).toBe(true)
+    expect(computeClusterUnion(reports).intersection).toEqual([])
+    // eslint-disable-next-line no-console
+    console.log('[mutation proof 2 output]', JSON.stringify({ allRoutesPassed: true, unionIntersection: [] }))
+  })
+})
+
+describe('42.3-05 Task 2 — mutation proof 3: the unreachable sibling, BOTH halves', () => {
+  // Derived, not hand-picked: the file the DIRECTORY walk found (so it
+  // shares a folder with this surface), which the union does NOT reach, and
+  // which carries real legacy usage today. The first such file in sorted
+  // order, so the choice is reproducible.
+  const directoryWalk = directoryWalkEnumeration(clusterComponentDirectories(liveUnion.reachableFromBoundary))
+  const boundary = new Set(liveUnion.reachableFromBoundary)
+  const UNREACHABLE_SIBLING = directoryWalk
+    .filter(f => !boundary.has(f) && !/\.test\.tsx?$/.test(f))
+    .find(f => findLegacyUsages(blankCommentsPreservingPositions(readFileSync(path.join(process.cwd(), f), 'utf8'))).length > 0)!
+
+  it('half 1 — the union\'s boundary walk never reaches the sibling, so it cannot appear in the intersection at all (scoping, not blindness)', () => {
+    expect(UNREACHABLE_SIBLING).toBeDefined()
+    expect(liveUnion.reachableFromBoundary).not.toContain(UNREACHABLE_SIBLING)
+    expect(liveUnion.intersection.some(c => c.site.startsWith(`${UNREACHABLE_SIBLING}:`))).toBe(false)
+  })
+
+  it('half 2 — the SAME file, scanned directly by the identical findLegacyUsages the gate uses, still finds real legacy usage. Half 1 alone is satisfied by a blind walk; half 2 alone is satisfied by a file nobody claimed', () => {
+    const usages = findLegacyUsages(
+      blankCommentsPreservingPositions(readFileSync(path.join(process.cwd(), UNREACHABLE_SIBLING), 'utf8'))
+    )
+    expect(usages.length).toBeGreaterThan(0)
+    // eslint-disable-next-line no-console
+    console.log('[mutation proof 3 output]', JSON.stringify({ sibling: UNREACHABLE_SIBLING, reachableFromBoundary: false, directScanUsages: usages }, null, 2))
+  })
+})
+
+describe('42.3-05 Task 2 — mutation proof 4: edge removal, and the three disguises', () => {
+  // The exact edge statement, derived from the same parse the BFS used.
+  const EDGE = staticLocalEdgesOf(MID_GRAPH_MODULE).find(e => e.target === DEEPEST_LEAF)!
+
+  it('removing the mid-graph module\'s import of the derived leaf fails a POPULATION assertion — the reachable count drops below its committed floor — rather than a smaller set silently passing', () => {
+    expect(EDGE).toBeDefined()
+    expect(EDGE.text).toContain('import')
+    withRestoredFile(
+      MID_GRAPH_MODULE,
+      original => original.replace(`${EDGE.text}\n`, ''),
+      () => {
+        const report = reportFor(LEAF_ROUTE)
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('reachable set below committed floor')
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 4a (edge removal) output]', report.failReason)
+      }
+    )
+  })
+
+  it('restoring the removed edge makes the gate pass again — proof 4 is not a permanent regression', () => {
+    expect(reportFor(LEAF_ROUTE).passed).toBe(true)
+  })
+
+  it('disguise 1/3 — a dynamic import() with a computed (non-string-literal) specifier fails as an unresolved edge, never silently, and the node: widening did not weaken it', () => {
+    withRestoredFile(
+      MID_GRAPH_MODULE,
+      original => `${original}\nexport const __disguise1 = (p: string) => import(p)\n`,
+      () => {
+        const report = reportFor(LEAF_ROUTE)
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('unresolved import edge')
+        expect(report.failReason).toContain('non-string-literal')
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 4b (disguise 1/3: computed specifier) output]', report.failReason)
+      }
+    )
+  })
+
+  it('disguise 2/3 — a re-export pointing at a file that does not exist on disk fails as an unresolved edge naming the specifier', () => {
+    withRestoredFile(
+      MID_GRAPH_MODULE,
+      original => `${original}\nexport { nothing } from '@/lib/profile/__nonexistent_barrel__'\n`,
+      () => {
+        const report = reportFor(LEAF_ROUTE)
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('unresolved import edge')
+        expect(report.failReason).toContain('__nonexistent_barrel__')
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 4c (disguise 2/3: re-export barrel) output]', report.failReason)
+      }
+    )
+  })
+
+  it('disguise 3/3 — a dynamic import() with a template-literal specifier fails as an unresolved edge', () => {
+    withRestoredFile(
+      MID_GRAPH_MODULE,
+      // eslint-disable-next-line no-template-curly-in-string
+      original => `${original}\nexport const __disguise3 = (n: string) => import(\`./\${n}\`)\n`,
+      () => {
+        const report = reportFor(LEAF_ROUTE)
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('unresolved import edge')
+        expect(report.failReason).toContain('non-string-literal')
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 4d (disguise 3/3: template-literal specifier) output]', report.failReason)
+      }
+    )
+  })
+
+  it('the node: widening (42.3-02a) is narrow, confirmed against each disguise shape: only a bare node:<name> classifies external', () => {
+    expect(classifySpecifier('node:crypto')).toBe('external')
+    expect(classifySpecifier('node: crypto')).toBe('unknown')
+    expect(classifySpecifier('data:text/javascript')).toBe('unknown')
+    // eslint-disable-next-line no-template-curly-in-string
+    expect(classifySpecifier('./${n}')).toBe('local')
+    expect(classifySpecifier('${n}')).toBe('unknown')
+  })
+})
+
+describe('42.3-05 Task 2 — mutation proof 5, Half A (structural): two marker mutations, two DIFFERENT reasons', () => {
+  const singleMarkerRoute = routes.find(r => r.expectedMarkerCount === 1)!
+  const twoMarkerRoute = routes.find(r => r.expectedMarkerCount === 2)!
+
+  it('a SINGLE-marker route with its marker removed fails with the MISSING-SCOPE-MARKER reason specifically — never the empty-reachable-set reason — and makes NO claim about the intersection, because there is no boundary to compute one over', () => {
+    const line = liveReports.find(r => r.entryPoint.module === singleMarkerRoute.entryModule)!.entryPoint.markedElementLine
+    withRestoredFile(
+      singleMarkerRoute.entryModule,
+      original => removePolicyClassOnLine(original, line),
+      () => {
+        const report = reportFor(singleMarkerRoute)
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('missing-scope-marker')
+        expect(report.failReason).not.toContain('empty reachable set')
+        expect(report.intersection).toEqual([])
+        expect(report.boundaries).toEqual([])
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 5 Half A (single-marker route) output]', report.failReason)
+      }
+    )
+  })
+
+  it('split-sheets/[id] with ONE of its two markers removed fails with the marker-COUNT reason instead, naming both numbers — a textually distinct reason for a different mutation', () => {
+    const boundaries = liveReports.find(r => r.entryPoint.module === twoMarkerRoute.entryModule)!.boundaries
+    withRestoredFile(
+      twoMarkerRoute.entryModule,
+      original => removePolicyClassOnLine(original, boundaries[0].markedElementLine),
+      () => {
+        const report = reportFor(twoMarkerRoute)
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('boundary count mismatch')
+        expect(report.failReason).toContain('declared 2 boundaries')
+        expect(report.failReason).toContain('found 1 elements')
+        expect(report.failReason).not.toContain('missing-scope-marker')
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 5 Half A (two-marker route, initiator branch) output]', report.failReason)
+      }
+    )
+  })
+
+  it('restoring both markers makes every route gate pass again', () => {
+    expect(clusterRouteReports(routes).every(r => r.passed)).toBe(true)
+  })
+})
+
+describe('42.3-05 Task 2 — portal mutations 6 and 7 (D-5), run against THIS surface', () => {
+  it('proof 6: a portal inserted into a reachable leaf with an UNRESOLVABLE destination fails closed, named', () => {
+    withRestoredFile(
+      DEEPEST_LEAF,
+      original =>
+        [
+          original,
+          "import { createPortal } from 'react-dom'",
+          'export function __mutationProbePortal(target: unknown) {',
+          '  return createPortal(null, target as Element)',
+          '}',
+        ].join('\n'),
+      () => {
+        const report = reportFor(LEAF_ROUTE)
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('unresolved portal destination')
+        expect(report.failReason).toContain(DEEPEST_LEAF)
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 6 (unresolvable portal) output]', report.failReason)
+      }
+    )
+  })
+
+  it('proof 7: a portal resolving to document.body PASSES and is named "outside" in the inventory — D-5: the inventory measures, it does not assume', () => {
+    withRestoredFile(
+      DEEPEST_LEAF,
+      original =>
+        [
+          original,
+          "import { createPortal } from 'react-dom'",
+          'export function __mutationProbePortal2() {',
+          '  return createPortal(null, document.body)',
+          '}',
+        ].join('\n'),
+      () => {
+        const report = reportFor(LEAF_ROUTE)
+        expect(report.passed).toBe(true)
+        const finding = report.portalInventory.find(p => p.site.startsWith(`${DEEPEST_LEAF}:`))
+        expect(finding).toBeDefined()
+        expect(finding!.destination).toBe('outside')
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 7 (document.body portal) output]', JSON.stringify(finding))
+      }
+    )
+  })
+
+  it('restoring the leaf returns the union\'s portal inventory to its measured zero', () => {
+    const reports = clusterRouteReports(routes)
+    expect(reports.every(r => r.passed)).toBe(true)
+    expect(computeClusterUnion(reports).portalInventory).toEqual([])
+  })
+})
+
+describe('42.3-05 Task 2 — proof 8, the branch-coverage pair this cluster adds (C-3\'s six-for-five)', () => {
+  const twoMarkerRoute = routes.find(r => r.expectedMarkerCount === 2)!
+  const boundaries = liveReports.find(r => r.entryPoint.module === twoMarkerRoute.entryModule)!.boundaries
+
+  it('MUST-FAIL: removing the marker from the read-only branch\'s root ALONE fails, rather than passing on the initiator branch\'s marker — which is why a gate finding one marker string somewhere in the route file would have been insufficient', () => {
+    // The read-only branch is the SECOND marked element; both carry
+    // byte-identical className strings, so the mutation is applied by LINE.
+    const readOnlyLine = boundaries[1].markedElementLine
+    expect(readOnlyLine).toBeGreaterThan(boundaries[0].markedElementLine)
+    withRestoredFile(
+      twoMarkerRoute.entryModule,
+      original => removePolicyClassOnLine(original, readOnlyLine),
+      () => {
+        const report = reportFor(twoMarkerRoute)
+        expect(report.passed).toBe(false)
+        expect(report.failReason).toContain('boundary count mismatch')
+        expect(report.failReason).toContain('found 1 elements')
+        // The surviving marker is the initiator's: a gate asserting mere
+        // presence would have found it and passed.
+        const survivingSource = readFileSync(path.join(process.cwd(), twoMarkerRoute.entryModule), 'utf8')
+        expect(survivingSource.split('\n')[boundaries[0].markedElementLine - 1]).toContain(CLUSTER_POLICY_CLASS)
+        // eslint-disable-next-line no-console
+        console.log('[mutation proof 8 (read-only branch marker removed) output]', report.failReason)
+      }
+    )
+  })
+
+  it('MUST-SUCCEED PARTNER: with both markers present the route passes and the report names BOTH boundaries separately, each with its own line, its own scope owner and its own reachable set — neither branch covered only by the other\'s', () => {
+    const report = reportFor(twoMarkerRoute)
+    expect(report.passed).toBe(true)
+    expect(report.boundaries).toHaveLength(2)
+    const [initiator, readOnly] = report.boundaries
+    expect(initiator.markedElementLine).not.toBe(readOnly.markedElementLine)
+    expect(initiator.scopeOwner).not.toBe(readOnly.scopeOwner)
+    expect(initiator.reachableFromBoundary).not.toEqual(readOnly.reachableFromBoundary)
+    expect(initiator.reachableFromBoundary.length).toBeGreaterThan(0)
+    expect(readOnly.reachableFromBoundary.length).toBeGreaterThan(0)
+    // eslint-disable-next-line no-console
+    console.log(
+      '[mutation proof 8 must-succeed partner output]',
+      JSON.stringify(
+        report.boundaries.map(b => ({ scopeOwner: b.scopeOwner, reachableFromBoundaryCount: b.reachableFromBoundary.length })),
+        null,
+        2
+      )
+    )
+  })
 })
