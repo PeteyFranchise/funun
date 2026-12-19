@@ -28,7 +28,7 @@ import {
   DELETION_GATE_SCOPE,
   type FormerCompatSite,
 } from '../lib/tailwind-guard/compat-retirement'
-import { trackedFiles } from '../lib/tailwind-guard/surface-closure'
+import { buildSurfaceClosureReport, findSharedComponentCrossings, trackedFiles } from '../lib/tailwind-guard/surface-closure'
 
 const ROOT = process.cwd()
 
@@ -267,8 +267,147 @@ describe('the three real components contain no compatibility class after convers
   })
 })
 
-// ─── 42.3-04b Task 1 step 6 — the repository-wide deletion gate, plus the
-// retired module's own non-existence. ──────────────────────────────────
+// ─── 42.3-04b, C-5 — conjuncts 3, 4 and 5 of the retirement certificate.
+// Conjuncts 1 and 2 are above (the manifest and the exact replacements);
+// conjuncts 6, 7 and 8 are the computed half, in
+// `scripts/verify-token-contract.ts`'s Group J3R, because they need a DOM
+// and `lib/tailwind-guard/computed-style.ts` cannot load under this repo's
+// Jest CJS loader. ──────────────────────────────────────────────────────
+
+/** The three former bridging components, read off the real manifest rather
+ * than retyped. */
+const THREE_COMPONENTS = [...new Set(FORMER_SITES.map(e => e.component))].sort()
+
+/**
+ * Every canonical MARKED boundary in the artist surface, by route and by
+ * the policy class each marked root carries. SEVEN boundaries across SIX
+ * routes, not six across five.
+ *
+ * CORRECTION RECORDED 2026-12-19 (42.3-04b): the plan's conjunct 3 said
+ * "the union of all six boundaries' reachable sets", meaning the rights-
+ * and-identity cluster's own six (five routes, split-sheets/[id] carrying
+ * two). Measured against the live tree, that union leaves
+ * `components/catalogue/WorkRoster.tsx` OUT of surface as a caller of
+ * `CollaboratorPicker.tsx` — because WorkRoster is reachable from the
+ * Writer's Room boundary (42.2's canonical marked surface,
+ * `app/(artist)/vault/works/[workId]/page.tsx`), a SEVENTH marked boundary
+ * the plan's count omitted. The must_have truth ("every live caller is
+ * reachable only through a canonical marked surface") holds; the plan's
+ * parenthetical count of canonical marked surfaces did not. Both populations
+ * are asserted separately below so neither claim rests on the other.
+ */
+const CLUSTER_ROUTES = [
+  { entryModule: 'app/(artist)/collaborators/page.tsx', expectedMarkerCount: 1 },
+  { entryModule: 'app/(artist)/split-sheets/new/page.tsx', expectedMarkerCount: 1 },
+  { entryModule: 'app/(artist)/split-sheets/[id]/page.tsx', expectedMarkerCount: 2 },
+  { entryModule: 'app/(artist)/vault/[projectId]/metadata/page.tsx', expectedMarkerCount: 1 },
+  { entryModule: 'app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx', expectedMarkerCount: 1 },
+] as const
+const ROOM_ROUTE = { entryModule: 'app/(artist)/vault/works/[workId]/page.tsx', expectedMarkerCount: 1 } as const
+const ALL_MARKED_ROUTES = [...CLUSTER_ROUTES, ROOM_ROUTE]
+
+type MarkedRoute = { entryModule: string; expectedMarkerCount: number }
+
+/** Runs the real gate for one marked route and returns its boundaries'
+ * reachable sets as ABSOLUTE paths — the form
+ * `findSharedComponentCrossings` compares against. `policyClassName` is a
+ * parameter so the marker-dependency mutation can ask the gate for a class
+ * the route does not carry, which is exactly the reachable-set consequence
+ * of deleting that route's marker: the gate finds no boundary and the route
+ * contributes nothing to the union. */
+function reachableAbsFor(route: MarkedRoute, policyClassName = 'fnart-canon'): { boundaryCount: number; files: string[] } {
+  const report = buildSurfaceClosureReport({
+    surfaceId: 'compat-retirement-caller-policy',
+    entryModuleRelPath: route.entryModule,
+    policyClassName,
+    expectedMarkerCount: route.expectedMarkerCount,
+    reachableFloor: 0,
+  })
+  const files: string[] = []
+  for (const boundary of report.boundaries) {
+    for (const f of boundary.reachableFromBoundary) files.push(path.join(ROOT, f))
+  }
+  return { boundaryCount: report.boundaries.length, files }
+}
+
+function unionOf(routes: readonly MarkedRoute[], policyClassName = 'fnart-canon'): { boundaryCount: number; union: Set<string> } {
+  const union = new Set<string>()
+  let boundaryCount = 0
+  for (const route of routes) {
+    const { boundaryCount: n, files } = reachableAbsFor(route, policyClassName)
+    boundaryCount += n
+    for (const f of files) union.add(f)
+  }
+  return { boundaryCount, union }
+}
+
+describe('certificate conjunct 3 — caller policy, resolved from the REAL import graph', () => {
+  jest.setTimeout(120_000)
+
+  it('the marked-boundary population is SEVEN boundaries over SIX routes, measured from the live gate, not asserted from a plan count', () => {
+    const cluster = unionOf(CLUSTER_ROUTES)
+    const room = reachableAbsFor(ROOM_ROUTE)
+    expect(cluster.boundaryCount).toBe(6)
+    expect(room.boundaryCount).toBe(1)
+    expect(cluster.boundaryCount + room.boundaryCount).toBe(7)
+    expect(cluster.union.size).toBeGreaterThan(0)
+    expect(room.files.length).toBeGreaterThan(0)
+  })
+
+  it('every live caller of all three former bridging components is in-surface over the SEVEN-boundary union, and each component\'s in-surface caller set is NON-EMPTY (so the empty out-of-surface set is not vacuous)', () => {
+    const { union } = unionOf(ALL_MARKED_ROUTES)
+    const crossings = findSharedComponentCrossings(THREE_COMPONENTS, union, ROOT)
+    expect(crossings).toHaveLength(3)
+
+    const outOfSurface = crossings.flatMap(c => c.outOfSurfaceCallers.map(caller => `${c.component} <- ${caller}`))
+    expect(outOfSurface).toEqual([])
+
+    // Non-vacuity: a component with zero callers would pass the line above
+    // while proving nothing at all.
+    const vacuous = crossings.filter(c => c.inSurfaceCallers.length === 0).map(c => c.component)
+    expect(vacuous).toEqual([])
+    for (const c of crossings) {
+      expect(c.inSurfaceCallers.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('MEASURED CORRECTION, run: over the cluster\'s SIX boundaries alone the union is incomplete — CollaboratorPicker.tsx has exactly one out-of-surface caller, WorkRoster.tsx, named; it is in-surface only once the Writer\'s Room boundary is included', () => {
+    const { union: clusterOnly } = unionOf(CLUSTER_ROUTES)
+    const clusterCrossings = findSharedComponentCrossings(THREE_COMPONENTS, clusterOnly, ROOT)
+    const named = clusterCrossings.flatMap(c => c.outOfSurfaceCallers.map(caller => `${c.component} <- ${caller}`))
+    expect(named).toEqual([
+      'components/collaborators/CollaboratorPicker.tsx <- components/catalogue/WorkRoster.tsx',
+    ])
+  })
+})
+
+describe('certificate conjunct 5 — marker dependency, measured rather than asserted', () => {
+  jest.setTimeout(120_000)
+
+  it('run, must-fail: with the Writer\'s Room boundary\'s marker unfindable the gate contributes NO reachable set, and conjunct 3 then fails naming the component AND the caller — CollaboratorPicker.tsx <- WorkRoster.tsx', () => {
+    // Asking the real gate for a policy class the real route does not carry
+    // means it finds no marked element and reports zero boundaries — the
+    // same reachable-set consequence as deleting that route's marker.
+    // Nothing in the tracked tree is mutated.
+    const { boundaryCount, files } = reachableAbsFor(ROOM_ROUTE, 'no-such-policy-class')
+    expect(boundaryCount).toBe(0)
+    expect(files).toEqual([])
+
+    // The union that survives is therefore the cluster's six boundaries.
+    const { union: survivingUnion } = unionOf(CLUSTER_ROUTES)
+    const crossings = findSharedComponentCrossings(THREE_COMPONENTS, survivingUnion, ROOT)
+    const named = crossings.flatMap(c => c.outOfSurfaceCallers.map(caller => `${c.component} <- ${caller}`))
+    expect(named).toContain('components/collaborators/CollaboratorPicker.tsx <- components/catalogue/WorkRoster.tsx')
+    // Named, never a count: the failure identifies both ends of the edge.
+    expect(named).not.toEqual([])
+  })
+
+  it('must-succeed partner: with all seven markers present, every caller is in-surface', () => {
+    const { union } = unionOf(ALL_MARKED_ROUTES)
+    const crossings = findSharedComponentCrossings(THREE_COMPONENTS, union, ROOT)
+    expect(crossings.flatMap(c => c.outOfSurfaceCallers)).toEqual([])
+  })
+})
 
 describe('certificate conjunct 4 — the repository-wide deletion gate', () => {
   jest.setTimeout(120_000)
