@@ -1181,12 +1181,12 @@ async function main() {
     //
     // UPDATED AGAIN 2026-12-18 (42.3-04a, C-2/C-5): `bg-theme-people/5`
     // added. Task 1 converted CollaboratorForm.tsx:136's invite-nudge
-    // callout from the retiring artist-compat-people bridging class
-    // directly to its canonical theme-people replacement, preserving the
-    // exact 5 percent fill opacity (`42.3-04a-PLAN.md`'s `<measured_surface>`
-    // table, entries 2-3). `text-theme-doing`, `text-theme-people`, and
-    // `border-theme-people/20` were already present from prior plans and
-    // need no new entry.
+    // callout from D-14's people bridging class, since RETIRED in full by
+    // 42.3-04b, directly to its canonical theme-people replacement,
+    // preserving the exact 5 percent fill opacity (`42.3-04a-PLAN.md`'s
+    // `<measured_surface>` table, entries 2-3). `text-theme-doing`,
+    // `text-theme-people`, and `border-theme-people/20` were already
+    // present from prior plans and need no new entry.
     const EXPECTED_THEME_CLASSES_POST_PLAN_03 = [
       'accent-theme-doing',
       'bg-theme-danger-bg',
@@ -1437,12 +1437,14 @@ async function main() {
     assert.strictEqual(neverCompiled, null, 'extractColourExpression must return null for a class with no compiled rule — otherwise this conjunct cannot discriminate')
   })
 
-  console.log('\n── Group J4: the four shared components (42.2-03, Wave 2) — every converted non-compat role, tied to the real source, under both policies plus the one root-only arm ──')
-  // Group J3 already proves the artist-compat-* class MECHANISM generically
-  // (proofs 1-10). This group ties the mechanism to the REAL source of the
-  // four shared components this plan converts — extracting each component's
-  // literal className attribute from its real file (never a hand-typed
-  // approximation) and resolving the NON-compat theme-* roles each one now
+  console.log('\n── Group J4: the four shared components (42.2-03, Wave 2) — every converted structural role, tied to the real source, under both policies plus the one root-only arm ──')
+  // HISTORICAL: Group J3 proved D-14's bridging-class mechanism generically
+  // (proofs 1-10) until 42.3-04b retired it; Group J3R above now proves the
+  // canonical REPLACEMENTS instead. This group ties the policy mechanism to
+  // the REAL source of the four shared components 42.2-03 converted —
+  // extracting each component's literal className attribute from its real
+  // file (never a hand-typed approximation) and resolving the structural
+  // theme-* roles each one now
   // carries, under .fnart-legacy alone, nested .fnart-legacy > .fnart-canon,
   // and — for LearnWhy's one policy-less caller (<policy_coverage> Arm 3) —
   // with no wrapper at all.
@@ -1472,13 +1474,13 @@ async function main() {
     return null
   }
 
-  // J4_ROLES: one entry per converted (non-compat) role this group proves.
+  // J4_ROLES: one entry per converted structural role this group proves.
   // `realClass` is the LITERAL class the real source file carries (proved
   // present, verbatim, below) -- `probeClass` is the `bg-*` form of the SAME
   // Tailwind colour key, used ONLY to pick the computed-value property this
   // repository's own guard has proven resolves `var()` substitution
   // correctly (`background-color`, via every other group in this script --
-  // Group J/J2/J3 never resolve through `color`/`outlineColor`/
+  // Group J/J2/J3R never resolve through `color`/`outlineColor`/
   // `borderTopColor`, because this repo's own jsdom-floor research only
   // establishes substitution-correctness for `background-color`). Since
   // `bg-*` and the real prefix share the identical `var()` expression for

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // ─── Phase 42.3, Wave 0, Task 4 — the rights-and-identity cluster census ──
 // C-1 step 6: recompute the five-route union, the caller sets of the three
-// compatibility components, and the legacy census AFTER #252 landed
+// components that then carried D-14's bridging seam (retired in full by
+// 42.3-04b; the three are now canonical), and the legacy census AFTER #252
+// landed
 // (`73cf6764`). The 2026-12-18 pre-#252 numbers (53 modules / 14 files /
 // 116 usages) in `42.3-CONTEXT.md` and `42.3-01-PLAN.md`'s
 // `<measured_inputs>` are this script's INPUT for the symmetric-difference
@@ -116,8 +118,11 @@ const COMPAT_COMPONENTS = [
   'components/collaborators/CollaboratorIdentityLabel.tsx',
 ] as const
 
-// The nine components waves 1 and 2 convert directly (not through the
-// compatibility seam) — same caller-policy classification applies to them,
+// The nine components waves 1 and 2 convert directly (historically: not
+// through D-14's bridging seam, which 42.3-04b retired in full, so the
+// distinction this census drew is now a record of how the conversion ran
+// rather than a live difference) — same caller-policy classification
+// applies to them,
 // per `42.3-01-PLAN.md`'s own instruction ("`sharedComponentCallers` — the
 // same classification for the nine components waves 1 and 2 convert
 // directly").
