@@ -1690,17 +1690,52 @@ async function main() {
     }
   ).union.reachableFromBoundary
 
-  const CLUSTER_UTILITY_PATTERN =
-    /(?<![\w:-])(?:(?:hover|focus|active|group-hover|disabled|sm|md|lg|xl):)*(?:bg|text|border|outline|accent|decoration|ring|placeholder|divide|from|to|via|shadow|fill|stroke)-theme-[\w-]+(?:\/\d+)?/g
+  /** The variant chain and the opacity modifier come from the ONE canonical
+   * pair `lib/tailwind-guard/d9-census.ts` exports and
+   * `lib/tailwind-guard/surface-closure.ts` already reuses — never a second
+   * hand-typed variant list. A hand-typed list is exactly how this census
+   * first missed `placeholder:text-theme-ink-3/60`
+   * (`components/collaborators/QuickInviteModal.tsx:36`): `placeholder:`
+   * was not in the list, and the `(?<![\w:-])` lookbehind then refused the
+   * match outright rather than falling back to the bare form, so the class
+   * vanished from the census silently. */
+  const { VARIANT_CHAIN: CLUSTER_VARIANT_CHAIN, MODIFIER_GROUP: CLUSTER_MODIFIER_GROUP } = await import('../lib/tailwind-guard/d9-census')
+  const CLUSTER_UTILITY_PREFIX_GROUP = '(?:bg|text|border|outline|accent|decoration|ring|divide|from|to|via|shadow|fill|stroke)'
+  const CLUSTER_UTILITY_PATTERN = new RegExp(
+    `(?<![\\w:-])${CLUSTER_VARIANT_CHAIN}${CLUSTER_UTILITY_PREFIX_GROUP}-theme-[\\w-]+${CLUSTER_MODIFIER_GROUP}(?![\\w])`,
+    'g'
+  )
 
-  const clusterUtilities = [
+  /** TWO POPULATIONS, TWO QUESTIONS, both named — the same discipline §2 of
+   * the handoff template imposes on counts.
+   *
+   * `clusterRenderedClasses` is every utility AS WRITTEN, variant chain
+   * included (`focus:border-theme-doing`). That is the unit the COMPILED
+   * STYLESHEET must carry, because Tailwind emits `.focus\:border-theme-
+   * doing:focus` and never the bare form unless the bare form is written
+   * somewhere too.
+   *
+   * `clusterUtilities` is the same census with the variant chain stripped.
+   * That is the unit the CASCADE resolution needs, because Half B asks what
+   * colour a role resolves to under each policy, which is a question about
+   * the role and not about the state that triggers it.
+   *
+   * Measured consequence, recorded rather than smoothed over:
+   * `border-theme-doing` exists ONLY as `focus:border-theme-doing`
+   * (`components/collaborators/QuickInviteModal.tsx:36`), so it is present
+   * in the variant-bearing population and ABSENT from the compiled
+   * stylesheet in bare form. Asserting the bare form against the compiled
+   * output failed on exactly that, which is the detector working. */
+  const clusterRenderedClasses = [
     ...new Set(
       clusterUnionFiles.flatMap(relFile => {
         const source = blankCommentsPreservingPositions(readFileSync(path.join(process.cwd(), relFile), 'utf8'))
-        return [...source.matchAll(CLUSTER_UTILITY_PATTERN)].map(m => m[0].replace(/^(?:\w+:)*/, ''))
+        return [...source.matchAll(CLUSTER_UTILITY_PATTERN)].map(m => m[0])
       })
     ),
   ].sort()
+
+  const clusterUtilities = [...new Set(clusterRenderedClasses.map(c => c.replace(/^(?:\w+:)*/, '')))].sort()
 
   /** The role names BOTH artist policies actually declare, derived from the
    * policy string itself -- never a hand-typed list of eight. A utility
@@ -1737,6 +1772,36 @@ async function main() {
       console.log(`         ${clusterUtilities.length} converted utilities: ${forkingUtilities.length} forking, ${nonForkingUtilities.length} non-forking`)
       console.log(`         forking: ${forkingUtilities.join(', ')}`)
       console.log(`         non-forking: ${nonForkingUtilities.join(', ')}`)
+    }
+  )
+
+  await check(
+    '42.3-05 Task 3 (production compilation for THIS surface): the REAL compiled production stylesheet exceeds its 50,000-byte floor and carries every one of this cluster\'s canonical selectors by NAME (must-succeed first), and only then carries NO compatibility selector in class or channel form',
+    () => {
+      // MUST-SUCCEED FIRST, for the same reason conjunct 7 states it: "no
+      // compatibility selectors" is satisfied by a stylesheet that failed
+      // to compile. The byte floor and the named presence of this
+      // surface's own selectors are what make the absence claim mean
+      // anything.
+      assert.ok(realCss.length > 50_000, `compiled output is suspiciously small (${realCss.length} bytes) — the absence claim below would be vacuous over it`)
+      assert.ok(clusterRenderedClasses.length > 0, 'zero rendered classes derived from the committed union — an empty population, never a clean answer')
+      const missingClusterSelectors = missingSelectorsFn(realCss, clusterRenderedClasses)
+      assert.deepStrictEqual(
+        missingClusterSelectors,
+        [],
+        `the compiled stylesheet must carry every canonical selector this surface renders AS WRITTEN (variant chain included); missing: ${missingClusterSelectors.join(', ')}`
+      )
+      const retiredInCompiled = RETIRED_COMPAT_NAMES_FOR_VERIFIER.filter(name => realCss.includes(name))
+      assert.deepStrictEqual(retiredInCompiled, [], `the compiled stylesheet must carry no compatibility selector or channel; found: ${retiredInCompiled.join(', ')}`)
+      console.log(`         compiled stylesheet ${realCss.length} bytes; all ${clusterRenderedClasses.length} rendered cluster selectors present (${clusterUtilities.length} distinct roles once variant chains are stripped); 0 of ${RETIRED_COMPAT_NAMES_FOR_VERIFIER.length} retired names present`)
+    }
+  )
+
+  await check(
+    'must-fail partner, RUN: the missing-selector detector reports a canonical-looking selector this surface does NOT render — so the presence claim above discriminates rather than only ever passing',
+    () => {
+      const absent = missingSelectorsFn(realCss, ['bg-theme-this-role-does-not-exist'])
+      assert.deepStrictEqual(absent, ['bg-theme-this-role-does-not-exist'], 'the detector must report a selector the stylesheet does not carry')
     }
   )
 

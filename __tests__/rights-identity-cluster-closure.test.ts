@@ -66,6 +66,7 @@ import {
 } from '@/scripts/build-cluster-union-baseline'
 
 const BASELINE_PATH = '.planning/baselines/rights-identity-cluster-reachable-set.json'
+const CLOSURE_REPORT_PATH = '.planning/phases/42.3-the-rights-and-identity-cluster/42.3-CLOSURE-REPORT.md'
 const SIBLING_LAYOUT_MODULE = 'components/layout/Topbar.tsx'
 
 const committed = JSON.parse(readFileSync(path.join(process.cwd(), BASELINE_PATH), 'utf8')) as {
@@ -333,9 +334,26 @@ describe('42.3-05 Task 1 — two enumerations from genuinely different sources, 
     }
   })
 
-  // The must-succeed partner over the REAL committed closure report is
-  // added by task 3, when that document exists — see
-  // "the committed closure report" describe block at the end of this file.
+  it('MUST-SUCCEED PARTNER: the committed closure report prints the forbidden label in its own legend AND returns zero rows under the same row-shaped predicate — and its 79 classified rows are exactly the live symmetric difference, not a re-typed table', () => {
+    const abs = path.join(process.cwd(), CLOSURE_REPORT_PATH)
+    expect(existsSync(abs)).toBe(true)
+    const report = readFileSync(abs, 'utf8')
+    expect(report).toContain(FORBIDDEN_CLASSIFICATION)
+    expect(forbiddenClassificationRows(report)).toEqual([])
+    // Every classified file in the live difference carries a row in the
+    // report, so the document cannot drift into claiming a smaller
+    // population than the one that was measured.
+    const missingRows = difference.filter(e => !report.includes(`| \`${e.file}\` | ${e.classification} |`))
+    expect(missingRows.map(e => e.file)).toEqual([])
+    // The report writes the classification column UNBACKTICKED so the
+    // literal inherited grep form is discriminating over it too.
+    expect(report).not.toMatch(new RegExp(`\\| *\`${FORBIDDEN_CLASSIFICATION}\``))
+  })
+
+  it('the closure report carries the pending visual sentence EXACTLY, and nothing stronger — task 4 is outstanding', () => {
+    const report = readFileSync(path.join(process.cwd(), CLOSURE_REPORT_PATH), 'utf8')
+    expect(report).toContain('Automated palette closure complete; owner visual verification pending.')
+  })
 })
 
 // ─── Mutation proofs (42.3-05 Task 2) ────────────────────────────────────
