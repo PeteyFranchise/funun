@@ -350,9 +350,41 @@ describe('42.3-05 Task 1 — two enumerations from genuinely different sources, 
     expect(report).not.toMatch(new RegExp(`\\| *\`${FORBIDDEN_CLASSIFICATION}\``))
   })
 
-  it('the closure report carries the pending visual sentence EXACTLY, and nothing stronger — task 4 is outstanding', () => {
+  // UPDATED 2026-12-21. This arm was written while Task 4 was outstanding and
+  // asserted §6 carried the PENDING sentence and nothing stronger. Task 4 is now
+  // resolved — as an owner WAIVER, not as a performed review — so the state it
+  // guarded no longer exists. The control's PURPOSE is unchanged and is what is
+  // re-expressed here: §6 must never claim the visual review happened. It is
+  // deliberately not loosened to "contains one of several sentences": the exact
+  // closing sentence is pinned, and the three forbidden overclaims are named.
+  it('the closure report records the visual gate as WAIVED and never as performed or passed', () => {
     const report = readFileSync(path.join(process.cwd(), CLOSURE_REPORT_PATH), 'utf8')
-    expect(report).toContain('Automated palette closure complete; owner visual verification pending.')
+
+    // The exact closing sentence, pinned.
+    expect(report).toContain(
+      'Automated palette closure complete; owner visual verification WAIVED 2026-12-21, not performed.'
+    )
+    // The waiver must be stated as a waiver, with the owner named as its source.
+    expect(report).toContain('OWNER DECISION 2026-12-21: the visual gate is WAIVED, not satisfied.')
+
+    // Must-fail direction: the superseded pending sentence must be GONE, so the
+    // report cannot simultaneously claim pending and waived.
+    expect(report).not.toContain('owner visual verification pending.')
+
+    // The three overclaims this arm exists to refuse. None may appear.
+    for (const forbidden of [
+      'visual verification complete',
+      'visual gate green',
+      'all eighteen pass',
+    ]) {
+      expect(report.toLowerCase()).not.toContain(forbidden.toLowerCase())
+    }
+
+    // Non-vacuity: the two items the phase's own plan says no computed check can
+    // answer must still be named as unverified, so a future edit cannot quietly
+    // drop them from the record while leaving the sentences above intact.
+    expect(report).toContain('Item 13')
+    expect(report).toContain('Item 18')
   })
 })
 
