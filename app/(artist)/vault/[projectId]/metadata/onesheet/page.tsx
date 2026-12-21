@@ -81,7 +81,10 @@ export default async function OneSheetPage({
   const r = bundle.rights
 
   return (
-    <main className="onesheet mx-auto max-w-3xl bg-white p-10 text-neutral-900">
+    <main
+      data-surface-policy="fixed-light-print"
+      className="onesheet mx-auto max-w-3xl bg-white p-10 text-neutral-900"
+    >
       <style>{`
         @media print {
           .no-print { display: none !important; }
