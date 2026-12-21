@@ -3455,6 +3455,185 @@ it did not change `CollaboratorPicker` ownership or add a shared edge.
 
 ---
 
+### Phases 42.4 through 42.11: the remaining artist surface, in seven measured batches
+
+**Created 2026-12-21 on branch `phase-42.4-execution`, branched from `origin/main`
+`73cf6764`.** Decomposition ruled by
+`.planning/reviews/CODEX-PROMPT-261221-artist-surface-decomposition.md` after my own
+proposal (Topbar first, as its own phase) was **rejected**. Phase 42.3's entry arrives
+with PR #255 and is not duplicated here; when these two insertions conflict at merge,
+**preserve both** rather than taking either side wholesale.
+
+#### The measurement this rests on, with its predicate named
+
+Every figure below was computed with the repository's own canonical walker
+(`transitiveClosure`), its one vocabulary (`LEGACY_VOCABULARY`, eleven keys) and its
+position-preserving comment handler (`blankCommentsPreservingPositions` — never
+`stripComments`), then re-verified independently against the ruling. All seven per-phase
+ceilings reproduced exactly.
+
+> **PROVISIONAL — these figures were measured on the `phase-42.3-execution` TREE, not on
+> this branch's base.** `42.4` branches from `origin/main` `73cf6764`, where 42.3's
+> infrastructure does not exist: `blankCommentsPreservingPositions` is still a private
+> `function` at `surface-closure.ts:109` (42.3 exported it), `scripts/measure-cluster-census.ts`
+> and `scripts/build-cluster-union-baseline.ts` are absent, `lib/tailwind-guard/compat-retirement.ts`
+> is absent, and the D-14 compatibility seam is still live (six references each in
+> `tailwind.config.ts` and `components/artist/artist-theme.ts`). The census above therefore
+> **cannot be reproduced on this base** without hand-copying the comment handler — which is
+> precisely the second-copy mistake that produced the 65% undercount recorded in
+> `42.2-SURFACE-HANDOFF-TEMPLATE.md` §7, so it must not be done.
+>
+> **Consequence, and it is a hard gate, not a caveat:** no number in this entry may be
+> carried into a closure claim. After the main containing #255 is merged into this branch,
+> **recompute every census, reachable set, floor and mutation result** and restate any figure
+> that moved. A pre-integration ceiling is an input to planning and nothing more.
+
+| population | files | usages |
+|---|---|---|
+| the 43 unported routes' module union | 91 | 1,091 |
+| `app/(artist)/layout.tsx` closure (framework-injected, **no route closure reaches it**) | 19 | 149 |
+| overlap between the two | 8 | 49 |
+| `app/(artist)/settings/layout.tsx` closure, novel to both | 1 | 1 |
+| **combined union** | **103** | **1,192** |
+
+Reconciliation: **1,086 content + 105 shell + 1 settings-layout = 1,192.**
+
+**Two omissions are recorded here because both are the same class of error.** My first
+census reported 1,091 as the whole artist surface; it was the ROUTE-MODULE union only,
+and Next.js injects `app/(artist)/layout.tsx` rather than any route importing it, so the
+walk never reached the shell. The ruling caught that. Enumerating the injected files as
+the ruling then instructed surfaced a SECOND one it had not accounted for:
+`app/(artist)/settings/layout.tsx`, whose closure carries one legacy usage in
+`components/settings/SettingsTabs.tsx` that sits in neither union. A route-module census
+of the settings routes cannot see that file. It belongs to 42.10, which is therefore
+**94 usages across 10 files**, not the ruled 93/9.
+
+**The ceilings are MODULE-closure ceilings, not boundary closure.** Unported routes carry
+no marker, so there is no boundary to root at. Each phase replaces its ceiling with the
+real marked-boundary union once its markers exist — module closure can contain imports
+rendered outside the claimed boundary.
+
+#### The phases
+
+| phase | scope | ceiling |
+|---|---|---|
+| **42.4** | zero-legacy route disposition canary — ten routes in three policy classes | 0 usages |
+| **42.5** | vault foundation and project setup — `vault`, `dashboard`, `vault/new/song`, `vault/[projectId]`, `vault/[projectId]/documents` | 196 / 18 |
+| **42.6** | vault playback, readiness and delivery — `vault/producer-inbox`, `vault/[projectId]/play`, `.../readiness`, `.../pitch`, `tools/pitchplug`, `sync-library` | 236 / 14 |
+| **42.7** | contracts, rights and earnings — `contracts`, `coach`, `earnings`, `split-sheets/[id]/attach` | 250 / 10 |
+| **42.8** | network, ideas and opportunities — `messages`, `ideas`, `ideas/join/[token]`, `antenna`, `antenna/[opportunityId]`, `opportunities{,/new,/[opportunityId]}`, `green-room` | 159 / 25 |
+| **42.9** | launch, benchmarks and curation — `launchpad/[projectId]`, `launchpad`, `benchmarks`, `curators` | 152 / 14 |
+| **42.10** | artist settings — `settings`, `settings/profile`, `.../master-claims`, `.../rights-proposals`, `.../permissions`, **plus `settings/layout.tsx`'s `SettingsTabs.tsx`** | 94 / 10 |
+| **42.11** | artist shell closure — `app/(artist)/layout.tsx`, `Topbar.tsx`, and the nav/notification/auth components the layout reaches | 105 / 12 |
+
+#### Forced groupings — facts about today's import graph, not permanent architecture
+
+Four pairs may not be split, each because both routes reach the same legacy-carrying
+component. Re-measure the incidence matrix after every merged phase.
+
+- `vault` + `dashboard` — `SharedProjectBadge.tsx`, `VaultProjectCard.tsx`
+- `vault/[projectId]/pitch` + `tools/pitchplug` — `PitchCard.tsx`, `PitchPlugForm.tsx`
+- `messages` + `ideas` — `QuickIdeaCapture.tsx`
+- `launchpad/[projectId]` + `curators` — `CuratorCard.tsx`
+
+#### Topbar goes LAST, and why my instinct was wrong
+
+I proposed porting Topbar first, on the grounds that it unblocks fourteen routes at once.
+Rejected, and the reasoning holds: a warm shell over still-legacy content on thirteen
+remaining routes is a **less** coherent intermediate state than the single honest seam
+that exists today, and it buys no closure advantage because the boundary gate excludes
+Topbar by construction. Port it only once every rendered artist surface is canonical-dark,
+a declared fixed-theme island, or a non-rendering redirect — then remove the seam once.
+
+#### 42.4 is a machinery canary, not ten free green checks
+
+Its ten routes are **not** uniformly "marker-only". They divide into three policy classes,
+and conflating them is the trap:
+
+1. **Redirects with no rendered surface** — `network` → `/green-room?view=network`,
+   `split-sheets` → `/contracts?view=split-sheets`. These get a route-policy
+   classification, **never a fake `.fnart-canon` boundary**.
+2. **A deliberate fixed-light/print island** — `vault/[projectId]/metadata/onesheet`.
+   Prove it does not consume the artist legacy vocabulary; do **not** warm-port a white
+   export document merely because it lives under the artist route group.
+3. **Canonical-dark candidates** — the remaining seven. Mark and prove them, but inventory
+   their `theme-*`, raw-variable, arbitrary-white, neutral, indigo and status-colour
+   consumers first. **Zero legacy keys does not mean zero visual behaviour.**
+
+#### The rigour bar, reduced deliberately and specifically
+
+42.3 spent seven plans on 116 usages. That rate does not scale to 1,192, and the ruling
+separates the safety properties from the ceremony. **Load-bearing in every phase:** a named
+route manifest with an exact expected boundary count; a before-census from the canonical
+walker; a committed named reachable set, not just a count; non-empty boundary closure
+asserted BEFORE any empty-intersection claim; zero unresolved imports and zero unknown
+candidates; named external specifiers; one union claim per phase rather than independent
+route greens; exact zero undeferred legacy consumers with any deferral named, owned and
+expiring; a caller matrix for every legacy-carrying component reached by more than one
+route; a scope-fence proof that Topbar is absent from the content-boundary union until
+42.11; a per-site inventory of ambiguous mappings (`lav`, `lavdim`, `brandindigo`, `money`,
+status and accent uses); authenticated visual review of every rendered route and state;
+and full CI plus the existing shared mutation suite.
+
+**Not rebuilt per phase:** seven new mutation families, another compatibility-retirement
+certificate, another eight-conjunct seam-deletion proof, a new branch-coverage pair while
+the gate algorithm is unchanged, another compiled-stylesheet byte-floor proof while no
+Tailwind definition or content glob changed, a prediction of the global verifier's check
+count, or two "independent" enumerations that are the same walker formatted twice.
+**If a phase changes the mechanism, its rigour returns to 42.3's level for that change.**
+
+#### PR #255 is a merge dependency, not a branch base
+
+42.4 branches from `origin/main` — note the **local `main` ref trails `origin/main`**
+(`2995cd54` vs `73cf6764`), so branching from the local ref would start stale. But
+branching from main does not mean 42.4 can prove closure against infrastructure parked in
+#255. Before 42.4 claims closure: merge the main containing #255 into it, then **recompute
+every census, reachable set, floor and mutation result**. Required procedure, in order:
+
+1. Record #255's exact changed-file set.
+2. Require `planned write set ∩ #255 changed set = ∅` before execution.
+3. Edit only disjoint route-policy and source files while #255 is open.
+4. Never independently recreate #255's multi-boundary or union-gate amendments here.
+5. Integrate, then recompute — never carry a pre-integration number forward.
+
+The twelve 42.3 components stay fenced (`Collaborator*`, `QuickInviteModal`, `PartyPicker`,
+`SplitSheetBuilder`, `StagedFlagPanel`, `IdentifierGuide`, `MetadataStudio`); verified, none
+is reachable from the remaining 43 route modules today. The real fence is shared
+infrastructure: `artist-theme.ts`, `surface-closure.ts`, `compat-retirement.ts`, the two
+cluster scripts, `verify-token-contract.ts`, `tailwind.config.ts`, the artist
+palette/closure/compat tests, `token-inventory.json`, and this file plus `STATE.md`.
+
+---
+
+### Phase 42.12: Platform legacy-definition retirement — repository-wide, admin-owned
+
+**Created 2026-12-21.** Promotes
+`.planning/todos/pending/2026-12-11-admin-legacy-key-migration.md` from a pending note into
+a scheduled phase, because the ruling found **no route phase owns global
+legacy-definition deletion** and a todo with no roadmap entry pointing at it can quietly
+disappear.
+
+**Goal:** delete the eleven legacy palette definitions from `tailwind.config.ts`, and prove
+repository-wide that nothing consumed them first.
+
+**Blocked on all of:** 42.11 artist-shell closure · the admin dark AND light migration ·
+zero live compatibility aliases · zero tracked source consumers of all eleven keys across
+the ENTIRE repository · zero unresolved dynamic class candidates · explicit policy
+classifications for every fixed-theme island · a compiled stylesheet proving legacy
+selectors absent while canonical selectors remain · and a must-fail probe proving that
+reintroducing one legacy consumer blocks the deletion.
+
+**The deletion gate scans the whole tracked repository** — not `app/(artist)`, not
+`components/admin`, not a known-directory list. If the admin migration lands first it may
+reach zero admin consumers, but it **must not delete the definitions**: the admin todo
+remains the deletion owner while its deletion wave stays blocked on 42.11 and the
+repository-wide zero-consumer certificate.
+
+For scale, `brandindigo` alone still carries 219 usages across 56 files outside 42.3's
+surface, many of them outside the artist route group entirely.
+
+---
+
 ### Phase 43: Writer's Room — the musical grid
 
 **Goal:** Let a writer talk in bars instead of timecodes. "The bass drops at bar 17" is what people
