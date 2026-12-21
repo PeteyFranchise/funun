@@ -33,6 +33,70 @@ See: .planning/PROJECT.md (updated 2026-07-03)
 
 ## Current Position
 
+### UPDATE 2026-12-21 — PHASE 42.3 IS MERGED TO MAIN (`1f3e4746`, PR #255); 42.4 IS PART-BUILT ON `phase-42.4-execution`
+
+**42.3 merged with its visual gate WAIVED, not satisfied — and every record says so.** PR #255
+squash-merged at `1f3e4746`. Final head `c3105f80`: verifier 96/96, Jest 770 suites / 10,103
+tests, validate / CodeQL / both Analyze jobs / Vercel all green, zero open code-scanning alerts.
+
+**The waiver, recorded honestly in four places** (§6 of `42.3-CLOSURE-REPORT.md`,
+`42.3-05-SUMMARY.md`, `42.2-04-SUMMARY.md` as its own separate record, and the PR body).
+**Three of eighteen items observed, fifteen waived. Nothing is recorded as passed that was not
+looked at.** Item 1 PASS. Items 2 and 8 PARTIAL. The two that matter most are named rather than
+counted: **item 13's eleven `<option>` sites**, which the plan's own words say no computed check
+can answer, so the enumeration WAS the coverage and waiving it leaves all eleven unverified by
+anything; and **item 18's withdraw button in four states**, the phase's largest single visual
+change. 42.2's own review: item 4 permanently NOT OBSERVABLE, the other ten waived, 0 observed.
+
+**Why observation was blocked, not merely skipped.** The Supabase project in `.env.local`
+returns **NXDOMAIN from both 1.1.1.1 and 8.8.8.8** — a paused project still resolves, so the ref
+is gone or stale. That also explains the CLI's `401 Invalid access token` on
+`migration list --linked`. **Check whether production points at the same ref.** The Vercel
+preview is additionally behind Vercel Deployment Protection. Seeded demo mode
+(`middleware.ts:77-81`) substitutes for auth in dev, but `split-sheets/new` and
+`split-sheets/[id]` call `redirect('/signin')` with no demo branch, so four items were
+unreachable even there.
+
+**`.env.local` IS CURRENTLY ON `NEXT_PUBLIC_VAULT_DEMO=true`.** Flip it back to `false`, then
+overwrite the Dashlane note.
+
+**The §6 overclaim guard caught the waiver and was re-pointed, not loosened** (`c3105f80`). It
+now pins the exact waived sentence, requires the superseded pending sentence to be ABSENT so
+the report cannot assert both, refuses three named overclaims, and adds a non-vacuity pair the
+old arm never had: items 13 and 18 must stay named as unverified. Proven by two mutations, each
+restored byte-identical.
+
+### Phase 42.4 — part-built, and NOW UNBLOCKED by the merge
+
+Branch `phase-42.4-execution`, HEAD `a1903153`, based on the pre-merge `origin/main` `73cf6764`.
+Ruled by `.planning/reviews/CODEX-PROMPT-261221-phase-42.4-discuss.md`: **42.4 converts nothing
+and applies no markers.** My framing of it as a marking phase had a hole — all seven
+"canonical-dark candidates" reference zero `theme-*` and zero `d9*` utilities and their ground is
+painted by the layout's `bg-ink`, so a marker would change nothing observable while the gate went
+green on arrival.
+
+**BUILT** (`9a77ef30`, `a1903153`): the 49-row route-surface manifest
+(`.planning/baselines/artist-route-surface-policy.json`, 46 rendered / 2 redirect / 1
+fixed-theme-island, zero rows claiming V2), the partition test with a real EMPTY-POPULATION
+refusal at `artist-route-manifest.ts:159`, the AST-backed redirect drift guard with `deals` as
+its positive control, the print-island guard that PERMITS the declared palette rather than
+asserting absence of white, and six mutation proofs. Gate on that base: 98/98, 770 suites /
+10,084 tests.
+
+**NOT BUILT, and this is what the merge just unblocked:** the V2 canonical-paint census. It needs
+`blankCommentsPreservingPositions`, which was private on 42.4's base and is now exported on
+`main`. **Do not copy the private function** — that second copy is what produced the 65%
+undercount.
+
+**NEXT, in order:** merge `origin/main` (now carrying #255) into `phase-42.4-execution`; expect a
+ROADMAP conflict and **preserve both sides**; then recompute every census, reachable set and
+floor; then produce the parser-backed V2 census. **2,285 white utilities / 163 files / 70 raw
+indigo remain SURVEY figures and must not become baselines** until comments, dynamic class
+expressions and coordinates are handled. 42.5 planning may not claim canonical closure until
+that census repartitions the work.
+
+
+
 ### UPDATE 2026-12-17 — PHASE 42.2 IS EXECUTED, VERIFIED AND GAP-CLOSED (branch `phase-42.2-execution`, pushed, no PR)
 
 **Decision contract: D-2 through D-14. D-1 is framing only** — it defines what 42.2 and the
