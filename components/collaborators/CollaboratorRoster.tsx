@@ -213,10 +213,10 @@ export function CollaboratorRoster({
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-[22px] font-extrabold text-white">Collaborators</h1>
-          <p className="mt-1 text-[14px] text-lavdim">
+          <p className="mt-1 text-[14px] text-theme-ink-3">
             Your roster — add once, auto-fill everywhere.
           </p>
-          <p className="mt-1 text-[13px] text-lavdim">
+          <p className="mt-1 text-[13px] text-theme-ink-3">
             Skip the hassle — invite them to Funūn and let them do the typing.
           </p>
         </div>
@@ -230,7 +230,7 @@ export function CollaboratorRoster({
               <div
                 role="group"
                 aria-label="Roster layout"
-                className="mr-1 flex items-center gap-0.5 rounded-lg border border-hairstrong p-0.5"
+                className="mr-1 flex items-center gap-0.5 rounded-lg border border-theme-border-2 p-0.5"
               >
                 {(['cards', 'list'] as const).map(option => (
                   <button
@@ -240,7 +240,7 @@ export function CollaboratorRoster({
                     aria-pressed={view === option}
                     className={[
                       'rounded-[6px] px-2.5 py-1 text-xs font-semibold capitalize transition',
-                      view === option ? 'bg-white/10 text-white' : 'text-lavdim hover:text-white',
+                      view === option ? 'bg-white/10 text-white' : 'text-theme-ink-3 hover:text-white',
                     ].join(' ')}
                   >
                     {option}
@@ -264,7 +264,7 @@ export function CollaboratorRoster({
                 setCreating(true)
                 setEditingId(null)
               }}
-              className="rounded-lg border border-hairstrong px-4 py-2 text-sm font-semibold text-lav hover:text-white"
+              className="rounded-lg border border-theme-border-2 px-4 py-2 text-sm font-semibold text-theme-ink-2 hover:text-white"
             >
               Add collaborator
             </button>
@@ -353,7 +353,7 @@ export function CollaboratorRoster({
               <path d="M16 13c-.29 0-.62.02-.97.05C16.19 13.89 17 15.1 17 17v2h7v-2c0-2.66-5.33-4-8-4z" />
             </svg>
             <p className="text-[15px] font-semibold text-white/60">No collaborators yet</p>
-            <p className="max-w-xs text-[13px] text-lavdim">
+            <p className="max-w-xs text-[13px] text-theme-ink-3">
               Invite the people you work with and they&apos;ll fill in their own rights details —
               or add someone manually if you already have their info.
             </p>
@@ -368,7 +368,7 @@ export function CollaboratorRoster({
               <button
                 type="button"
                 onClick={() => setCreating(true)}
-                className="rounded-lg border border-hairstrong px-4 py-2 text-sm font-semibold text-lav hover:text-white"
+                className="rounded-lg border border-theme-border-2 px-4 py-2 text-sm font-semibold text-theme-ink-2 hover:text-white"
               >
                 Add your first collaborator
               </button>
@@ -435,7 +435,7 @@ export function CollaboratorRoster({
               <circle cx="18" cy="16" r="3" />
             </svg>
             <p className="text-[15px] font-semibold text-white/60">No credits yet</p>
-            <p className="max-w-xs text-[13px] text-lavdim">
+            <p className="max-w-xs text-[13px] text-theme-ink-3">
               When another artist credits you on a project and you join Funūn, your contributions
               appear here.
             </p>
@@ -476,7 +476,7 @@ export function CollaboratorRoster({
                   {projectId && (
                     <Link
                       href={`/split-sheets?project=${projectId}`}
-                      className="ml-auto text-xs text-brandindigo hover:underline"
+                      className="ml-auto text-xs text-theme-doing hover:underline"
                       aria-label={`View split sheet for ${songName}`}
                     >
                       View split sheet

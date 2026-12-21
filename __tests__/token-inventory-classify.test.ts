@@ -167,13 +167,41 @@ describe('the alias detector is defined and exercised (MUST SUCCEED)', () => {
     const channelDefinitions = extractChannelDefinitions(css)
     const channelAliases = channelDefinitions.filter(d => d.isAlias)
     expect(channelAliases).toEqual([])
+    // Non-vacuity: a zero over an empty population proves nothing. The
+    // detector must have had a real population to classify.
+    expect(channelDefinitions.length).toBeGreaterThan(0)
   })
 
-  it('run over the REAL imported config, the detector finds the d9-to-canonical short-lived mapping (D-6-sanctioned), the D-11 wave-unplayed alias, and the two 42.2 D-14 artist-compat bridge keys (each referencing a DIFFERENT role\'s channel name, same shape as d9ac/d9ac2) — not a hollow zero, a real measured population', () => {
+  // ABSORBED 2026-12-19 (42.3-04b, C-5, ledger Amendment 5's addendum).
+  // `__tests__/artist-compat-inventory.test.ts:285-296` carried this
+  // invariant under a describe block titled for a mechanism that no longer
+  // exists ("globals.css untouched by this mechanism"). The invariant
+  // itself belongs here, and it is STRONGER than "the alias population is
+  // empty": "not aliased" and "still the expected literal" are different
+  // claims, and only the second one catches a value drift. Both accent
+  // channels' exact literal triplets are asserted by value.
+  it('the two accent channels are not merely un-aliased, they still carry their exact expected literal triplets at :root', () => {
+    const css = require('node:fs').readFileSync(require('node:path').join(process.cwd(), 'app/globals.css'), 'utf8')
+    expect(css).toContain('--doing-rgb: 255 154 60;')
+    expect(css).toContain('--people-rgb: 60 200 255;')
+    // Must-fail partner, run: a drifted value is NOT satisfied by the
+    // assertion above — proving it reads the value and not merely the name.
+    const drifted = css.replace('--doing-rgb: 255 154 60;', '--doing-rgb: 254 154 60;')
+    expect(drifted).not.toBe(css)
+    expect(drifted).not.toContain('--doing-rgb: 255 154 60;')
+    // And neither channel is ever re-declared as a reference to the other,
+    // or to a retired bridging channel.
+    const channelDefinitions = extractChannelDefinitions(css)
+    const accents = channelDefinitions.filter(d => d.key === '--doing-rgb' || d.key === '--people-rgb')
+    expect(accents.length).toBeGreaterThan(0)
+    expect(accents.filter(d => d.isAlias)).toEqual([])
+  })
+
+  it('run over the REAL imported config, the detector finds the d9-to-canonical short-lived mapping (D-6-sanctioned) and the D-11 wave-unplayed alias — RESTATED 2026-12-19 (42.3-04b, C-5): the two D-14 bridging keys were in this named population and are now deleted, so the population is the smaller named set below, never a loosened inequality — not a hollow zero, a real measured population', () => {
     const configDefinitions = extractConfigDefinitions(realTailwindConfig as Config)
     const configAliases = configDefinitions.filter(d => d.isAlias).map(d => d.key)
     expect(configAliases.sort()).toEqual(
-      ['artist-compat-doing', 'artist-compat-people', 'd9ac', 'd9ac2', 'd9bg', 'd9hair', 'd9ink', 'd9mu', 'd9sf', 'theme-wave-unplayed'].sort()
+      ['d9ac', 'd9ac2', 'd9bg', 'd9hair', 'd9ink', 'd9mu', 'd9sf', 'theme-wave-unplayed'].sort()
     )
   })
 })

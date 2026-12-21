@@ -7,7 +7,10 @@
 //
 // O-1 CLOSED 2026-12-14 before this plan executed. All 54 in-surface usages
 // convert: 45 structural, 3 direct (theme-doing/theme-people, no adapter),
-// 6 compat (artist-compat-doing/artist-compat-people, D-14's named seam).
+// 6 that went through D-14's named bridging seam. HISTORICAL as of
+// 2026-12-19 (42.3-04b, C-5): that seam no longer exists in any form — the
+// six now carry their direct canonical replacement, recorded as
+// `lib/tailwind-guard/compat-retirement.ts`'s FORMER_SITES manifest.
 // Nothing in this file's assertions is `BLOCKED` — see
 // `.planning/phases/42.2-artist-palette-scoping-and-the-writers-room-content-surface/42.2-USAGE-INVENTORY.md`
 // for the full per-usage record.
@@ -214,24 +217,24 @@ describe('Task 3 — the four shared components, converted with no prop and no c
   const formSrc = readFileSync(path.join(ROOT, FORM_REL), 'utf8')
   const identityLabelSrc = readFileSync(path.join(ROOT, IDENTITY_LABEL_REL), 'utf8')
 
-  it('LearnWhy, CollaboratorPicker, CollaboratorForm: zero legacy-vocabulary usages survive — both brandindigo sites per file convert through the artist-compat seam, not left blocked', () => {
+  it('LearnWhy, CollaboratorPicker, CollaboratorForm: zero legacy-vocabulary usages survive — RESTATED for 42.3-04b (C-5): both brandindigo sites per file WENT THROUGH D-14\'s bridging seam in 42.2-03 and now carry their direct canonical replacement; the seam itself is retired', () => {
     expect(countLegacyUsages(learnWhySrc).matches).toEqual([])
     expect(countLegacyUsages(pickerSrc).matches).toEqual([])
     expect(countLegacyUsages(formSrc).matches).toEqual([])
   })
 
-  it('CollaboratorIdentityLabel: zero legacy-vocabulary usages survive — CORRECTED from PLAN.md\'s original "byte-identical, both BLOCKED(O-1)" framing, which predates O-1\'s closure. Both usages now route through artist-compat-people, matching lib/tailwind-guard/artist-compat-inventory.ts\'s named six-usage inventory', () => {
+  it('CollaboratorIdentityLabel: zero legacy-vocabulary usages survive — REWRITTEN for 42.3-04a (C-2/C-5): the artist-compat seam itself retired in favour of its direct canonical replacement. Both usages now route through theme-people directly, matching lib/tailwind-guard/compat-retirement.ts\'s named six-site manifest', () => {
     expect(countLegacyUsages(identityLabelSrc).matches).toEqual([])
     expect(identityLabelSrc).not.toContain('brandindigo')
-    const occurrences = (identityLabelSrc.match(/text-artist-compat-people/g) ?? []).length
+    const occurrences = (identityLabelSrc.match(/text-theme-people/g) ?? []).length
     expect(occurrences).toBe(2)
   })
 
-  it('every surviving brandindigo-adjacent class in CollaboratorPicker and CollaboratorForm is now the named artist-compat-* form, matching the D-14 inventory exactly', () => {
-    expect((pickerSrc.match(/artist-compat-doing/g) ?? []).length).toBe(1)
-    expect((formSrc.match(/artist-compat-people/g) ?? []).length).toBe(2) // one className attribute, two utilities (border-...  + bg-...)
-    expect((formSrc.match(/artist-compat-doing/g) ?? []).length).toBe(1)
-    expect(formSrc).toContain('border-artist-compat-people/20 bg-artist-compat-people/5')
+  it('every surviving brandindigo-adjacent class in CollaboratorPicker and CollaboratorForm is now the direct canonical theme-* form — REWRITTEN for 42.3-04a: the artist-compat-* intermediate seam is retired, matching compat-retirement.ts\'s FORMER_SITES manifest exactly', () => {
+    expect((pickerSrc.match(/text-theme-doing/g) ?? []).length).toBe(1)
+    expect((formSrc.match(/theme-people/g) ?? []).length).toBe(2) // one className attribute, two utilities (border-...  + bg-...)
+    expect((formSrc.match(/theme-doing/g) ?? []).length).toBe(1)
+    expect(formSrc).toContain('border-theme-people/20 bg-theme-people/5')
   })
 
   it('non-vacuity partner, RUN: the enumerator reports the true pre-edit legacy classes by name for all four files, from the plan\'s recorded base commit', () => {
@@ -242,8 +245,8 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     }
   })
 
-  it('D-10: CollaboratorForm\'s known seam is named in source location, not silently overlooked — the invite-nudge compat callout (:136) and the legal-name structural callout (:154) are two structurally parallel blocks on two different palettes today', () => {
-    const inviteCallout = classNameAttrContaining(formSrc, 'artist-compat-people/20')
+  it('D-10: CollaboratorForm\'s known seam is named in source location, not silently overlooked — REWRITTEN for 42.3-04a: the invite-nudge callout now reads its direct canonical theme-people class (no intermediate seam), and the legal-name structural callout (:154) are two structurally parallel blocks on two different palettes today', () => {
+    const inviteCallout = classNameAttrContaining(formSrc, 'theme-people/20')
     const legalCallout = classNameAttrContaining(formSrc, 'border-theme-ink/20')
     expect(inviteCallout).not.toBeNull()
     expect(legalCallout).not.toBeNull()
@@ -259,7 +262,7 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     // which is the add-new/create-mode default). This IS exercising the
     // add-new state: there is no narrower markup to produce for it.
     expect(formSrc).toContain('!isEditing')
-    expect(classNameAttrContaining(formSrc, 'artist-compat-people/20')).not.toBeNull()
+    expect(classNameAttrContaining(formSrc, 'theme-people/20')).not.toBeNull()
     expect(classNameAttrContaining(formSrc, 'border-theme-ink/20')).not.toBeNull()
   })
 
@@ -273,7 +276,7 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     expect(dividerClass).not.toBeNull()
   })
 
-  it('D-10: the "closed" state is the trigger alone — the dropdown panel\'s entire markup (including both compat and structural roles) is gated behind `{open && (`, so none of CollaboratorPicker\'s converted roles render when closed', () => {
+  it('D-10: the "closed" state is the trigger alone — the dropdown panel\'s entire markup (including both accent and structural roles) is gated behind `{open && (`, so none of CollaboratorPicker\'s converted roles render when closed', () => {
     const openGateIdx = pickerSrc.indexOf('{open && (')
     const triggerIdx = pickerSrc.indexOf('<button')
     expect(openGateIdx).toBeGreaterThan(0)
@@ -335,7 +338,12 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     }
   })
 
-  it('no file under components/ or app/ references either artist palette policy class beyond the two Plan 02 applied (the shared-component conversions in this plan never add a third wrapper)', () => {
+  it('no file under components/ or app/ references either artist palette policy class beyond the named, current closed set (the shared-component conversions in this plan never add an extra wrapper)', () => {
+    // 42.3-02a legitimately extends this closed list beyond the original
+    // two Plan 02 sites: five more routes now carry `.fnart-canon` (six
+    // marked boundaries — `split-sheets/[id]` carries two, one per
+    // mutually exclusive rendered branch, in one file). The list below is
+    // the full, current, closed set.
     const tracked = safeGit([
       'ls-files',
       '--',
@@ -353,16 +361,61 @@ describe('Task 3 — the four shared components, converted with no prop and no c
     expect(appliers.sort()).toEqual([
       'app/(artist)/layout.tsx',
       "app/(artist)/vault/works/[workId]/page.tsx",
+      'app/(artist)/collaborators/page.tsx',
+      'app/(artist)/split-sheets/new/page.tsx',
+      "app/(artist)/split-sheets/[id]/page.tsx",
+      'app/(artist)/vault/[projectId]/metadata/page.tsx',
+      'app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx',
     ].sort())
   })
 })
 
 describe('Closure accounting (42.2-03): 54 = 45 structural + 3 direct + 6 compat, all converted, none BLOCKED', () => {
-  it('the inventory module records exactly 6 compat + 3 direct = 9, matching the 54-usage closure set\'s O-1 fan-out', async () => {
-    const { ARTIST_COMPAT_INVENTORY, ARTIST_DIRECT_CONVERSIONS } = await import('../lib/tailwind-guard/artist-compat-inventory')
-    expect(ARTIST_COMPAT_INVENTORY.length).toBe(6)
-    expect(ARTIST_DIRECT_CONVERSIONS.length).toBe(3)
-    expect(ARTIST_COMPAT_INVENTORY.length + ARTIST_DIRECT_CONVERSIONS.length).toBe(9)
+  // REKEYED 2026-12-19 (42.3-04b, C-5, ledger Amendment 4). This test used
+  // to dynamically import `lib/tailwind-guard/artist-compat-inventory` and
+  // read `ARTIST_COMPAT_INVENTORY.length` / `ARTIST_DIRECT_CONVERSIONS.
+  // length`. 04b deleted that module. The accounting is re-keyed to BOTH
+  // named populations, never to a bare literal 3 with no source behind it:
+  //   - the SIX former bridging sites: `compat-retirement.ts`'s exact
+  //     `FORMER_SITES` manifest (its own tuple-set identity asserted in
+  //     `__tests__/compat-retirement.test.ts`);
+  //   - the THREE direct sites, each read out of REAL source below by the
+  //     exact class it carries at the exact file the inventory named.
+  // They must still close as 6 + 3 = 9 against O-1's fan-out.
+  it('the 6 former bridging sites and the 3 direct sites close exactly as 9, both populations named and the three direct ones read from real source', async () => {
+    const { FORMER_SITES } = await import('../lib/tailwind-guard/compat-retirement')
+    expect(FORMER_SITES).toHaveLength(6)
+
+    // The three direct conversions, by file and by the literal class each
+    // one carries today. Every entry is checked against the file's real
+    // source, so this population cannot drift into a hand-maintained count.
+    const DIRECT_SITES = [
+      {
+        name: "the Writer's Room route's direct doing usage",
+        file: 'app/(artist)/vault/works/[workId]/page.tsx',
+        class: 'text-theme-doing',
+      },
+      {
+        name: "MicroReactionBar's direct people BORDER usage",
+        file: 'components/catalogue/MicroReactionBar.tsx',
+        class: 'border-theme-people/70',
+      },
+      {
+        name: "MicroReactionBar's direct people BACKGROUND usage",
+        file: 'components/catalogue/MicroReactionBar.tsx',
+        class: 'bg-theme-people/15',
+      },
+    ] as const
+
+    const missing: string[] = []
+    for (const site of DIRECT_SITES) {
+      const source = readFileSync(path.join(ROOT, site.file), 'utf8')
+      if (!source.includes(site.class)) missing.push(`${site.name}: ${site.file} no longer carries ${site.class}`)
+    }
+    expect(missing).toEqual([])
+    expect(DIRECT_SITES).toHaveLength(3)
+
+    expect(FORMER_SITES.length + DIRECT_SITES.length).toBe(9)
   })
 
   it('the usage inventory document exists and records all 54 rows with zero remaining BLOCKED markers', () => {

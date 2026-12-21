@@ -232,10 +232,10 @@ export default async function SplitSheetDetailPage({
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="fnart-canon mx-auto max-w-3xl px-6 py-10">
       <header className="mb-8 border-b border-white/10 pb-6">
-        <p className="mb-1 text-[11px] font-bold uppercase tracking-[.18em] text-lavdim">
-          <Link href="/split-sheets" className="text-lav underline-offset-2 hover:underline">
+        <p className="mb-1 text-[11px] font-bold uppercase tracking-[.18em] text-theme-ink-3">
+          <Link href="/split-sheets" className="text-theme-ink-2 underline-offset-2 hover:underline">
             Split Sheets
           </Link>{' '}
           / {sheet.song_name}
@@ -274,10 +274,10 @@ function ReadOnlyPartySummary({
   viewerUserId: string
 }) {
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="fnart-canon mx-auto max-w-3xl px-6 py-10">
       <header className="mb-8 border-b border-white/10 pb-6">
-        <p className="mb-1 text-[11px] font-bold uppercase tracking-[.18em] text-lavdim">
-          <Link href="/split-sheets" className="text-lav underline-offset-2 hover:underline">
+        <p className="mb-1 text-[11px] font-bold uppercase tracking-[.18em] text-theme-ink-3">
+          <Link href="/split-sheets" className="text-theme-ink-2 underline-offset-2 hover:underline">
             Split Sheets
           </Link>{' '}
           / {songName}
@@ -295,7 +295,7 @@ function ReadOnlyPartySummary({
             <div>
               <span className="font-medium text-white">{p.name}</span>
               {p.user_id === viewerUserId && (
-                <span className="ml-2 text-xs text-brandindigo">(you)</span>
+                <span className="ml-2 text-xs text-theme-people">(you)</span>
               )}
             </div>
             <span className="font-semibold text-white/70">{p.split_percentage}%</span>

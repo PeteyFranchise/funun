@@ -104,7 +104,7 @@ export default async function CollaboratorsPage({ searchParams }: PageProps) {
         title="Collaborators"
         subtitle="Your roster — add once, auto-fill everywhere."
       />
-      <div className="px-9 py-8">
+      <div className="fnart-canon px-9 py-8">
         <CollaboratorRoster
           collaborators={collaborators}
           credits={credits}

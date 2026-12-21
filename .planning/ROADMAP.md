@@ -3234,7 +3234,7 @@ activatable**. Phase 42's light mode (42-28) is deferred behind it.
 
 The app-wide carry of d9's warm dark palette, which Phase 42 applied to the Writer's Room only.
 Palette decisions already locked and **not reopened here**: warn amber `#fbbf24`; earnings teal
-`#2dd4bf` for **figures, never chips**; gradients retired; `money`/`money2` retired; SOLID amber is a
+`#2dd4bf` for **figures, never chips**; gradients retired; `money`/`money2` retired **from the Writer's Room surface only — CORRECTED 2026-12-18, they are NOT repository-wide retired and three live consumers sit in `components/split-sheets/StagedFlagPanel.tsx`; do not describe them as retired until a repository census proves zero consumers**; SOLID amber is a
 condition the song found, DASHED amber is a mode you turned on.
 
 **When light mode eventually returns, use d9's own light pair** — doing `#ff5a36`, people `#3b6cff`.
@@ -3452,6 +3452,100 @@ concurrent edit to `MetadataStudio.tsx`** while CodeQL remediation holds it.
 After the CodeQL work lands: merge it before executing any plan that reads the
 MetadataStudio import graph, re-run the caller and reachability enumeration, and confirm
 it did not change `CollaboratorPicker` ownership or add a shared edge.
+
+---
+
+### Phase 42.3: The rights and identity cluster — and the compatibility seam retired
+
+**Created 2026-12-18.** The first artist dark **route cluster**. Its boundary was derived
+from the import graph, per the scope ruling's instruction not to fix cluster numbers or
+boundaries until that graph exists
+(`.planning/reviews/CODEX-RESPONSE-261211-phase-42.2-scope.md`).
+
+**Goal:** Port five routes that move together because they share components, and in doing
+so **retire 42.2's `artist-compat-*` seam entirely** — turning a temporary migration
+adapter into deleted code rather than letting it ossify.
+
+**The routes:** `collaborators` · `split-sheets/[id]` · `split-sheets/new` ·
+`vault/[projectId]/metadata` · `vault/[projectId]/metadata/identifiers`.
+
+**Measured 2026-12-18** (union of the five transitive import graphs, comments stripped,
+eleven-key vocabulary, enumerated with `git ls-files`): **53 reachable modules · 14 files
+carrying legacy keys · 116 usages.** For comparison the room's closed surface was 100
+modules / 9 files / 54 usages — so this cluster is **denser, not broader**.
+
+#### Why this cluster, and why not the heaviest one
+
+**The artist surface is barely coupled.** Of roughly 150 components reachable from artist
+routes, **133 serve exactly one route**. Only **nine** are both shared and legacy-carrying,
+and eight of those are shared by just two routes. So clusters can be drawn almost freely —
+except where a shared component forces two routes to move together, which is the only
+constraint the graph actually imposes.
+
+**This is the one cluster that retires the compatibility seam.**
+`CollaboratorIdentityLabel` spans five routes and `CollaboratorForm` three; the Writer's
+Room is ported and the rest are not, which is exactly why D-14's adapter exists. Its
+retirement condition is that **every reachable caller becomes canonical**, and these five
+routes are precisely that set.
+
+**The owner chose this over the heaviest routes** (`contracts` alone carries 142 usages),
+on the reasoning that an adapter left in place is an adapter that becomes permanent.
+`contracts` shares almost nothing and can be its own cluster at any time.
+
+It also absorbs three two-route pairs cleanly — `PartyPicker`/`SplitSheetBuilder`,
+`IdentifierGuide`, `CollaboratorPicker` — so under **D-14 rule 2** (*"a component shared
+exclusively by already-ported surfaces also converts directly"*) those need **no adapter at
+all**.
+
+#### What this phase inherits rather than invents
+
+`42.2-SURFACE-HANDOFF-TEMPLATE.md` is the contract. The closure gate, the two predicates,
+the five mutation proofs, the portal inventory, the two-enumeration rule and the
+floor-revision procedure all already exist in `lib/tailwind-guard/surface-closure.ts`.
+**This phase supplies a new surface, not a new mechanism.**
+
+The **second predicate still binds**: every reachable compatibility consumer must resolve
+to its declared canonical target. It stops binding only when the last compat consumer is
+gone, which is this phase's own closing act.
+
+#### The retirement, which is the deliverable
+
+When every reachable artist caller of the named components is canonical:
+`artist-compat-doing` → `theme-doing` · `artist-compat-people` → `theme-people` · **delete
+both channels and both Tailwind keys** · require the compatibility inventory count to reach
+**zero**. The retirement predicate added in 42.2's gap-closure pass
+(`compatSeamStillNeeded`, asserting a named component has callers on **both** sides) is
+what proves the condition is genuinely met rather than that an array was emptied.
+
+#### Scope fences
+
+Not the artist shell · **not `Topbar`** (15 routes, outside every cluster until the shell
+is deliberately ported) · not admin, which separately owns the global legacy-definition
+deletion
+(`.planning/todos/pending/2026-12-11-admin-legacy-key-migration.md`) · **never repoint the
+root legacy variables** · **no legacy definition deletion** — that remains the future
+platform gate's, after admin · no artist light, which follows final artist-dark closure ·
+**no typeface, the owner's deferred design choice.**
+
+**Plans:** 7 plans
+
+Plans:
+- [ ] 42.3-01-PLAN.md — Wave 0: confirm #252 landed (`73cf6764`), rebase, and commit a measured post-#252 census whose coordinates are proven to resolve
+- [ ] 42.3-02a-PLAN.md — C-2 wave 1A: amend the closure gate (surface id, multi-boundary, `node:` builtins) and apply all six route markers
+- [ ] 42.3-02b-PLAN.md — C-2 wave 1B: the two owner classifications, then 94 conversions across the collaborators and split-sheets sides
+- [ ] 42.3-03-PLAN.md — C-2 wave 2: `metadata` and `identifiers`, 17 usages, against the landed `MetadataStudio.tsx`
+- [ ] 42.3-04a-PLAN.md — C-2 wave 3A: the six direct replacements, the positive manifest, and the owner-approved retirement ledger
+- [ ] 42.3-04b-PLAN.md — C-2 wave 3B: delete the compatibility mechanism and assemble the positive certificate
+- [ ] 42.3-05-PLAN.md — C-2 wave 4: the single five-route union closure claim, seven mutation proofs, and 42.3's own visual review
+  - **Tasks 1-3 landed 2026-12-19** (`f3aa00d9`, `c5bf84fb`, `b7c57dbd`): the union closure
+    claim over 52 modules, all seven mutation proofs plus the branch pair, and
+    `42.3-CLOSURE-REPORT.md` with §6 PENDING. **Task 4 — the owner's eighteen-item
+    authenticated visual review — is OUTSTANDING, so Phase 42.3 is NOT complete and the
+    visual gate is NOT green.** 42.2's own eleven-item review is also undischarged.
+
+Frontmatter waves run 0 to 6 because the phase is strictly sequential; 02a/02b and 04a/04b
+are C-2's waves 1 and 3 split across two plan files each, which C-2 permits (it forbids
+splitting the five ROUTES into separate closure claims, not splitting a wave's plan file).
 
 ---
 
