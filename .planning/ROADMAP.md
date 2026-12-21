@@ -3517,14 +3517,148 @@ rendered outside the claimed boundary.
 
 | phase | scope | ceiling |
 |---|---|---|
-| **42.4** | zero-legacy route disposition canary — ten routes in three policy classes | 0 usages |
+| **42.4** | **artist route policy, canonical-paint predicate and ownership partition** — converts NOTHING, applies NO markers (amended 2026-12-21, see below) | 0 usages |
 | **42.5** | vault foundation and project setup — `vault`, `dashboard`, `vault/new/song`, `vault/[projectId]`, `vault/[projectId]/documents` | 196 / 18 |
 | **42.6** | vault playback, readiness and delivery — `vault/producer-inbox`, `vault/[projectId]/play`, `.../readiness`, `.../pitch`, `tools/pitchplug`, `sync-library` | 236 / 14 |
 | **42.7** | contracts, rights and earnings — `contracts`, `coach`, `earnings`, `split-sheets/[id]/attach` | 250 / 10 |
 | **42.8** | network, ideas and opportunities — `messages`, `ideas`, `ideas/join/[token]`, `antenna`, `antenna/[opportunityId]`, `opportunities{,/new,/[opportunityId]}`, `green-room` | 159 / 25 |
 | **42.9** | launch, benchmarks and curation — `launchpad/[projectId]`, `launchpad`, `benchmarks`, `curators` | 152 / 14 |
-| **42.10** | artist settings — `settings`, `settings/profile`, `.../master-claims`, `.../rights-proposals`, `.../permissions`, **plus `settings/layout.tsx`'s `SettingsTabs.tsx`** | 94 / 10 |
+| **42.10** | artist settings — **six** routes: `settings`, `settings/profile`, `.../master-claims`, `.../rights-proposals`, `.../permissions`, **`.../payouts`**, plus `settings/layout.tsx`'s `SettingsTabs.tsx` | 94 / 10 |
 | **42.11** | artist shell closure — `app/(artist)/layout.tsx`, `Topbar.tsx`, and the nav/notification/auth components the layout reaches | 105 / 12 |
+
+#### AMENDMENT 2026-12-21 — 42.4 converts nothing, and the programme gains a second predicate
+
+Ruled by `.planning/reviews/CODEX-PROMPT-261221-phase-42.4-discuss.md` after 42.4's discuss
+scouting found a hole in the phase as first framed. **Where this amendment and the table above
+disagree, the amendment wins.**
+
+**The hole.** All seven of 42.4's "canonical-dark candidates" reference **zero** `theme-*` and
+**zero** `d9*` utilities, and the ground they sit on is painted by
+`app/(artist)/layout.tsx:139` — `fnart-legacy ... bg-ink text-white`, a LEGACY key in **42.11's**
+scope. The two policies differ only in the custom properties they declare, so a surface
+consuming none of them renders byte-identically under either. Marking those seven `.fnart-canon`
+would change nothing observable, and the V1 gate would go green **on arrival**, for reasons
+unrelated to any work the phase did. That is the structurally-green shape this repository has
+shipped four times. **A marker on a surface with no canonical-variable consumers is a valid
+declaration of future scope; it is not evidence of a port.**
+
+**42.4 is therefore classification, predicate and partition only.** No palette conversion, no
+markers. Its deliverables: a total 49-route manifest; AST-backed drift guards; the V1/V2
+predicate split; a real noncanonical-paint census; every rendered route assigned to exactly one
+batch; the nested-layout precedent; a real portal inventory; and amendments scoping 42.2's and
+42.3's existing claims. It earns phase status by installing discriminating controls, and it must
+prove that with mutations: removing a manifest row, adding an unlisted `page.tsx`, giving a
+redirect JSX, changing a redirect target, adding a token to the print island, or double-assigning
+a route must each FAIL.
+
+**The seven candidates move to the batch that owns their neighbours** — `deals` → 42.7;
+`settings/payouts` → 42.10; `sync-library/agreement` → 42.6; `vault/[projectId]/rights`,
+`vault/new`, `metadata/cwr`, `metadata/registrations` → 42.5. Their markers land with their real
+paint conversion.
+
+##### V1 and V2 — two predicates, and why the eleven keys do not simply grow
+
+The whole programme is organised around an eleven-key vocabulary covering **1,192** usages. A
+survey of the same union for `white` and white-alpha found **2,285 across 163 files** —
+`MetadataStudio.tsx` alone carries 234 — plus **70** raw indigo-family utilities. None is in the
+eleven keys, no gate sees them, no phase owned them.
+
+`LEGACY_VOCABULARY` is **not** expanded: it has a stable historical meaning, and growing it would
+silently change what every earlier report and baseline claims to have measured. Instead:
+
+- **V1 — legacy-key closure.** "Does this boundary contain any of the eleven named legacy
+  utilities?" This is what 42.2 and 42.3 proved.
+- **V2 — canonical-paint closure.** "Does this boundary contain any UNCLASSIFIED paint outside
+  the canonical semantic contract?" Two conjuncts: V1 empty, AND every other paint consumer is
+  canonical semantic paint, a named reasoned exception, or a violation. V2 requires zero
+  **unclassified** paint, not zero literal colour.
+
+V2's scanner covers all raw families (white/black/neutral/gray/zinc/slate, indigo/violet/purple/
+fuchsia, blue/cyan/sky, red/rose/orange, amber/yellow, emerald/green), arbitrary hex/rgb/hsl,
+inline `style` colour values, reachable CSS-module and stylesheet paint, raw canonical variable
+consumers, and gradient stops, rings, outlines, fills, strokes and placeholders. Exceptions are
+per-site and categorised (fixed inverse white on a branded gradient, black media scrim,
+content-independent media control, fixed-light print document, mandated brand colour), each with
+file, coordinate, category, reason, owning surface and category-relevant proof. **A blanket
+`text-white` allowlist is not acceptable.** Raw indigo gets per-site semantic judgment, never a
+global `indigo-* → one role` equation.
+
+**42.2 and 42.3 stay TRUE — as V1 claims.** They are not rewritten as false and they do not
+satisfy V2. 42.2 is complete for V1; 42.3 is complete for V1 subject to its pending visual gate;
+**neither has claimed V2.** 42.3's open PR gets a scope clarification before merge, not a
+2,000-utility cleanup. Whether the V2 backfill for those two surfaces is its own phase or is
+assigned to later domain batches is **deliberately undecided** until the real V2 census shows its
+size and coupling — `MetadataStudio.tsx` alone suggests it may be too large to hide inside a batch.
+
+**The 196 / 236 / 250 / 159 / 152 / 94 ceilings remain valid V1 measurements and are no longer
+estimates of total canonical-paint work. No phase after 42.4 may be called "canonical-paint
+closed" on V1 alone, and 42.5 planning may not claim final canonical closure until 42.4's V2
+census has repartitioned the enlarged work.**
+
+##### The settings nested layout — one runtime boundary, many declared slot roots
+
+The marker goes on `app/(artist)/settings/layout.tsx`, which owns the visible heading, container
+and tabs for all settings descendants; per-page markers would leave shared chrome outside the
+claimed policy. But **one runtime boundary is not one static import root** — `{children}` is
+injected by Next.js and never statically imported. The gate needs a declared layout-surface
+shape: the marked layout subtree as chrome root, every rendered descendant `page.tsx` as a
+declared child root, the closure claim as the UNION of both, and a partition assertion that every
+tracked descendant page belongs to the surface exactly once. Adding a future settings page must
+FAIL that partition until it gets an ownership row. **Do not scatter redundant `.fnart-canon`
+markers across settings pages to accommodate the current walker — extend the gate to model the
+real framework relationship.**
+
+##### Portals — inventory now, but measure them properly
+
+A real portal can detach a component from the boundary that supposedly closed it, so the portal
+inventory is a per-phase conjunct including 42.11 — never deferred. But `position: fixed` stays a
+DOM descendant and inherits variables normally; only `createPortal()` or a real Portal component
+escapes. **A string survey combining the two is not evidence of escape, and mine was exactly
+that.** Verified 2026-12-21: `git grep "createPortal\|<Portal\|from 'react-dom'"` over `app`,
+`components` and `lib`, excluding the gate implementation, returns **zero**. No 42.4 route has a
+portal exception to make. Re-run through the AST portal finder after #255 merges.
+
+##### The route-surface manifest and its drift guards
+
+A NEW artifact — `.planning/baselines/artist-route-surface-policy.json`. Not
+`route-policy.json`, which records computed token-policy values and answers a different question.
+Each row: route entry module · classification (`rendered` / `redirect` / `fixed-theme-island`) ·
+owning phase · runtime boundary owner (page / nested layout / root layout / none) · required
+predicate version · redirect target where applicable · fixed-theme policy id where applicable.
+A test enumerates tracked `app/(artist)/**/page.tsx` and demands exact set equality: no missing
+route, no stale row, no duplicate, exactly one classification, exactly one owner.
+
+**Redirect drift guard** for `network` and `split-sheets`, asserted through the AST and import
+graph: no JSX · a `redirect` binding imported from `next/navigation` · invoked with the exact
+literal target in the manifest · no reachable local rendered component population · module
+closure still exactly the route module. If either later grows a rendered body, the classification
+fails immediately. **`deals` is the reason this must be AST-backed: it imports `redirect` for its
+auth guard and renders a 125-line server component. Importing `redirect` proves nothing.**
+
+**Fixed-light print island** — `vault/[projectId]/metadata/onesheet`, declared with a stable
+identifier such as `data-surface-policy="fixed-light-print"`, exactly once. Its guard proves: no
+eleven-key legacy utilities · no `theme-*` · no `d9*` · no raw canonical variable consumers · no
+`.fnart-legacy`/`.fnart-canon` marker inside the island · every colour family used belongs to its
+explicit print palette · no unclassified family appears · print contrast passes. It must PERMIT
+the declared print palette rather than assert absence of white: verified 2026-12-21, the page
+carries `bg-white` and `text-white`, and for a print surface white paper is the correct paint. My
+survey's "zero white-alpha" was true of the alpha family only and implied more than it measured.
+
+##### What must be re-measured before 42.4's planning freezes
+
+**This is a hard dependency, not a checklist.** 42.4's census needs #255's exported
+`blankCommentsPreservingPositions` and canonical walker — and **the private function must not be
+copied**, since that second copy is what produced the 65% undercount. So: integrate the main
+carrying #255 first, then recompute the V1 union across EVERY framework-injected layer (root
+artist layout, nested settings layout, templates, loading/error/not-found/default, parallel and
+intercepted routes); confirm 103 files / 1,192 usages and 42.10 at 94/10; produce a parser-backed
+V2 census — **2,285 / 163 / 70 stay SURVEY figures and must not become baselines** until comments,
+dynamic class expressions and coordinates are handled; census all paint families, arbitrary
+values, inline styles and reachable CSS; recheck "zero `theme-*`/`d9*`/raw-variable consumers"
+over each candidate's COMPLETE closure rather than its page module; run the real AST portal
+inventory; enumerate every nested layout and which descendants it wraps — settings already proved
+the root artist layout was not the complete framework population; and recompute 42.2's and 42.3's
+V2 gaps.
 
 #### Forced groupings — facts about today's import graph, not permanent architecture
 
