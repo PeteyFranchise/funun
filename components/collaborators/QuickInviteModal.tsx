@@ -33,7 +33,7 @@ type QuickInviteResponse = {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-hairstrong bg-card2 px-3 py-2 text-[14px] text-white placeholder:text-lavdim/60 transition focus:border-brandindigo focus:outline-none'
+  'w-full rounded-lg border border-theme-border-2 bg-theme-panel-2 px-3 py-2 text-[14px] text-white placeholder:text-theme-ink-3/60 transition focus:border-theme-doing focus:outline-none'
 
 export function QuickInviteModal({ onClose, onInvited }: Props) {
   const [state, setState] = useState<ModalState>('form')
@@ -135,7 +135,7 @@ export function QuickInviteModal({ onClose, onInvited }: Props) {
         aria-modal="true"
         aria-labelledby="quick-invite-title"
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-[420px] rounded-2xl border border-hair bg-card p-6 shadow-cta"
+        className="w-full max-w-[420px] rounded-2xl border border-theme-border bg-theme-panel p-6 shadow-cta"
       >
         <h2 id="quick-invite-title" className="text-[18px] font-extrabold text-white">
           Invite collaborator
@@ -144,16 +144,16 @@ export function QuickInviteModal({ onClose, onInvited }: Props) {
         {state === 'done' ? (
           <div className="mt-4 space-y-4">
             {alreadyMember ? (
-              <p className="rounded-lg border border-brandindigo/30 bg-brandindigo/10 p-3 text-[13.5px] text-lav">
+              <p className="rounded-lg border border-theme-people/30 bg-theme-people/10 p-3 text-[13.5px] text-theme-ink-2">
                 <span className="font-semibold text-white">{firstName}</span> is already a Funūn
                 member and is already in your collaborator roster. No signup invite was sent.
               </p>
             ) : emailSent ? (
-              <p className="rounded-lg border border-hair bg-card2 p-3 text-[13.5px] text-lav">
+              <p className="rounded-lg border border-theme-border bg-theme-panel-2 p-3 text-[13.5px] text-theme-ink-2">
                 The invite was emailed to <span className="font-semibold text-white">{email}</span>.
               </p>
             ) : (
-              <p className="rounded-lg border border-hair bg-card2 p-3 text-[13.5px] text-lav">
+              <p className="rounded-lg border border-theme-border bg-theme-panel-2 p-3 text-[13.5px] text-theme-ink-2">
                 Funūn couldn&apos;t deliver the invite email right now. Send this link to{' '}
                 <span className="font-semibold text-white">{firstName}</span> yourself — the invite
                 still works.
@@ -163,7 +163,7 @@ export function QuickInviteModal({ onClose, onInvited }: Props) {
             {!alreadyMember && (
               <>
                 <div>
-                  <label htmlFor="quick-invite-link" className="mb-1.5 block text-[12px] font-semibold text-lavdim">
+                  <label htmlFor="quick-invite-link" className="mb-1.5 block text-[12px] font-semibold text-theme-ink-3">
                     Invite link
                   </label>
                   <input
@@ -199,11 +199,11 @@ export function QuickInviteModal({ onClose, onInvited }: Props) {
               </>
             )}
 
-            <div className="border-t border-hair pt-3">
+            <div className="border-t border-theme-border pt-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-hairstrong px-4 py-2 text-sm font-semibold text-lav hover:text-white"
+                className="rounded-lg border border-theme-border-2 px-4 py-2 text-sm font-semibold text-theme-ink-2 hover:text-white"
               >
                 Done
               </button>
@@ -211,7 +211,7 @@ export function QuickInviteModal({ onClose, onInvited }: Props) {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            <p className="text-[12.5px] text-lavdim">
+            <p className="text-[12.5px] text-theme-ink-3">
               They&apos;ll fill in their own legal name, IPI, and PRO when they claim their profile —
               this row is intentionally partial.
             </p>
@@ -223,7 +223,7 @@ export function QuickInviteModal({ onClose, onInvited }: Props) {
             )}
 
             <div>
-              <label htmlFor="quick-invite-first-name" className="mb-1.5 block text-[12px] font-semibold text-lavdim">
+              <label htmlFor="quick-invite-first-name" className="mb-1.5 block text-[12px] font-semibold text-theme-ink-3">
                 First name
               </label>
               <input
@@ -239,7 +239,7 @@ export function QuickInviteModal({ onClose, onInvited }: Props) {
             </div>
 
             <div>
-              <label htmlFor="quick-invite-email" className="mb-1.5 block text-[12px] font-semibold text-lavdim">
+              <label htmlFor="quick-invite-email" className="mb-1.5 block text-[12px] font-semibold text-theme-ink-3">
                 Email
               </label>
               <input

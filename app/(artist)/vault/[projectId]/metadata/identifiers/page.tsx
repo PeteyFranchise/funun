@@ -131,14 +131,14 @@ export default async function IdentifiersPage({
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10">
+    <div className="fnart-canon mx-auto max-w-4xl px-6 py-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Link href={`/vault/${projectId}/metadata`} className="text-sm text-white/50 transition hover:text-white">
           ← {project.title}
         </Link>
         <a
           href="/api/metadata/code-sheet"
-          className="inline-flex items-center gap-2 rounded-[9px] border border-hair bg-card px-3 py-2 text-[13px] font-semibold text-lav transition hover:text-white"
+          className="inline-flex items-center gap-2 rounded-[9px] border border-theme-border bg-theme-panel px-3 py-2 text-[13px] font-semibold text-theme-ink-2 transition hover:text-white"
           title="Downloads every track's identifiers across your WHOLE catalog, not just this release"
         >
           <svg viewBox="0 0 24 24" className="h-[15px] w-[15px]" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">

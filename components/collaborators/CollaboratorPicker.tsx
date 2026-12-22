@@ -255,7 +255,7 @@ export function CollaboratorPicker({ onSelect, excludeIds = [] }: Props) {
                 <button
                   type="button"
                   onClick={() => setAddingNew(true)}
-                  className="w-full px-4 py-2 text-left text-sm font-medium text-artist-compat-doing hover:bg-white/5"
+                  className="w-full px-4 py-2 text-left text-sm font-medium text-theme-doing hover:bg-white/5"
                 >
                   Add new collaborator
                 </button>

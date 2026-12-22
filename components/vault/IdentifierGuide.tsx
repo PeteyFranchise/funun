@@ -44,7 +44,7 @@ export function IdentifierInfoButton({ id }: { id: string }) {
         <>
           {/* Click-away layer */}
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-6 z-20 w-72 rounded-xl border border-hair bg-card p-3 text-xs shadow-xl">
+          <div className="absolute left-0 top-6 z-20 w-72 rounded-xl border border-theme-border bg-theme-panel p-3 text-xs shadow-xl">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-semibold text-white">{entry.label}</p>

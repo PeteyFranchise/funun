@@ -1,0 +1,546 @@
+{
+  "generatedAt": "2026-12-18",
+  "searchSpace": {
+    "enumeration": "git ls-files (trackedFiles) — never readdirSync, so .claude/worktrees/ cannot enter this census",
+    "routeEntryModules": [
+      "app/(artist)/collaborators/page.tsx",
+      "app/(artist)/split-sheets/new/page.tsx",
+      "app/(artist)/split-sheets/[id]/page.tsx",
+      "app/(artist)/vault/[projectId]/metadata/page.tsx",
+      "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx"
+    ],
+    "alreadyPortedEntryModule": "app/(artist)/vault/works/[workId]/page.tsx",
+    "uiEntryPattern": "\\/(page|layout|template|error|loading|not-found|default)\\.tsx$",
+    "uiEntryCount": 161,
+    "legacyVocabulary": [
+      "brandfuchsia",
+      "brandindigo",
+      "card2",
+      "card",
+      "hairstrong",
+      "hair",
+      "ink",
+      "lavdim",
+      "lav",
+      "money2",
+      "money"
+    ]
+  },
+  "unionReachableModules": [
+    "app/(artist)/collaborators/page.tsx",
+    "app/(artist)/split-sheets/[id]/page.tsx",
+    "app/(artist)/split-sheets/new/page.tsx",
+    "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx",
+    "app/(artist)/vault/[projectId]/metadata/page.tsx",
+    "components/collaborators/CollaboratorCard.tsx",
+    "components/collaborators/CollaboratorForm.tsx",
+    "components/collaborators/CollaboratorIdentityLabel.tsx",
+    "components/collaborators/CollaboratorInvitePrompt.tsx",
+    "components/collaborators/CollaboratorPicker.tsx",
+    "components/collaborators/CollaboratorRoster.tsx",
+    "components/collaborators/QuickInviteModal.tsx",
+    "components/layout/Topbar.tsx",
+    "components/split-sheets/PartyPicker.tsx",
+    "components/split-sheets/SplitSheetBuilder.tsx",
+    "components/split-sheets/StagedFlagPanel.tsx",
+    "components/vault/IdentifierGuide.tsx",
+    "components/vault/MetadataStudio.tsx",
+    "lib/api/request.ts",
+    "lib/collaborators/auto-invite.ts",
+    "lib/collaborators/display-identity.ts",
+    "lib/collaborators/identity-hints.server.ts",
+    "lib/collaborators/index.ts",
+    "lib/green-room/discover.ts",
+    "lib/industry-roles.ts",
+    "lib/metadata/cwr.ts",
+    "lib/metadata/export.ts",
+    "lib/metadata/generate.ts",
+    "lib/metadata/identifier-guide.ts",
+    "lib/metadata/identifiers.ts",
+    "lib/metadata/schema.ts",
+    "lib/metadata/validate.ts",
+    "lib/profile/claim-prefill.ts",
+    "lib/profile/semantic-blank.ts",
+    "lib/split-sheets/agreement.ts",
+    "lib/split-sheets/approval.ts",
+    "lib/split-sheets/change-summary.ts",
+    "lib/split-sheets/identity-flags.ts",
+    "lib/split-sheets/identity-policy.ts",
+    "lib/split-sheets/lifecycle.ts",
+    "lib/split-sheets/reconciliation.ts",
+    "lib/split-sheets/redistribute.ts",
+    "lib/split-sheets/resolve-party-identities.server.ts",
+    "lib/supabase/server.ts",
+    "lib/trust-safety/contracts.ts",
+    "lib/vault/coverage.ts",
+    "lib/vault/demo-store.ts",
+    "lib/vault/demo.ts",
+    "lib/vault/hire-credits.ts",
+    "lib/vault/readiness-coverage.ts",
+    "lib/vault/readiness-tiers.ts",
+    "lib/vault/readiness.ts",
+    "types/index.ts"
+  ],
+  "legacyConsumers": [
+    {
+      "site": "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx:141",
+      "token": "hair"
+    },
+    {
+      "site": "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx:141",
+      "token": "card"
+    },
+    {
+      "site": "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx:141",
+      "token": "lav"
+    },
+    {
+      "site": "app/(artist)/vault/[projectId]/metadata/page.tsx:196",
+      "token": "hair"
+    },
+    {
+      "site": "app/(artist)/vault/[projectId]/metadata/page.tsx:196",
+      "token": "card"
+    },
+    {
+      "site": "app/(artist)/vault/[projectId]/metadata/page.tsx:196",
+      "token": "lav"
+    },
+    {
+      "site": "components/layout/Topbar.tsx:14",
+      "token": "hair"
+    },
+    {
+      "site": "components/layout/Topbar.tsx:17",
+      "token": "lavdim"
+    },
+    {
+      "site": "components/layout/Topbar.tsx:27",
+      "token": "hair"
+    },
+    {
+      "site": "components/layout/Topbar.tsx:27",
+      "token": "card"
+    },
+    {
+      "site": "components/layout/Topbar.tsx:27",
+      "token": "lavdim"
+    },
+    {
+      "site": "components/vault/IdentifierGuide.tsx:47",
+      "token": "hair"
+    },
+    {
+      "site": "components/vault/IdentifierGuide.tsx:47",
+      "token": "card"
+    },
+    {
+      "site": "components/vault/MetadataStudio.tsx:1165",
+      "token": "ink"
+    },
+    {
+      "site": "components/vault/MetadataStudio.tsx:1239",
+      "token": "lav"
+    },
+    {
+      "site": "components/vault/MetadataStudio.tsx:1239",
+      "token": "lav"
+    },
+    {
+      "site": "components/vault/MetadataStudio.tsx:1249",
+      "token": "lav"
+    },
+    {
+      "site": "components/vault/MetadataStudio.tsx:1249",
+      "token": "lav"
+    },
+    {
+      "site": "components/vault/MetadataStudio.tsx:1523",
+      "token": "ink"
+    },
+    {
+      "site": "components/vault/MetadataStudio.tsx:531",
+      "token": "card"
+    },
+    {
+      "site": "components/vault/MetadataStudio.tsx:955",
+      "token": "ink"
+    },
+    {
+      "site": "components/vault/MetadataStudio.tsx:967",
+      "token": "ink"
+    }
+  ],
+  "perFileAssignment": [
+    {
+      "file": "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx",
+      "usages": 3,
+      "assignment": "wave-2"
+    },
+    {
+      "file": "app/(artist)/vault/[projectId]/metadata/page.tsx",
+      "usages": 3,
+      "assignment": "wave-2"
+    },
+    {
+      "file": "components/layout/Topbar.tsx",
+      "usages": 5,
+      "assignment": "scope-fence"
+    },
+    {
+      "file": "components/vault/IdentifierGuide.tsx",
+      "usages": 2,
+      "assignment": "wave-2"
+    },
+    {
+      "file": "components/vault/MetadataStudio.tsx",
+      "usages": 9,
+      "assignment": "wave-2"
+    }
+  ],
+  "waveSums": {
+    "wave1": 0,
+    "wave2": 17,
+    "fenced": 5,
+    "total": 22
+  },
+  "compatComponentCallers": [
+    {
+      "component": "components/collaborators/CollaboratorPicker.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/vault/[projectId]/metadata/page.tsx",
+          "classification": "in-cluster"
+        },
+        {
+          "entry": "app/(artist)/vault/works/[workId]/page.tsx",
+          "classification": "already-ported"
+        }
+      ]
+    },
+    {
+      "component": "components/collaborators/CollaboratorForm.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/collaborators/page.tsx",
+          "classification": "in-cluster"
+        },
+        {
+          "entry": "app/(artist)/vault/[projectId]/metadata/page.tsx",
+          "classification": "in-cluster"
+        },
+        {
+          "entry": "app/(artist)/vault/works/[workId]/page.tsx",
+          "classification": "already-ported"
+        }
+      ]
+    },
+    {
+      "component": "components/collaborators/CollaboratorIdentityLabel.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/collaborators/page.tsx",
+          "classification": "in-cluster"
+        },
+        {
+          "entry": "app/(artist)/split-sheets/[id]/page.tsx",
+          "classification": "in-cluster"
+        },
+        {
+          "entry": "app/(artist)/split-sheets/new/page.tsx",
+          "classification": "in-cluster"
+        },
+        {
+          "entry": "app/(artist)/vault/[projectId]/metadata/page.tsx",
+          "classification": "in-cluster"
+        },
+        {
+          "entry": "app/(artist)/vault/works/[workId]/page.tsx",
+          "classification": "already-ported"
+        }
+      ]
+    }
+  ],
+  "sharedComponentCallers": [
+    {
+      "component": "components/collaborators/CollaboratorCard.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/collaborators/page.tsx",
+          "classification": "in-cluster"
+        }
+      ]
+    },
+    {
+      "component": "components/collaborators/CollaboratorInvitePrompt.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/collaborators/page.tsx",
+          "classification": "in-cluster"
+        }
+      ]
+    },
+    {
+      "component": "components/collaborators/CollaboratorRoster.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/collaborators/page.tsx",
+          "classification": "in-cluster"
+        }
+      ]
+    },
+    {
+      "component": "components/collaborators/QuickInviteModal.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/collaborators/page.tsx",
+          "classification": "in-cluster"
+        }
+      ]
+    },
+    {
+      "component": "components/split-sheets/PartyPicker.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/split-sheets/[id]/page.tsx",
+          "classification": "in-cluster"
+        },
+        {
+          "entry": "app/(artist)/split-sheets/new/page.tsx",
+          "classification": "in-cluster"
+        }
+      ]
+    },
+    {
+      "component": "components/split-sheets/SplitSheetBuilder.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/split-sheets/[id]/page.tsx",
+          "classification": "in-cluster"
+        },
+        {
+          "entry": "app/(artist)/split-sheets/new/page.tsx",
+          "classification": "in-cluster"
+        }
+      ]
+    },
+    {
+      "component": "components/split-sheets/StagedFlagPanel.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/split-sheets/[id]/page.tsx",
+          "classification": "in-cluster"
+        }
+      ]
+    },
+    {
+      "component": "components/vault/IdentifierGuide.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx",
+          "classification": "in-cluster"
+        },
+        {
+          "entry": "app/(artist)/vault/[projectId]/metadata/page.tsx",
+          "classification": "in-cluster"
+        }
+      ]
+    },
+    {
+      "component": "components/vault/MetadataStudio.tsx",
+      "callers": [
+        {
+          "entry": "app/(artist)/vault/[projectId]/metadata/page.tsx",
+          "classification": "in-cluster"
+        }
+      ]
+    }
+  ],
+  "unresolvedImportEdges": [],
+  "unknownCandidates": [],
+  "externalSpecifiers": [
+    {
+      "specifier": "@supabase/ssr",
+      "usedBy": [
+        "lib/supabase/server.ts"
+      ]
+    },
+    {
+      "specifier": "@supabase/supabase-js",
+      "usedBy": [
+        "lib/collaborators/identity-hints.server.ts",
+        "lib/green-room/discover.ts",
+        "lib/supabase/server.ts"
+      ]
+    },
+    {
+      "specifier": "next/headers",
+      "usedBy": [
+        "lib/supabase/server.ts"
+      ]
+    },
+    {
+      "specifier": "react",
+      "usedBy": [
+        "components/collaborators/CollaboratorCard.tsx",
+        "components/collaborators/CollaboratorForm.tsx",
+        "components/collaborators/CollaboratorInvitePrompt.tsx",
+        "components/collaborators/CollaboratorPicker.tsx",
+        "components/collaborators/CollaboratorRoster.tsx",
+        "components/collaborators/QuickInviteModal.tsx",
+        "components/split-sheets/PartyPicker.tsx",
+        "components/split-sheets/SplitSheetBuilder.tsx",
+        "components/split-sheets/StagedFlagPanel.tsx",
+        "components/vault/IdentifierGuide.tsx",
+        "components/vault/MetadataStudio.tsx"
+      ]
+    },
+    {
+      "specifier": "next/link",
+      "usedBy": [
+        "app/(artist)/split-sheets/[id]/page.tsx",
+        "app/(artist)/split-sheets/new/page.tsx",
+        "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx",
+        "app/(artist)/vault/[projectId]/metadata/page.tsx",
+        "components/collaborators/CollaboratorCard.tsx",
+        "components/collaborators/CollaboratorIdentityLabel.tsx",
+        "components/collaborators/CollaboratorRoster.tsx",
+        "components/split-sheets/SplitSheetBuilder.tsx",
+        "components/split-sheets/StagedFlagPanel.tsx",
+        "components/vault/MetadataStudio.tsx"
+      ]
+    },
+    {
+      "specifier": "next/navigation",
+      "usedBy": [
+        "app/(artist)/split-sheets/[id]/page.tsx",
+        "app/(artist)/split-sheets/new/page.tsx",
+        "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx",
+        "app/(artist)/vault/[projectId]/metadata/page.tsx",
+        "components/collaborators/CollaboratorForm.tsx",
+        "components/split-sheets/SplitSheetBuilder.tsx",
+        "components/split-sheets/StagedFlagPanel.tsx",
+        "components/vault/IdentifierGuide.tsx",
+        "components/vault/MetadataStudio.tsx"
+      ]
+    },
+    {
+      "specifier": "crypto",
+      "usedBy": [
+        "lib/split-sheets/approval.ts"
+      ]
+    },
+    {
+      "specifier": "node:crypto",
+      "usedBy": [
+        "lib/split-sheets/identity-policy.ts"
+      ]
+    },
+    {
+      "specifier": "fs",
+      "usedBy": [
+        "lib/vault/demo-store.ts"
+      ]
+    },
+    {
+      "specifier": "os",
+      "usedBy": [
+        "lib/vault/demo-store.ts"
+      ]
+    },
+    {
+      "specifier": "path",
+      "usedBy": [
+        "lib/vault/demo-store.ts"
+      ]
+    }
+  ],
+  "symmetricDifference": {
+    "preMeasurement": {
+      "date": "2026-12-18",
+      "modules": 53,
+      "files": 14,
+      "usages": 116,
+      "fileUsages": {
+        "app/(artist)/split-sheets/[id]/page.tsx": 5,
+        "app/(artist)/split-sheets/new/page.tsx": 2,
+        "components/collaborators/CollaboratorCard.tsx": 19,
+        "components/collaborators/CollaboratorInvitePrompt.tsx": 7,
+        "components/collaborators/CollaboratorRoster.tsx": 11,
+        "components/collaborators/QuickInviteModal.tsx": 22,
+        "components/split-sheets/PartyPicker.tsx": 8,
+        "components/split-sheets/SplitSheetBuilder.tsx": 12,
+        "components/split-sheets/StagedFlagPanel.tsx": 8,
+        "app/(artist)/vault/[projectId]/metadata/page.tsx": 3,
+        "app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx": 3,
+        "components/vault/IdentifierGuide.tsx": 2,
+        "components/vault/MetadataStudio.tsx": 9,
+        "components/layout/Topbar.tsx": 5
+      }
+    },
+    "postMeasurement": {
+      "modules": 53,
+      "files": 5,
+      "usages": 22
+    },
+    "addedFiles": [],
+    "removedFiles": [
+      "app/(artist)/split-sheets/[id]/page.tsx",
+      "app/(artist)/split-sheets/new/page.tsx",
+      "components/collaborators/CollaboratorCard.tsx",
+      "components/collaborators/CollaboratorInvitePrompt.tsx",
+      "components/collaborators/CollaboratorRoster.tsx",
+      "components/collaborators/QuickInviteModal.tsx",
+      "components/split-sheets/PartyPicker.tsx",
+      "components/split-sheets/SplitSheetBuilder.tsx",
+      "components/split-sheets/StagedFlagPanel.tsx"
+    ],
+    "usageDeltaByFile": {
+      "app/(artist)/split-sheets/[id]/page.tsx": {
+        "pre": 5,
+        "post": 0,
+        "delta": -5
+      },
+      "app/(artist)/split-sheets/new/page.tsx": {
+        "pre": 2,
+        "post": 0,
+        "delta": -2
+      },
+      "components/collaborators/CollaboratorCard.tsx": {
+        "pre": 19,
+        "post": 0,
+        "delta": -19
+      },
+      "components/collaborators/CollaboratorInvitePrompt.tsx": {
+        "pre": 7,
+        "post": 0,
+        "delta": -7
+      },
+      "components/collaborators/CollaboratorRoster.tsx": {
+        "pre": 11,
+        "post": 0,
+        "delta": -11
+      },
+      "components/collaborators/QuickInviteModal.tsx": {
+        "pre": 22,
+        "post": 0,
+        "delta": -22
+      },
+      "components/split-sheets/PartyPicker.tsx": {
+        "pre": 8,
+        "post": 0,
+        "delta": -8
+      },
+      "components/split-sheets/SplitSheetBuilder.tsx": {
+        "pre": 12,
+        "post": 0,
+        "delta": -12
+      },
+      "components/split-sheets/StagedFlagPanel.tsx": {
+        "pre": 8,
+        "post": 0,
+        "delta": -8
+      }
+    }
+  }
+}

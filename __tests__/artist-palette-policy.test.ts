@@ -95,16 +95,21 @@ describe('.fnart-legacy — D-6\'s eight roles, each derived from the imported t
     expect(m![1]).toBe(derived[role].rgb)
   })
 
-  it('declares both the channel and the whole-colour form for every D-6 role except border, PLUS the two D-14 compat channels (ten declarations: 8 D-6 channels + 2 compat channels, no bare accent channels)', () => {
+  it('declares both the channel and the whole-colour form for every D-6 role except border — EIGHT declarations exactly, the named post-retirement population, with no bare accent channels and no retired bridging channels', () => {
     const channelCount = (legacyBody.match(/--[a-z0-9-]+-rgb:/g) ?? []).length
     // 8 D-6 roles (ground, panel, panel-2, ink, ink-2, ink-3, border,
-    // border-2), plus 2 D-14 compat roles (artist-compat-doing,
-    // artist-compat-people). No bare accent channel: the earlier
-    // brandindigo mapping inverted O-1's direction (see artist-theme.ts's
-    // header) and was removed, so --doing-rgb/--people-rgb THEMSELVES
-    // fall through to :root under both policies — the compat channels are
-    // DIFFERENTLY NAMED properties, not a reintroduction of that defect.
-    expect(channelCount).toBe(10)
+    // border-2). RESTATED 2026-12-19 (42.3-04b, C-5): this count was TEN
+    // while D-14's two bridging channels were declared here. 04b deleted
+    // both; the correct post-retirement count is the exact eight named
+    // below, never loosened to "at least eight". No bare accent channel:
+    // the earlier brandindigo mapping inverted O-1's direction (see
+    // artist-theme.ts's header) and was removed, so --doing-rgb/
+    // --people-rgb THEMSELVES fall through to :root under both policies.
+    expect(channelCount).toBe(8)
+    const declaredChannels = (legacyBody.match(/--([a-z0-9-]+)-rgb:/g) ?? []).sort()
+    expect(declaredChannels).toEqual(
+      ['--ground-rgb:', '--panel-rgb:', '--panel-2-rgb:', '--ink-rgb:', '--ink-2-rgb:', '--ink-3-rgb:', '--border-rgb:', '--border-2-rgb:'].sort()
+    )
     for (const whole of ['ground', 'panel', 'panel-2', 'ink', 'ink-2', 'ink-3', 'border-2']) {
       expect(legacyBody).toMatch(new RegExp(`--${whole}:rgb\\(var\\(--${whole}-rgb\\)`))
     }
@@ -112,13 +117,8 @@ describe('.fnart-legacy — D-6\'s eight roles, each derived from the imported t
     // no BARE accent role is declared at all — not even the channel
     expect(legacyBody).not.toMatch(/--doing-rgb:/)
     expect(legacyBody).not.toMatch(/--people-rgb:/)
-    // the two D-14 compat channels ARE declared, as the literal historical
-    // brandindigo triplet — and neither gets a whole-colour form, because
-    // no raw var(--artist-compat-doing) consumer exists to need one.
-    expect(legacyBody).toMatch(/--artist-compat-doing-rgb:129 140 248;/)
-    expect(legacyBody).toMatch(/--artist-compat-people-rgb:129 140 248;/)
-    expect(legacyBody).not.toMatch(/--artist-compat-doing:rgb/)
-    expect(legacyBody).not.toMatch(/--artist-compat-people:rgb/)
+    // and the retired bridging channels are GONE, in either form
+    expect(legacyBody).not.toMatch(/artist-compat/)
   })
 
   it('must-fail partner: a deliberately altered legacy triplet is reported as NOT matching its cited source, naming the role and both values', () => {
@@ -174,20 +174,21 @@ describe('.fnart-canon — restores the canonical contract, parsed from app/glob
     expect(m![1]).not.toBe(canonicalChannelFromGlobals('ink-3-rgb'))
   })
 
-  it('declares both the channel and the whole-colour form for every role except border, PLUS the two D-14 compat channels as VAR REFERENCES to the real accent channels (same shape as legacy, ten declarations)', () => {
+  it('declares both the channel and the whole-colour form for every role except border — EIGHT declarations exactly on the canon side too, with the retired bridging channels absent in either form', () => {
     const channelCount = (canonBody.match(/--[a-z0-9-]+-rgb:/g) ?? []).length
-    expect(channelCount).toBe(10)
+    // RESTATED 2026-12-19 (42.3-04b, C-5): ten while D-14's two bridging
+    // channels were declared as var references here; eight now that both
+    // are deleted. Named exactly, not loosened.
+    expect(channelCount).toBe(8)
+    const declaredChannels = (canonBody.match(/--([a-z0-9-]+)-rgb:/g) ?? []).sort()
+    expect(declaredChannels).toEqual(
+      ['--ground-rgb:', '--panel-rgb:', '--panel-2-rgb:', '--ink-rgb:', '--ink-2-rgb:', '--ink-3-rgb:', '--border-rgb:', '--border-2-rgb:'].sort()
+    )
     for (const whole of ['ground', 'panel', 'panel-2', 'ink', 'ink-2', 'ink-3', 'border-2']) {
       expect(canonBody).toMatch(new RegExp(`--${whole}:rgb\\(var\\(--${whole}-rgb\\)`))
     }
     expect(canonBody).not.toMatch(/--border:rgb/)
-    // .fnart-canon's compat channels are VAR REFERENCES to the real
-    // canonical accent channels, not copied literals — so they track
-    // --doing-rgb/--people-rgb rather than forking from them.
-    expect(canonBody).toMatch(/--artist-compat-doing-rgb:var\(--doing-rgb\);/)
-    expect(canonBody).toMatch(/--artist-compat-people-rgb:var\(--people-rgb\);/)
-    expect(canonBody).not.toMatch(/--artist-compat-doing:rgb/)
-    expect(canonBody).not.toMatch(/--artist-compat-people:rgb/)
+    expect(canonBody).not.toMatch(/artist-compat/)
   })
 })
 
@@ -287,17 +288,27 @@ describe('42.2-02 (Wave 1) applied both wrapper classes at exactly two named sit
     return offenders
   }
 
-  it('exactly the two 42.2-02 application sites mention either wrapper class — no other tracked file under app/ or components/ does', () => {
+  it('exactly the named application sites mention either wrapper class — no other tracked file under app/ or components/ does', () => {
     // This test previously asserted an empty list ("this plan applies
     // nothing") -- true for Plan 01 (Wave 0), which defined the mechanism
-    // only. 42.2-02 (Wave 1) is the plan that applies it, atomically, at
-    // exactly these two sites: the shared artist shell boundary and the
-    // Writer's Room's content boundary. A list other than these two named
-    // files is the real regression this test exists to catch.
+    // only. 42.2-02 (Wave 1) applied it, atomically, at exactly two sites:
+    // the shared artist shell boundary and the Writer's Room's content
+    // boundary. 42.3-02a (the rights-and-identity cluster) legitimately
+    // extends this closed list: it applies `.fnart-canon` to five more
+    // routes (six marked boundaries, since `split-sheets/[id]` carries two
+    // mutually exclusive rendered branches in one file). The list below is
+    // the full, current, closed set — a list other than this one is the
+    // real regression this test exists to catch, not merely "more than
+    // two".
     expect(findAppliers().sort()).toEqual(
       [
         path.relative(ROOT, path.join(ROOT, 'app/(artist)/layout.tsx')),
         path.relative(ROOT, path.join(ROOT, 'app/(artist)/vault/works/[workId]/page.tsx')),
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/collaborators/page.tsx')),
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/split-sheets/new/page.tsx')),
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/split-sheets/[id]/page.tsx')),
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/vault/[projectId]/metadata/page.tsx')),
+        path.relative(ROOT, path.join(ROOT, 'app/(artist)/vault/[projectId]/metadata/identifiers/page.tsx')),
       ].sort()
     )
   })

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-14T00:00:00.000Z",
+  "generatedAt": "2026-12-19T20:37:19.435Z",
   "candidateCount": 91,
-  "definitionsCount": 60,
-  "aliasesCount": 10,
+  "definitionsCount": 58,
+  "aliasesCount": 8,
   "bracketDiscriminator": {
     "awareCount": 66,
     "naiveCount": 58,
@@ -1022,7 +1022,7 @@
   },
   "definitions": {
     "--border-2-rgb": {
-      "value": "255 255 255",
+      "value": "236 230 218",
       "group": "color",
       "isAlias": false
     },
@@ -1062,7 +1062,7 @@
       "isAlias": false
     },
     "--ink-3-rgb": {
-      "value": "139 139 151",
+      "value": "137 129 114",
       "group": "color",
       "isAlias": false
     },
@@ -1072,7 +1072,7 @@
       "isAlias": false
     },
     "--panel-2-rgb": {
-      "value": "22 22 24",
+      "value": "39 36 33",
       "group": "color",
       "isAlias": false
     },
@@ -1095,16 +1095,6 @@
       "value": "251 191 36",
       "group": "color",
       "isAlias": false
-    },
-    "artist-compat-doing": {
-      "value": "rgb(var(--artist-compat-doing-rgb, var(--doing-rgb)) / <alpha-value>)",
-      "group": "color",
-      "isAlias": true
-    },
-    "artist-compat-people": {
-      "value": "rgb(var(--artist-compat-people-rgb, var(--people-rgb)) / <alpha-value>)",
-      "group": "color",
-      "isAlias": true
     },
     "brandfuchsia": {
       "value": "#D946EF",
@@ -1211,6 +1201,11 @@
       "group": "font",
       "isAlias": false
     },
+    "theme-border": {
+      "value": "rgb(var(--border-rgb) / var(--border-a, 0.08))",
+      "group": "color",
+      "isAlias": false
+    },
     "theme-border-2": {
       "value": "rgb(var(--border-2-rgb) / 0.16)",
       "group": "color",
@@ -1314,12 +1309,12 @@
   },
   "figures": {
     "bare_token_files_app_components": {
-      "value": 48,
+      "value": 49,
       "filter": "grep -rloE 'd9(bg|sf|ink|mu|ac2|ac|hair)' app components --include='*.ts' --include='*.tsx' | wc -l",
       "note": "historically cited as 47/48 files; the bare-token-name file filter, production directories only"
     },
     "bare_token_occurrences_app_components": {
-      "value": 1517,
+      "value": 1522,
       "filter": "grep -roE 'd9(bg|sf|ink|mu|ac2|ac|hair)' app components --include='*.ts' --include='*.tsx' | wc -l",
       "note": "historically cited as 1,431 / ~1,541 / 1,527 depending on scan breadth; this filter is the bare-token-name, production-directories-only count"
     },
@@ -1329,12 +1324,12 @@
       "note": "historically cited as 1,441, then 1,444 during this planning pass (drifted again, which is the point) — the utility-prefix-shaped-string restriction"
     },
     "all_tracked_files_with_token": {
-      "value": 102,
+      "value": 126,
       "filter": "git ls-files '*.ts' '*.tsx' '*.md' '*.json' | xargs grep -lE 'd9(bg|sf|ink|mu|ac2|ac|hair)' 2>/dev/null | wc -l",
       "note": "historically cited as 75 files, then 79 during this planning pass — the all-tracked-files scan that pulls in .planning/. Measured during this wave at a different value again; see the summary for the exact run and the named discrepancy."
     },
     "comment_only_lines_app_components": {
-      "value": 68,
+      "value": 72,
       "filter": "grep -rnoE '.*d9(bg|sf|ink|mu|ac2|ac|hair).*' app components --include='*.ts' --include='*.tsx' | grep -cE '^\\S+:[0-9]+:\\s*(//|\\*|/\\*)'",
       "note": "historically cited as 37 comment-only lines, out of 1,358 rendered-consumer occurrences / 49 in tests — comments-stripped filter, library directory included. The 1,358/49 split is not reproduced by a single grep filter here; see the summary."
     },

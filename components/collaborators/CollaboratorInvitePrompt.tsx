@@ -45,9 +45,9 @@ export function CollaboratorInvitePrompt({ collaboratorName, onSend, onDismiss }
   }
 
   return (
-    <div className="w-full space-y-3 rounded-xl border border-hair bg-card p-4">
+    <div className="w-full space-y-3 rounded-xl border border-theme-border bg-theme-panel p-4">
       {state === 'sent' ? (
-        <p className="text-[13px] font-semibold text-brandindigo">Invite sent ✓</p>
+        <p className="text-[13px] font-semibold text-theme-doing">Invite sent ✓</p>
       ) : (
         <>
           <label className="flex items-start gap-2.5">
@@ -55,13 +55,13 @@ export function CollaboratorInvitePrompt({ collaboratorName, onSend, onDismiss }
               type="checkbox"
               checked={invited}
               onChange={e => setInvited(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-hairstrong bg-card2 accent-brandindigo"
+              className="mt-0.5 h-4 w-4 rounded border-theme-border-2 bg-theme-panel-2 accent-theme-doing"
             />
             <span>
               <span className="block text-[14px] font-semibold text-white">
                 Invite {firstName} to Funūn?
               </span>
-              <span className="block text-[12.5px] text-lavdim">
+              <span className="block text-[12.5px] text-theme-ink-3">
                 They&apos;ll get an email to join and their rights data self-maintains.
               </span>
             </span>

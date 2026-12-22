@@ -386,7 +386,7 @@ export function SplitSheetBuilder({ projects = [], myProfile = null, existingShe
             >
               <div>
                 <span className="font-medium text-white">{partyDisplayName(p)}</span>
-                {p.kind === 'self' && <span className="ml-2 text-xs text-brandindigo">(you)</span>}
+                {p.kind === 'self' && <span className="ml-2 text-xs text-theme-people">(you)</span>}
               </div>
               <span className="font-semibold text-white/70">{p.split}%</span>
             </div>
@@ -423,7 +423,7 @@ export function SplitSheetBuilder({ projects = [], myProfile = null, existingShe
           >
             <option value="">Not tied to a release</option>
             {projects.map(p => (
-              <option key={p.id} value={p.id} className="bg-ink">
+              <option key={p.id} value={p.id} className="bg-theme-ground">
                 {p.title}
               </option>
             ))}
@@ -478,7 +478,7 @@ export function SplitSheetBuilder({ projects = [], myProfile = null, existingShe
             <button
               type="button"
               onClick={splitEvenly}
-              className="text-xs text-brandindigo transition hover:text-white"
+              className="text-xs text-theme-doing transition hover:text-white"
             >
               Split evenly
             </button>
@@ -564,7 +564,7 @@ export function SplitSheetBuilder({ projects = [], myProfile = null, existingShe
             Send for approval
           </button>
           {!totalValid && (
-            <div className="pointer-events-none absolute bottom-full left-1/2 mb-2 hidden -translate-x-1/2 rounded-lg border border-white/10 bg-card px-3 py-1.5 text-xs text-white shadow-xl group-hover:block">
+            <div className="pointer-events-none absolute bottom-full left-1/2 mb-2 hidden -translate-x-1/2 rounded-lg border border-white/10 bg-theme-panel px-3 py-1.5 text-xs text-white shadow-xl group-hover:block">
               All splits must total 100% before sending
             </div>
           )}
@@ -600,7 +600,7 @@ function PartyRowCard({
           className={`mt-1 ${inputClass}`}
         >
           {COMPOSER_ROLE_VALUES.map(r => (
-            <option key={r} value={r} className="bg-ink">
+            <option key={r} value={r} className="bg-theme-ground">
               {COMPOSER_ROLE_LABELS[r]}
             </option>
           ))}
@@ -629,9 +629,9 @@ function PartyRowCard({
 
   if (party.kind === 'self') {
     return (
-      <div className="space-y-2 rounded-lg border border-brandindigo/20 bg-brandindigo/[0.04] p-3">
+      <div className="space-y-2 rounded-lg border border-theme-people/20 bg-theme-people/[0.04] p-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wide text-brandindigo">
+          <span className="text-xs font-bold uppercase tracking-wide text-theme-people">
             You (party 1)
           </span>
         </div>
@@ -736,7 +736,7 @@ function PartyRowCard({
         <button
           type="button"
           onClick={() => setShowAdvanced(prev => !prev)}
-          className="text-xs font-medium text-brandindigo hover:text-white"
+          className="text-xs font-medium text-theme-doing hover:text-white"
         >
           {showAdvanced ? '– Hide advanced information' : '+ Advanced information'}
         </button>
@@ -761,7 +761,7 @@ function PartyRowCard({
                   className={`mt-1 ${inputClass}`}
                 >
                   {PRO_VALUES.map(p => (
-                    <option key={p} value={p} className="bg-ink">
+                    <option key={p} value={p} className="bg-theme-ground">
                       {PRO_LABELS[p]}
                     </option>
                   ))}
@@ -848,7 +848,7 @@ function PartyRowCard({
             className={`mt-1 ${inputClass}`}
           >
             {COMPOSER_ROLE_VALUES.map(r => (
-              <option key={r} value={r} className="bg-ink">
+              <option key={r} value={r} className="bg-theme-ground">
                 {COMPOSER_ROLE_LABELS[r]}
               </option>
             ))}
@@ -862,7 +862,7 @@ function PartyRowCard({
             className={`mt-1 ${inputClass}`}
           >
             {PRO_VALUES.map(p => (
-              <option key={p} value={p} className="bg-ink">
+              <option key={p} value={p} className="bg-theme-ground">
                 {PRO_LABELS[p]}
               </option>
             ))}

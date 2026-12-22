@@ -31,6 +31,11 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { stripComments } from '../lib/source-text/strip-comments'
+// NOT `stripComments`: that helper DELETES comment text including its
+// newlines and shifts every later line number. Group J5C needs only the
+// blanking behaviour, and uses the gate's own exported function so the
+// utility census it derives matches the gate's own scan exactly.
+import { blankCommentsPreservingPositions } from '../lib/tailwind-guard/surface-closure'
 
 type CheckResult = { name: string; status: 'pass' | 'fail'; error?: string }
 const results: CheckResult[] = []
@@ -1162,36 +1167,69 @@ async function main() {
   await check('the enumeration vs. baseline gap, named: the ONLY enumerated d9 classes with no baseline entry are none; the theme-* population now ALSO carries 42.2-03\'s own converted roles, named explicitly rather than silently absorbed', () => {
     const unmatchedD9 = classNames.filter(c => !baselineByClass.has(c))
     assert.deepStrictEqual(unmatchedD9, [], 'every d9 census class is expected to have a baseline entry (42.1-03 generated the baseline from this exact census)')
-    // UPDATED 2026-12-14 (42.2-03, Wave 2): this check's ORIGINAL assertion —
-    // "the only theme-* class in the room today is bg-theme-wave-unplayed" —
-    // was written before this plan converted 45 structural + 3 direct usages
-    // to real theme-* classes. Its own comment names exactly this moment
-    // ("a silent skip here would report green over exactly the classes Plan
-    // 03 is about to create") — so the fix is to NAME the new population,
-    // not to loosen the assertion into an inequality or a count. Every entry
-    // below is a real class this plan's own conversions in `<the_closure_set>`
-    // introduced (Task 1/2/3), plus the one pre-existing `theme-wave-unplayed`
-    // role this check already covered.
+    // UPDATED 2026-12-18 (42.3-02b, C-2 wave 1): extended again (Rule 1 —
+    // stale assertion, same shape as 42.2-03's own prior extension). This
+    // plan's 94 conversions across collaborators/ and split-sheets/ added
+    // `theme-people`, `theme-doing` (new call sites), `theme-warning-*` and
+    // `theme-danger-*` to the live population for the first time. Every new
+    // entry below is a real class one of THIS plan's conversions introduced
+    // (`42.3-USAGE-INVENTORY.md`), named individually rather than absorbed
+    // into a widened inequality or count — the same discipline the 42.2-03
+    // comment above describes.
+    //
+    // UPDATED AGAIN 2026-12-18 (42.3-03, C-2 wave 3): `bg-theme-ink-2/20`
+    // and `border-theme-ink-2/50` added. `MetadataStudio.tsx`'s two
+    // selected-chip/toggle treatments (`:1239`, `:1249`) converted
+    // `bg-lav/20`/`border-lav/50` — a neutral translucent wash, not identity
+    // or action — to `theme-ink-2` with the same alpha modifiers carried
+    // through unchanged (`42.3-USAGE-INVENTORY.md`, 42.3-03 section).
+    //
+    // UPDATED AGAIN 2026-12-18 (42.3-04a, C-2/C-5): `bg-theme-people/5`
+    // added. Task 1 converted CollaboratorForm.tsx:136's invite-nudge
+    // callout from D-14's people bridging class, since RETIRED in full by
+    // 42.3-04b, directly to its canonical theme-people replacement,
+    // preserving the exact 5 percent fill opacity (`42.3-04a-PLAN.md`'s
+    // `<measured_surface>` table, entries 2-3). `text-theme-doing`,
+    // `text-theme-people`, and `border-theme-people/20` were already
+    // present from prior plans and need no new entry.
     const EXPECTED_THEME_CLASSES_POST_PLAN_03 = [
+      'accent-theme-doing',
+      'bg-theme-danger-bg',
+      'bg-theme-doing',
+      'bg-theme-ground',
       'bg-theme-ground/85',
+      'bg-theme-ink-2/20',
       'bg-theme-ink/[.03]',
       'bg-theme-ink/[.06]',
       'bg-theme-ink/10',
       'bg-theme-ink/5',
       'bg-theme-panel',
       'bg-theme-panel-2',
+      'bg-theme-people/[0.04]',
+      'bg-theme-people/10',
       'bg-theme-people/15',
+      'bg-theme-people/5',
+      'bg-theme-warning-bg',
       'bg-theme-wave-unplayed',
       'border-theme-border',
       'border-theme-border-2',
+      'border-theme-danger-line',
+      'border-theme-doing',
+      'border-theme-ink-2/50',
       'border-theme-ink/20',
+      'border-theme-people/20',
+      'border-theme-people/30',
       'border-theme-people/70',
+      'border-theme-warning-line',
+      'text-theme-danger-fg',
       'text-theme-doing',
       'text-theme-ink-2',
       'text-theme-ink-2/80',
       'text-theme-ink-3',
+      'text-theme-ink-3/60',
+      'text-theme-people',
     ].sort((a, b) => a.localeCompare(b))
-    assert.deepStrictEqual(themeClassNames, EXPECTED_THEME_CLASSES_POST_PLAN_03, 'the theme-* population must be exactly this plan\'s named conversions plus the one pre-existing wave-unplayed role — any other name is a NEW surface this check must not silently pass over')
+    assert.deepStrictEqual(themeClassNames, EXPECTED_THEME_CLASSES_POST_PLAN_03, 'the theme-* population must be exactly this plan\'s named conversions plus every prior plan\'s — any other name is a NEW surface this check must not silently pass over')
     const waveUnplayed = themeCensus.find(e => e.className === 'bg-theme-wave-unplayed')
     assert.ok(waveUnplayed, 'sanity: the enumerator must have found bg-theme-wave-unplayed at all')
     assert.deepStrictEqual(
@@ -1268,36 +1306,24 @@ async function main() {
     assert.ok(!ARTIST_PALETTE_CSS.includes('.d9-room'), 'the artist policy CSS must not contain .d9-room')
   })
 
-  console.log('\n── Group J3: the artist-compat seam (42.2 D-14) — mechanism only, zero components converted ──')
-  // D-14's ruling: ".fnart-legacy { --artist-compat-doing-rgb: 129 140 248;
-  // --artist-compat-people-rgb: 129 140 248; } .fnart-canon { --artist-
-  // compat-doing-rgb: var(--doing-rgb); --artist-compat-people-rgb:
-  // var(--people-rgb); }", surfaced as the Tailwind keys `artist-compat-
-  // doing` / `artist-compat-people`. This wave converts NO component — no
-  // source file outside the theme module, tailwind.config.ts and this
-  // verifier's own synthetic compiles writes either class yet, so every
-  // proof below resolves a SYNTHETIC class against the real policy CSS,
-  // the same technique Group J uses to prove the eight D-6 structural
-  // roles before Plan 02 ever applied either wrapper anywhere.
-
-  const { ARTIST_COMPAT_LEGACY_RGB: artistCompatLegacyRgb } = artistThemeModule
-  const {
-    ARTIST_COMPAT_INVENTORY: compatInventory,
-    ARTIST_DIRECT_CONVERSIONS: directConversions,
-    unknownCompatConsumers,
-    compatSeamStillNeeded,
-    compatSeamRetirementConditionCanBeFalse,
-  } = await import('../lib/tailwind-guard/artist-compat-inventory')
-  const { buildSurfaceClosureReport } = await import('../lib/tailwind-guard/surface-closure')
-
-  const COMPAT_CLASS_NAMES = ['text-artist-compat-doing', 'text-artist-compat-people', 'border-artist-compat-people/20', 'bg-artist-compat-people/5'] as const
-
-  const compatSyntheticCss = await compileStylesheet(
-    globalsCssSource,
-    syntheticConfigFor(realTailwindConfig, COMPAT_CLASS_NAMES) as never,
-    'verify-token-contract: Group J3 artist-compat synthetic compile'
-  )
-  const compatCascadeCss = compatSyntheticCss + '\n' + ARTIST_PALETTE_CSS
+  console.log('\n── Group J3R: the compatibility-seam RETIREMENT certificate (42.3-04b, C-5) — the computed half, replacing retired Group J3 ──')
+  // RETIRED 2026-12-19 (42.3-04b, ledger Amendment 5): Group J3's twelve
+  // named checks proved D-14's bridging MECHANISM — two Tailwind keys, two
+  // policy channels per policy, and a refusal-only retirement predicate.
+  // All of it is deleted, so those twelve checks' subject no longer exists
+  // for anything to prove and they retire with it. They do NOT become
+  // twelve absence assertions: certificate conjuncts 6-8 below carry that,
+  // and twelve negatives would be duplication.
+  //
+  // The zero-replacement outcome was REJECTED by the owner: it would drop
+  // the computed chain from the six replacements, through the real nested
+  // policies, to the compiled stylesheet. Three named checks replace the
+  // twelve, one per guarantee. Verifier arithmetic: 98 - 12 + 3 = 89.
+  //
+  // The three helpers Group J3 defined -- `resolveClassUnderArtistWrapper`,
+  // `underLegacyAlone`, `underNestedCanon` -- are KEPT (Group J4 already
+  // depends on the latter two) and reused here, verbatim. No second cascade
+  // implementation is written.
 
   /** Resolves one class's declared colour expression against a given
    * cascade, inside whatever wrapper markup the caller supplies —
@@ -1318,135 +1344,112 @@ async function main() {
   const underLegacyAlone = (inner: string) => `<div class="fnart-legacy">${inner}</div>`
   const underNestedCanon = (inner: string) => `<div class="fnart-legacy"><div class="fnart-canon">${inner}</div></div>`
 
-  const resolveCompat = (className: string, wrapperHtml: (inner: string) => string) => resolveClassUnderArtistWrapper(compatSyntheticCss, compatCascadeCss, className, wrapperHtml)
-  const resolveD9 = (className: string, wrapperHtml: (inner: string) => string) => resolveClassUnderArtistWrapper(postEditSyntheticCss, roomAppliedCascadeCss, className, wrapperHtml)
+  const { missingSelectors: missingSelectorsFn } = compiledSelectorsModule
 
-  await check('non-vacuity: every artist-compat synthetic class resolved under both the legacy-alone and nested-canon arrangements before any equality claim is made', () => {
-    for (const className of COMPAT_CLASS_NAMES) {
-      for (const wrapperHtml of [underLegacyAlone, underNestedCanon]) {
-        const resolved = resolveCompat(className, wrapperHtml)
-        assert.ok(resolved && resolved.length > 0, `${className} resolved to an empty or null value`)
+  /** The four retired names, read from the single source of truth in
+   * `lib/tailwind-guard/compat-retirement.ts` rather than retyped here — a
+   * second copy of a vocabulary is how a vocabulary goes stale. */
+  const { FORMER_SITES, RETIRED_COMPAT_NAMES: RETIRED_COMPAT_NAMES_FOR_VERIFIER } = await import('../lib/tailwind-guard/compat-retirement')
+
+  /** The four DISTINCT replacement utilities the six former sites carry.
+   * Six sites, four distinct classes: `text-theme-doing` and
+   * `text-theme-people` each appear at more than one site. Derived from
+   * `lib/tailwind-guard/compat-retirement.ts`'s FORMER_SITES manifest below
+   * rather than retyped, so the two populations cannot diverge. */
+  const REPLACEMENT_CLASSES = [...new Set(FORMER_SITES.map(s => s.expectedClass))].sort()
+
+  const replacementSyntheticCss = await compileStylesheet(
+    globalsCssSource,
+    syntheticConfigFor(realTailwindConfig, REPLACEMENT_CLASSES) as never,
+    'verify-token-contract: Group J3R replacement-class synthetic compile'
+  )
+  const replacementCascadeCss = replacementSyntheticCss + '\n' + ARTIST_PALETTE_CSS
+  const resolveReplacement = (className: string, wrapperHtml: (inner: string) => string) =>
+    resolveClassUnderArtistWrapper(replacementSyntheticCss, replacementCascadeCss, className, wrapperHtml)
+
+  /** The exact tuples each replacement must resolve to under the REAL
+   * nested arrangement. `app/(artist)/layout.tsx:139` carries
+   * `.fnart-legacy`; the seven marked roots carry `.fnart-canon` inside it,
+   * so nesting -- not a flat cascade -- is the shape actually shipped. */
+  const REPLACEMENT_EXPECTED_NESTED: Record<string, string> = {
+    'text-theme-doing': 'rgb(255, 154, 60)',
+    'text-theme-people': 'rgb(60, 200, 255)',
+    'border-theme-people/20': 'rgba(60, 200, 255, 0.2)',
+    'bg-theme-people/5': 'rgba(60, 200, 255, 0.05)',
+  }
+
+  await check('certificate conjunct 6 (real nesting): the four distinct replacement utilities resolve NON-EMPTY under both the legacy-alone and the real nested .fnart-legacy > .fnart-canon arrangements BEFORE any equality claim, then resolve nested to their exact canonical tuples, opacity included', () => {
+    assert.strictEqual(REPLACEMENT_CLASSES.length, 4, `expected 4 distinct replacement utilities across the 6 former sites, found ${REPLACEMENT_CLASSES.length}: ${REPLACEMENT_CLASSES.join(', ')}`)
+    assert.deepStrictEqual(REPLACEMENT_CLASSES, Object.keys(REPLACEMENT_EXPECTED_NESTED).sort(), 'the manifest-derived replacement set must be exactly the named expected set — a drift here means the manifest moved without this check moving')
+    // Non-vacuity FIRST, exactly as retired Group J3's own first check did:
+    // an equality over a null is a pass that proves nothing.
+    for (const className of REPLACEMENT_CLASSES) {
+      for (const [arrangement, wrapperHtml] of [['legacy-alone', underLegacyAlone], ['nested-canon', underNestedCanon]] as const) {
+        const resolved = resolveReplacement(className, wrapperHtml)
+        assert.ok(resolved && resolved.length > 0, `${className} resolved to an empty or null value under ${arrangement}`)
       }
     }
-    for (const className of ['bg-d9ac', 'bg-d9ac2']) {
-      for (const wrapperHtml of [underLegacyAlone, underNestedCanon]) {
-        const resolved = resolveD9(className, wrapperHtml)
-        assert.ok(resolved && resolved.length > 0, `${className} resolved to an empty or null value`)
+    const mismatches: string[] = []
+    for (const className of REPLACEMENT_CLASSES) {
+      const nested = resolveReplacement(className, underNestedCanon)
+      if (nested !== REPLACEMENT_EXPECTED_NESTED[className]) {
+        mismatches.push(`${className} nested: expected ${REPLACEMENT_EXPECTED_NESTED[className]}, got ${nested}`)
+      }
+      // Post-retirement these canonical roles deliberately do NOT fork
+      // between the two policies: neither policy declares --doing-rgb or
+      // --people-rgb, so both arrangements fall through to :root's literal
+      // triplets. Asserting it is what proves the retired bridging channels
+      // are not quietly re-forking the two arms.
+      const legacyAlone = resolveReplacement(className, underLegacyAlone)
+      if (legacyAlone !== REPLACEMENT_EXPECTED_NESTED[className]) {
+        mismatches.push(`${className} legacy-alone: expected ${REPLACEMENT_EXPECTED_NESTED[className]} (no policy declares the accent channels post-retirement), got ${legacyAlone}`)
       }
     }
+    assert.deepStrictEqual(mismatches, [], `replacement utilities must resolve their exact canonical tuples under the real nesting: ${mismatches.join('; ')}`)
   })
 
-  await check('proof 1/10: compat-doing under .fnart-legacy alone resolves the historical brandindigo triplet, rgb(129, 140, 248)', () => {
-    assert.strictEqual(artistCompatLegacyRgb, '129 140 248', 'sanity: the re-derived brandindigo triplet must match the ruling\'s literal')
-    const resolved = resolveCompat('text-artist-compat-doing', underLegacyAlone)
-    assert.strictEqual(resolved, 'rgb(129, 140, 248)')
+  await check('certificate conjunct 7 (production compilation): the REAL compiled production stylesheet exceeds its 50,000-byte floor and carries every canonical replacement selector by name (must-succeed partner), and carries NO compatibility selector in class or channel form (the absence claim)', () => {
+    // MUST-SUCCEED FIRST. "No compatibility selectors" is satisfied by a
+    // stylesheet that failed to compile; the byte floor and the named
+    // presence of the canonical selectors are what make the absence claim
+    // mean something. Group C asserts the same floor at its own check
+    // (scripts/verify-token-contract.ts, Group C) -- asserted again here so
+    // this conjunct does not depend on another group having run.
+    assert.ok(realCss.length > 50_000, `compiled output is suspiciously small (${realCss.length} bytes) — the absence claim below would be vacuous over it`)
+    const missingCanonical = missingSelectorsFn(realCss, REPLACEMENT_CLASSES)
+    assert.deepStrictEqual(missingCanonical, [], `the compiled stylesheet must carry every canonical replacement selector by name; missing: ${missingCanonical.join(', ')}`)
+    // THEN the absence claim, over four retired names (both Tailwind class
+    // forms AND both policy channel forms), not two.
+    const retiredInCompiledOutput = RETIRED_COMPAT_NAMES_FOR_VERIFIER.filter(name => realCss.includes(name))
+    assert.deepStrictEqual(retiredInCompiledOutput, [], `the compiled stylesheet must carry no compatibility selector or channel; found: ${retiredInCompiledOutput.join(', ')}`)
+    // And the policy CSS itself, which the compiled stylesheet does not
+    // contain (it is injected by the artist layout, not by Tailwind).
+    const retiredInPolicyCss = RETIRED_COMPAT_NAMES_FOR_VERIFIER.filter(name => ARTIST_PALETTE_CSS.includes(name))
+    assert.deepStrictEqual(retiredInPolicyCss, [], `neither artist policy may declare a retired compatibility channel; found: ${retiredInPolicyCss.join(', ')}`)
   })
 
-  await check('proof 2/10: compat-doing nested .fnart-legacy > .fnart-canon resolves the real canonical doing accent, rgb(255, 154, 60)', () => {
-    const resolved = resolveCompat('text-artist-compat-doing', underNestedCanon)
-    assert.strictEqual(resolved, 'rgb(255, 154, 60)')
-  })
-
-  await check('proof 3/10: compat-people under .fnart-legacy alone resolves the historical brandindigo triplet, rgb(129, 140, 248)', () => {
-    const resolved = resolveCompat('text-artist-compat-people', underLegacyAlone)
-    assert.strictEqual(resolved, 'rgb(129, 140, 248)')
-  })
-
-  await check('proof 4/10: compat-people nested .fnart-legacy > .fnart-canon resolves the real canonical people accent, rgb(60, 200, 255)', () => {
-    const resolved = resolveCompat('text-artist-compat-people', underNestedCanon)
-    assert.strictEqual(resolved, 'rgb(60, 200, 255)')
-  })
-
-  await check('proof 5/10: the 151 real d9ac/d9ac2 consumers are unchanged under BOTH real DOM arrangements — neither artist policy declares --doing-rgb/--people-rgb, only the differently-named compat channels', () => {
-    for (const wrapperHtml of [underLegacyAlone, underNestedCanon]) {
-      assert.strictEqual(resolveD9('bg-d9ac', wrapperHtml), 'rgb(255, 154, 60)')
-      assert.strictEqual(resolveD9('bg-d9ac2', wrapperHtml), 'rgb(60, 200, 255)')
+  await check('certificate conjunct 8 (direct utility compilation): every distinct replacement utility has an EXTRACTABLE compiled colour expression — a null result is reported by name rather than silently skipped, which is what keeps conjunct 6 from passing over a class Tailwind purged', () => {
+    const uncompiled: string[] = []
+    for (const className of REPLACEMENT_CLASSES) {
+      const expression = extractColourExpression(replacementSyntheticCss, className)
+      if (expression === null) uncompiled.push(className)
     }
+    assert.deepStrictEqual(uncompiled, [], `every replacement utility must have a real compiled rule; these produced a null expression (never compiled): ${uncompiled.join(', ')}`)
+    // Must-fail partner, run: the extractor must be able to RETURN null, so
+    // the deepStrictEqual above is a discriminating check and not one that
+    // can only ever pass.
+    const neverCompiled = extractColourExpression(replacementSyntheticCss, 'text-theme-this-utility-does-not-exist')
+    assert.strictEqual(neverCompiled, null, 'extractColourExpression must return null for a class with no compiled rule — otherwise this conjunct cannot discriminate')
   })
 
-  await check('proof 6/10: the callout\'s alpha variants (/20, /5) resolve to exact expected tuples under both policies, not merely a plausible colour', () => {
-    assert.strictEqual(resolveCompat('border-artist-compat-people/20', underLegacyAlone), 'rgba(129, 140, 248, 0.2)')
-    assert.strictEqual(resolveCompat('border-artist-compat-people/20', underNestedCanon), 'rgba(60, 200, 255, 0.2)')
-    assert.strictEqual(resolveCompat('bg-artist-compat-people/5', underLegacyAlone), 'rgba(129, 140, 248, 0.05)')
-    assert.strictEqual(resolveCompat('bg-artist-compat-people/5', underNestedCanon), 'rgba(60, 200, 255, 0.05)')
-  })
-
-  await check('proof 7/10 (must-fail, run): removing .fnart-canon\'s compat-doing override makes the nested room resolve periwinkle instead of amber, and fails by name', () => {
-    const canonBlock = extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-canon/)
-    const strippedCanonBlock = canonBlock.replace('--artist-compat-doing-rgb:var(--doing-rgb);', '')
-    assert.notStrictEqual(strippedCanonBlock, canonBlock, 'sanity: the strip must actually remove the canonical override')
-    const strippedCss = ARTIST_PALETTE_CSS.replace(canonBlock, strippedCanonBlock)
-    const strippedCascade = compatSyntheticCss + '\n' + strippedCss
-    const resolved = resolveClassUnderArtistWrapper(compatSyntheticCss, strippedCascade, 'text-artist-compat-doing', underNestedCanon)
-    assert.strictEqual(resolved, 'rgb(129, 140, 248)', `with .fnart-canon's override removed, compat-doing must fall through to .fnart-legacy's periwinkle (ancestor declaration), got ${resolved}`)
-    assert.throws(
-      () => assert.strictEqual(resolved, 'rgb(255, 154, 60)'),
-      assert.AssertionError,
-      `the canon-equality assertion for compat-doing must fail once .fnart-canon's override is removed — room resolves periwinkle=${resolved}, not canonical amber`
-    )
-  })
-
-  await check('proof 8/10 (must-fail, run): removing .fnart-legacy\'s compat-doing declaration makes the unported arm fall through to canonical, and fails by name', () => {
-    const legacyBlock = extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-legacy/)
-    const strippedLegacyBlock = legacyBlock.replace(`--artist-compat-doing-rgb:${artistCompatLegacyRgb};`, '')
-    assert.notStrictEqual(strippedLegacyBlock, legacyBlock, 'sanity: the strip must actually remove the legacy declaration')
-    const strippedCss = ARTIST_PALETTE_CSS.replace(legacyBlock, strippedLegacyBlock)
-    const strippedCascade = compatSyntheticCss + '\n' + strippedCss
-    const resolved = resolveClassUnderArtistWrapper(compatSyntheticCss, strippedCascade, 'text-artist-compat-doing', underLegacyAlone)
-    assert.strictEqual(resolved, 'rgb(255, 154, 60)', `with .fnart-legacy's declaration removed, the unported arm must fall through to the Tailwind key's own canonical fallback (var(--artist-compat-doing-rgb, var(--doing-rgb))), got ${resolved}`)
-    assert.throws(
-      () => assert.strictEqual(resolved, 'rgb(129, 140, 248)'),
-      assert.AssertionError,
-      `the legacy-preservation assertion for compat-doing must fail once .fnart-legacy's declaration is removed — the unported arm resolves canonical=${resolved}, not the preserved periwinkle`
-    )
-  })
-
-  await check('proof 9/10: declaring bare --doing-rgb or --people-rgb in either artist policy remains forbidden — only the differently-named --artist-compat-* channels are declared by this amendment', () => {
-    for (const [policyName, block] of [
-      ['fnart-legacy', extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-legacy/)],
-      ['fnart-canon', extractRuleBodyLocal(ARTIST_PALETTE_CSS, /\.fnart-canon/)],
-    ] as const) {
-      assert.ok(!/--doing-rgb\s*:/.test(block), `${policyName} must not declare --doing-rgb`)
-      assert.ok(!/--people-rgb\s*:/.test(block), `${policyName} must not declare --people-rgb`)
-      assert.ok(/--artist-compat-doing-rgb\s*:/.test(block), `${policyName} must declare --artist-compat-doing-rgb`)
-      assert.ok(/--artist-compat-people-rgb\s*:/.test(block), `${policyName} must declare --artist-compat-people-rgb`)
-    }
-  })
-
-  await check('proof 10/10: a compatibility consumer outside the named inventory fails the inventory gate, by name — and the real inventory (6 compat + 3 direct = 9) closes exactly against O-1', () => {
-    assert.strictEqual(compatInventory.length, 6, 'the named compat inventory must hold exactly six usages')
-    assert.strictEqual(directConversions.length, 3, 'the named direct-conversion set must hold exactly three usages')
-    assert.strictEqual(compatInventory.length + directConversions.length, 9, '6 compat + 3 direct must close exactly against O-1\'s nine')
-    assert.deepStrictEqual(unknownCompatConsumers(compatInventory.map(u => u.component)), [], 'every real inventory component must be found in its own inventory (sanity)')
-    const unknown = unknownCompatConsumers([...compatInventory.map(u => u.component), 'components/vault/TrackList.tsx'])
-    assert.deepStrictEqual(unknown, ['components/vault/TrackList.tsx'], 'a consumer outside the named inventory must fail the gate by name, not by a bare count')
-  })
-
-  await check('the retirement condition (D-14): read from the REAL import graph — at least one named compat component still has both an in-surface and an out-of-surface caller, and the predicate can report false against the empty case', () => {
-    const report = buildSurfaceClosureReport({ entryModuleRelPath: 'app/(artist)/vault/works/[workId]/page.tsx', policyClassName: 'fnart-canon' })
-    assert.strictEqual(report.passed, true, 'sanity: the real gate must pass before its crossings are trusted')
-    assert.strictEqual(
-      compatSeamStillNeeded(report.sharedComponentsCrossingPolicies),
-      true,
-      'at least one of the three named compat components must still have both an in-surface and an out-of-surface caller, read from the real gate output'
-    )
-    assert.strictEqual(compatSeamRetirementConditionCanBeFalse(), true, 'the retirement predicate must be able to report false against an empty crossings array')
-    // Sanity against the pattern this predicate replaces: a non-empty array
-    // (even the real inventory's six usages) must NOT by itself satisfy the
-    // retirement condition unless it carries real caller-set data.
-    assert.strictEqual(
-      compatSeamStillNeeded(compatInventory.map(u => ({ component: u.component, inSurfaceCallers: [], outOfSurfaceCallers: [] }))),
-      false,
-      'a non-empty crossings array with no real caller data must not satisfy the retirement condition'
-    )
-  })
-
-  console.log('\n── Group J4: the four shared components (42.2-03, Wave 2) — every converted non-compat role, tied to the real source, under both policies plus the one root-only arm ──')
-  // Group J3 already proves the artist-compat-* class MECHANISM generically
-  // (proofs 1-10). This group ties the mechanism to the REAL source of the
-  // four shared components this plan converts — extracting each component's
-  // literal className attribute from its real file (never a hand-typed
-  // approximation) and resolving the NON-compat theme-* roles each one now
+  console.log('\n── Group J4: the four shared components (42.2-03, Wave 2) — every converted structural role, tied to the real source, under both policies plus the one root-only arm ──')
+  // HISTORICAL: Group J3 proved D-14's bridging-class mechanism generically
+  // (proofs 1-10) until 42.3-04b retired it; Group J3R above now proves the
+  // canonical REPLACEMENTS instead. This group ties the policy mechanism to
+  // the REAL source of the four shared components 42.2-03 converted —
+  // extracting each component's literal className attribute from its real
+  // file (never a hand-typed approximation) and resolving the structural
+  // theme-* roles each one now
   // carries, under .fnart-legacy alone, nested .fnart-legacy > .fnart-canon,
   // and — for LearnWhy's one policy-less caller (<policy_coverage> Arm 3) —
   // with no wrapper at all.
@@ -1476,13 +1479,13 @@ async function main() {
     return null
   }
 
-  // J4_ROLES: one entry per converted (non-compat) role this group proves.
+  // J4_ROLES: one entry per converted structural role this group proves.
   // `realClass` is the LITERAL class the real source file carries (proved
   // present, verbatim, below) -- `probeClass` is the `bg-*` form of the SAME
   // Tailwind colour key, used ONLY to pick the computed-value property this
   // repository's own guard has proven resolves `var()` substitution
   // correctly (`background-color`, via every other group in this script --
-  // Group J/J2/J3 never resolve through `color`/`outlineColor`/
+  // Group J/J2/J3R never resolve through `color`/`outlineColor`/
   // `borderTopColor`, because this repo's own jsdom-floor research only
   // establishes substitution-correctness for `background-color`). Since
   // `bg-*` and the real prefix share the identical `var()` expression for
@@ -1660,6 +1663,210 @@ async function main() {
       'a wrong expectation that the marker-deleted arrangement resolves canonical must itself fail'
     )
   })
+
+  console.log('\n── Group J5C: 42.3-05 Task 2, mutation proof 5 Half B for the RIGHTS-AND-IDENTITY CLUSTER — the computed half, against THIS surface rather than the Writer\'s Room ──')
+  // §4 of the surface handoff template requires all seven proofs RUN
+  // against the surface being closed. Group J5 above ran Half B against the
+  // Writer's Room; a proof run against a different graph proves something
+  // about that graph, so this cluster's own converted roles are resolved
+  // here. The HELPERS are reused verbatim (`resolveClassUnderArtistWrapper`,
+  // `underLegacyAlone`, `underNestedCanon`, defined in Group J3R above) --
+  // no second cascade implementation is written.
+  //
+  // WHAT THE REAL TREE BECOMES when an inner `.fnart-canon` marker is
+  // deleted is NOT "no wrapper at all": `app/(artist)/layout.tsx:139`
+  // carries `.fnart-legacy` over every artist route, so the real DOM
+  // becomes the OUTER policy alone. That is the arrangement asserted here,
+  // paired in the same check with the real nested arrangement.
+
+  /** This surface's converted theme utilities, read out of the REAL source
+   * of the committed union rather than retyped. The union itself is
+   * asserted against a live gate walk by
+   * `__tests__/rights-identity-cluster-closure.test.ts`, so this list
+   * cannot quietly drift from the surface it claims to describe. */
+  const clusterUnionFiles = (
+    JSON.parse(readFileSync(path.join(process.cwd(), '.planning/baselines/rights-identity-cluster-reachable-set.json'), 'utf8')) as {
+      union: { reachableFromBoundary: string[] }
+    }
+  ).union.reachableFromBoundary
+
+  /** The variant chain and the opacity modifier come from the ONE canonical
+   * pair `lib/tailwind-guard/d9-census.ts` exports and
+   * `lib/tailwind-guard/surface-closure.ts` already reuses — never a second
+   * hand-typed variant list. A hand-typed list is exactly how this census
+   * first missed `placeholder:text-theme-ink-3/60`
+   * (`components/collaborators/QuickInviteModal.tsx:36`): `placeholder:`
+   * was not in the list, and the `(?<![\w:-])` lookbehind then refused the
+   * match outright rather than falling back to the bare form, so the class
+   * vanished from the census silently. */
+  const { VARIANT_CHAIN: CLUSTER_VARIANT_CHAIN, MODIFIER_GROUP: CLUSTER_MODIFIER_GROUP } = await import('../lib/tailwind-guard/d9-census')
+  const CLUSTER_UTILITY_PREFIX_GROUP = '(?:bg|text|border|outline|accent|decoration|ring|divide|from|to|via|shadow|fill|stroke)'
+  const CLUSTER_UTILITY_PATTERN = new RegExp(
+    `(?<![\\w:-])${CLUSTER_VARIANT_CHAIN}${CLUSTER_UTILITY_PREFIX_GROUP}-theme-[\\w-]+${CLUSTER_MODIFIER_GROUP}(?![\\w])`,
+    'g'
+  )
+
+  /** TWO POPULATIONS, TWO QUESTIONS, both named — the same discipline §2 of
+   * the handoff template imposes on counts.
+   *
+   * `clusterRenderedClasses` is every utility AS WRITTEN, variant chain
+   * included (`focus:border-theme-doing`). That is the unit the COMPILED
+   * STYLESHEET must carry, because Tailwind emits `.focus\:border-theme-
+   * doing:focus` and never the bare form unless the bare form is written
+   * somewhere too.
+   *
+   * `clusterUtilities` is the same census with the variant chain stripped.
+   * That is the unit the CASCADE resolution needs, because Half B asks what
+   * colour a role resolves to under each policy, which is a question about
+   * the role and not about the state that triggers it.
+   *
+   * Measured consequence, recorded rather than smoothed over:
+   * `border-theme-doing` exists ONLY as `focus:border-theme-doing`
+   * (`components/collaborators/QuickInviteModal.tsx:36`), so it is present
+   * in the variant-bearing population and ABSENT from the compiled
+   * stylesheet in bare form. Asserting the bare form against the compiled
+   * output failed on exactly that, which is the detector working. */
+  const clusterRenderedClasses = [
+    ...new Set(
+      clusterUnionFiles.flatMap(relFile => {
+        const source = blankCommentsPreservingPositions(readFileSync(path.join(process.cwd(), relFile), 'utf8'))
+        return [...source.matchAll(CLUSTER_UTILITY_PATTERN)].map(m => m[0])
+      })
+    ),
+  ].sort()
+
+  const clusterUtilities = [...new Set(clusterRenderedClasses.map(c => c.replace(/^(?:\w+:)*/, '')))].sort()
+
+  /** The role names BOTH artist policies actually declare, derived from the
+   * policy string itself -- never a hand-typed list of eight. A utility
+   * whose role is declared FORKS between the two policies; one whose role
+   * is not declared falls through to `:root` identically under both, which
+   * is a finding about the accent and status roles, not an omission. */
+  const DECLARED_POLICY_ROLES = new Set(
+    [...ARTIST_PALETTE_CSS.matchAll(/--([a-z0-9-]+)-rgb:/g)].map(m => m[1])
+  )
+  const roleOf = (utility: string) => utility.replace(/^[a-z-]+-theme-/, '').replace(/\/\d+$/, '')
+  const forkingUtilities = clusterUtilities.filter(u => DECLARED_POLICY_ROLES.has(roleOf(u)))
+  const nonForkingUtilities = clusterUtilities.filter(u => !DECLARED_POLICY_ROLES.has(roleOf(u)))
+
+  const j5cSyntheticCss = await compileStylesheet(
+    globalsCssSource,
+    syntheticConfigFor(realTailwindConfig, clusterUtilities) as never,
+    'verify-token-contract: Group J5C cluster marker-removal synthetic compile'
+  )
+  const j5cCascadeCss = j5cSyntheticCss + '\n' + ARTIST_PALETTE_CSS
+  const resolveJ5C = (className: string, wrapperHtml: (inner: string) => string) =>
+    resolveClassUnderArtistWrapper(j5cSyntheticCss, j5cCascadeCss, className, wrapperHtml)
+
+  await check(
+    'Group J5C partition: every converted theme utility this surface carries is accounted for by NAME in exactly one of the two arms — forking (its role is declared by both policies) or non-forking (no policy declares its role) — so nothing is silently omitted from Half B',
+    () => {
+      assert.ok(clusterUtilities.length > 0, 'zero theme utilities found across the committed union — an empty population, never a clean answer')
+      assert.deepStrictEqual(
+        [...forkingUtilities, ...nonForkingUtilities].sort(),
+        clusterUtilities,
+        'the two arms must partition the derived utility set exactly'
+      )
+      assert.ok(forkingUtilities.length > 0, 'zero forking utilities — Half B would be vacuous over this surface')
+      assert.ok(nonForkingUtilities.length > 0, 'zero non-forking utilities — the accent/status finding would be vacuous')
+      console.log(`         ${clusterUtilities.length} converted utilities: ${forkingUtilities.length} forking, ${nonForkingUtilities.length} non-forking`)
+      console.log(`         forking: ${forkingUtilities.join(', ')}`)
+      console.log(`         non-forking: ${nonForkingUtilities.join(', ')}`)
+    }
+  )
+
+  await check(
+    '42.3-05 Task 3 (production compilation for THIS surface): the REAL compiled production stylesheet exceeds its 50,000-byte floor and carries every one of this cluster\'s canonical selectors by NAME (must-succeed first), and only then carries NO compatibility selector in class or channel form',
+    () => {
+      // MUST-SUCCEED FIRST, for the same reason conjunct 7 states it: "no
+      // compatibility selectors" is satisfied by a stylesheet that failed
+      // to compile. The byte floor and the named presence of this
+      // surface's own selectors are what make the absence claim mean
+      // anything.
+      assert.ok(realCss.length > 50_000, `compiled output is suspiciously small (${realCss.length} bytes) — the absence claim below would be vacuous over it`)
+      assert.ok(clusterRenderedClasses.length > 0, 'zero rendered classes derived from the committed union — an empty population, never a clean answer')
+      const missingClusterSelectors = missingSelectorsFn(realCss, clusterRenderedClasses)
+      assert.deepStrictEqual(
+        missingClusterSelectors,
+        [],
+        `the compiled stylesheet must carry every canonical selector this surface renders AS WRITTEN (variant chain included); missing: ${missingClusterSelectors.join(', ')}`
+      )
+      const retiredInCompiled = RETIRED_COMPAT_NAMES_FOR_VERIFIER.filter(name => realCss.includes(name))
+      assert.deepStrictEqual(retiredInCompiled, [], `the compiled stylesheet must carry no compatibility selector or channel; found: ${retiredInCompiled.join(', ')}`)
+      console.log(`         compiled stylesheet ${realCss.length} bytes; all ${clusterRenderedClasses.length} rendered cluster selectors present (${clusterUtilities.length} distinct roles once variant chains are stripped); 0 of ${RETIRED_COMPAT_NAMES_FOR_VERIFIER.length} retired names present`)
+    }
+  )
+
+  await check(
+    'must-fail partner, RUN: the missing-selector detector reports a canonical-looking selector this surface does NOT render — so the presence claim above discriminates rather than only ever passing',
+    () => {
+      const absent = missingSelectorsFn(realCss, ['bg-theme-this-role-does-not-exist'])
+      assert.deepStrictEqual(absent, ['bg-theme-this-role-does-not-exist'], 'the detector must report a selector the stylesheet does not carry')
+    }
+  )
+
+  await check(
+    'non-vacuity: every one of this surface\'s converted utilities resolves to a parseable colour under BOTH the legacy-alone and the nested-canon arrangements, asserted BEFORE any equality claim — an equality over a null is a pass that proves nothing',
+    () => {
+      const unresolved: string[] = []
+      for (const className of clusterUtilities) {
+        for (const [arrangement, wrapperHtml] of [['legacy-alone', underLegacyAlone], ['nested-canon', underNestedCanon]] as const) {
+          const resolved = resolveJ5C(className, wrapperHtml)
+          if (!resolved || resolved.length === 0 || resolved === 'UNRESOLVED') unresolved.push(`${className} (${arrangement})`)
+        }
+      }
+      assert.deepStrictEqual(unresolved, [], `every converted utility must resolve under both arrangements; these did not: ${unresolved.join(', ')}`)
+    }
+  )
+
+  await check(
+    'mutation proof 5, Half B (computed), run against THIS surface: every FORKING converted role resolves to the OUTER policy\'s value under .fnart-legacy ALONE — the real tree\'s shape once the inner marker is deleted — paired in the same check with the SAME roles under the real nested arrangement resolving the canonical value, and the two differing. Half A proves a string is absent; only this proves the marker controls the palette.',
+    () => {
+      const sameUnderBoth: string[] = []
+      for (const className of forkingUtilities) {
+        const legacyAlone = resolveJ5C(className, underLegacyAlone)
+        const nestedCanon = resolveJ5C(className, underNestedCanon)
+        if (legacyAlone === nestedCanon) sameUnderBoth.push(`${className} resolved ${legacyAlone} under BOTH arrangements`)
+        console.log(`         ${className}: marker deleted -> ${legacyAlone} | marker present -> ${nestedCanon}`)
+      }
+      assert.deepStrictEqual(
+        sameUnderBoth,
+        [],
+        `a forking role that resolves identically with and without the inner marker is a role the marker does not control: ${sameUnderBoth.join('; ')}`
+      )
+    }
+  )
+
+  await check(
+    'the non-forking arm, stated as a measured FINDING rather than left unasked: this surface\'s accent and status utilities resolve IDENTICALLY under both arrangements, because neither artist policy declares their channels — so the marker\'s observable consequence on them is reachability, not colour',
+    () => {
+      const unexpectedFork: string[] = []
+      for (const className of nonForkingUtilities) {
+        const legacyAlone = resolveJ5C(className, underLegacyAlone)
+        const nestedCanon = resolveJ5C(className, underNestedCanon)
+        if (legacyAlone !== nestedCanon) unexpectedFork.push(`${className}: legacy-alone ${legacyAlone} vs nested ${nestedCanon}`)
+        console.log(`         ${className}: ${legacyAlone} under both arrangements`)
+      }
+      assert.deepStrictEqual(
+        unexpectedFork,
+        [],
+        `a role no policy declares must not fork; a fork here means a policy quietly grew a channel: ${unexpectedFork.join('; ')}`
+      )
+    }
+  )
+
+  await check(
+    'must-fail partner, RUN: claiming a forking role resolves its CANONICAL value under the marker-deleted arrangement itself fails — proving the comparator discriminates rather than passing either number',
+    () => {
+      const probe = forkingUtilities[0]
+      const nested = resolveJ5C(probe, underNestedCanon)
+      assert.throws(
+        () => assert.strictEqual(resolveJ5C(probe, underLegacyAlone), nested),
+        assert.AssertionError,
+        `a wrong expectation that ${probe} resolves its canonical value with the marker deleted must itself fail`
+      )
+    }
+  )
 
   console.log('\n── Group J6: D-7\'s 4.5:1 floor on ink-3, enforced rather than merely re-derived (42.2 gap closure) ──')
   // D-7 ruled ink-3 (137 129 114) sits "one channel step" above the 4.5:1

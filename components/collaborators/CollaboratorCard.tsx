@@ -93,7 +93,7 @@ function timeAgo(iso: string): string {
 }
 
 const MENU_ITEM_CLASS =
-  'block w-full px-3 py-2 text-left text-[13px] text-lav transition hover:bg-white/5 hover:text-white'
+  'block w-full px-3 py-2 text-left text-[13px] text-theme-ink-2 transition hover:bg-white/5 hover:text-white'
 
 type MenuProps = {
   collaborator: CollaboratorProfile
@@ -137,7 +137,7 @@ export function CollaboratorCardMenu({
   return (
     <div
       role="menu"
-      className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-xl border border-hairstrong bg-card2 py-1 text-left shadow-cta"
+      className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-xl border border-theme-border-2 bg-theme-panel-2 py-1 text-left shadow-cta"
     >
       {profileHref && (
         <Link href={profileHref} role="menuitem" className={MENU_ITEM_CLASS} onClick={onClose}>
@@ -257,12 +257,12 @@ export function CollaboratorCard({
   // Archived rows render read-only at reduced opacity — no controls.
   if (isArchived) {
     return (
-      <div className="relative flex flex-col items-center gap-2 rounded-[16px] border border-hair bg-card p-4 text-center opacity-50">
-        <div className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-card2 text-[21px] font-bold text-lavdim">
+      <div className="relative flex flex-col items-center gap-2 rounded-[16px] border border-theme-border bg-theme-panel p-4 text-center opacity-50">
+        <div className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-theme-panel-2 text-[21px] font-bold text-theme-ink-3">
           {initials}
         </div>
         <p className="text-[14.5px] font-bold italic text-white">{name}</p>
-        <p className="text-[12.5px] text-lavdim">{proLabel ?? 'No PRO on file'}</p>
+        <p className="text-[12.5px] text-theme-ink-3">{proLabel ?? 'No PRO on file'}</p>
         <span className="mt-1 inline-flex items-center rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">
           Archived
         </span>
@@ -290,7 +290,7 @@ export function CollaboratorCard({
           : 'absolute left-3 top-3 min-h-[28px] min-w-[28px] text-base leading-none'
       }
     >
-      <span className={collaborator.is_favorite ? 'text-brandindigo' : 'text-white/15 hover:text-white/40'}>
+      <span className={collaborator.is_favorite ? 'text-theme-doing' : 'text-white/15 hover:text-white/40'}>
         {collaborator.is_favorite ? '★' : '☆'}
       </span>
     </button>
@@ -364,7 +364,7 @@ export function CollaboratorCard({
       <button
         type="button"
         onClick={onEdit}
-        className="text-[11.5px] font-semibold text-brandindigo hover:underline"
+        className="text-[11.5px] font-semibold text-theme-doing hover:underline"
       >
         {collaboratorEditActionLabel(collaborator)}
       </button>
@@ -389,17 +389,17 @@ export function CollaboratorCard({
   // the resting state discloses nothing and acting discloses nothing specific.
   const primaryAction = isClaimed ? (
     memberVisible ? (
-      <p className={`flex items-center gap-1.5 text-[12.5px] font-semibold text-brandindigo ${isRow ? '' : 'justify-center'}`}>
+      <p className={`flex items-center gap-1.5 text-[12.5px] font-semibold text-theme-people ${isRow ? '' : 'justify-center'}`}>
         <span aria-hidden>✓</span> Funūn member
       </p>
     ) : null
   ) : inviteState === 'sent' ? (
-    <p className="text-[12.5px] font-semibold text-brandindigo">
+    <p className="text-[12.5px] font-semibold text-theme-doing">
       {didResend ? 'Invite resent ✓' : 'Invite sent ✓'}
     </p>
   ) : hasBeenInvited ? (
     <div>
-      <p className="text-[12.5px] text-lavdim">
+      <p className="text-[12.5px] text-theme-ink-3">
         {inviteState === 'sending'
           ? 'Resending…'
           : invite
@@ -436,7 +436,7 @@ export function CollaboratorCard({
   // the name on the card.
   if (isRow) {
     return (
-      <div className="flex items-center gap-3 rounded-[12px] border border-hair bg-card px-3 py-2.5">
+      <div className="flex items-center gap-3 rounded-[12px] border border-theme-border bg-theme-panel px-3 py-2.5">
         {favoriteButton}
         {avatar}
         <div className="flex min-w-0 flex-1 flex-col">
@@ -444,7 +444,7 @@ export function CollaboratorCard({
           {ambiguityAction}
         </div>
         <div className="hidden shrink-0 items-center gap-2 sm:flex">
-          <span className="text-[12px] text-lavdim">{proLabel ?? 'No PRO on file'}</span>
+          <span className="text-[12px] text-theme-ink-3">{proLabel ?? 'No PRO on file'}</span>
           {ipiFlag}
         </div>
         <div className="flex shrink-0 items-center justify-end text-right">{primaryAction}</div>
@@ -455,7 +455,7 @@ export function CollaboratorCard({
 
   // ─── Card grid cell ───────────────────────────────────────────────────
   return (
-    <div className="relative flex flex-col items-center gap-2 rounded-[16px] border border-hair bg-card p-4 text-center">
+    <div className="relative flex flex-col items-center gap-2 rounded-[16px] border border-theme-border bg-theme-panel p-4 text-center">
       {favoriteButton}
       {overflowMenu}
       {avatar}
@@ -463,7 +463,7 @@ export function CollaboratorCard({
       {ambiguityAction}
 
       {/* PRO subtitle */}
-      <p className="text-[12.5px] text-lavdim">{proLabel ?? 'No PRO on file'}</p>
+      <p className="text-[12.5px] text-theme-ink-3">{proLabel ?? 'No PRO on file'}</p>
 
       {/* IPI-missing flag — subtle, only when missing (a small rights nudge) */}
       {ipiFlag}
