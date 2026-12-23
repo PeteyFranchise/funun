@@ -46,7 +46,7 @@
     "react-dom": "^18.3.0",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
-    "resend": "^4.0.0",
+    "resend": "^6.51.2",
     "stripe": "^17.7.0",
     "svix": "^1.96.1",
     "tus-js-client": "^4.3.1",
