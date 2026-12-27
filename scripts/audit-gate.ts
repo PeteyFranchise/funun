@@ -7,8 +7,12 @@
 // the latest published version so there was no patched range to move to,
 // and npm's only offered fix was a semver-major Tailwind 3.4 -> 4.3.3
 // rewrite; then on 2026-12-22 with the `resend` -> `@react-email/render` ->
-// `html-to-text` -> `htmlparser2` -> `domutils` chain, whose offered fix is
-// a two-major-version bump on the live transactional-email path.
+// `html-to-text` -> `htmlparser2` -> `domutils` chain, whose only offered
+// fix was a two-major-version bump on the live transactional-email path.
+// That second one was RESOLVED by taking the upgrade on 2026-12-26 rather
+// than by suppressing it: `resend@6.51.2` depends on only `postal-mime` and
+// `standardwebhooks` and declares `@react-email/render` as an optional peer,
+// so the whole chain left the tree. See AUDIT_DEFERRALS below.
 //
 // NOTE, because the original version of this comment said the opposite and
 // that mattered: it is NOT true that everything this gate flags is
@@ -58,24 +62,21 @@
 // script treats only the latter as fatal.
 //
 // A deferral is only as good as its stated reason, and a reason nothing
-// checks is the failure mode this repository keeps paying for. So the
-// `domutils` entries below are paired with `verifyResendReachability()`,
-// which is invoked from this script's `main()` — same npm script, therefore
-// the same required CI job (`validate` in .github/workflows/quality.yml),
-// which is what makes the deferral's own justification falsifiable rather
-// than merely asserted. See scripts/resend-reachability-guard.ts.
+// checks is the failure mode this repository keeps paying for. Any future
+// entry here whose justification is a REACHABILITY claim (rather than a
+// severity or exposure claim) must ship with a check that makes the claim
+// falsifiable in this same required CI job -- otherwise the suppression
+// outlives the reason silently.
 //
 // CLI:
 //   npx tsx scripts/audit-gate.ts
 //     Runs `npm audit --json`, evaluates it against AUDIT_DEFERRALS at
 //     threshold "high", prints every unsuppressed advisory grouped by root
 //     advisory / expired deferral / invalid or malformed deferral / stale
-//     deferral / violated reachability premise, and exits 1 if there is
-//     anything the build should fail on, else 0.
+//     deferral, and exits 1 if there is anything the build should fail on,
+//     else 0.
 
 import { execFileSync } from 'node:child_process'
-
-import { verifyResendReachability } from './resend-reachability-guard'
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -146,83 +147,21 @@ export type EvaluateResult = {
 
 // ─── The committed deferrals ────────────────────────────────────────────
 
-/**
- * Shared by both `domutils` entries, because they are the same finding
- * reached twice. Wording matters here and is quoted verbatim from the
- * 2026-12-22 ruling: it asserts UNREACHABILITY, not low severity, and every
- * clause of it is checked by `verifyResendReachability()`. An earlier draft
- * justified the deferral with "our templates, so the input is not
- * attacker-controlled" — that was false (pitch emails interpolate user- and
- * AI-authored bodies at app/api/tools/pitchplug/send/route.ts) and is why
- * the reason says what it says.
- */
-const DOMUTILS_DEFERRAL_REASON =
-  'Funūn sends email only through `lib/email/index.ts`, which constructs a raw `html`/optional ' +
-  '`text` Resend payload from an allowlist and never forwards `react`. Production source has no ' +
-  'other Resend or `@react-email` import. In the locked `resend@4.8.0` CJS and ESM ' +
-  'implementations, `@react-email/render` is dynamically imported only for a truthy `react` ' +
-  'payload, so current Funūn email requests do not execute the affected `domutils` parser paths. ' +
-  'CI enforces the wrapper-only/no-React boundary and the reviewed Resend version. Temporary ' +
-  'pending a provider-tested Resend 6 upgrade; do not renew without re-verifying those premises.'
-
 // The list was EMPTY between 2026-11-28 and 2026-12-22, and that emptiness
 // was the mechanism working rather than a gap. The zod deferral
 // (GHSA-MRHX-C7XC-M3W5) was removed on 2026-11-28 when the upgrade actually
 // landed, nearly a month before its 2026-12-21 expiry, and the gate itself
 // flagged it: "matches nothing in the current audit report -- the advisory
-// appears fixed. Remove this entry." That history is the standard the two
-// entries below are held to.
+// appears fixed. Remove this entry."
+//
+// A proposed 2026-12-22 deferral for the two domutils advisories was
+// superseded before merge by the Resend 6.51.2 upgrade, which removed the
+// vulnerable dependency chain. No suppression was carried forward.
 //
 // A dated entry here suspends a real advisory. It is not a note, and it is
 // not free: it expires on purpose, and the correct response to an expiry is
 // to re-evaluate the advisory, never to push the date out.
-//
-// ── RENEWAL CONDITIONS for the two domutils entries ──────────────────────
-// Tracked as its own piece of work in
-// `.planning/todos/pending/2027-01-19-resend-6-upgrade.md`; the ruling that
-// authorized these entries is
-// `.planning/reviews/CODEX-PROMPT-261222-audit-gate-resend-chain.md`.
-//
-// ALL of the following must be true before 2027-01-19, or the gate goes red
-// on purpose:
-//
-//   1. resend upgraded to a non-vulnerable version (npm currently
-//      recommends 6.51.0).
-//   2. The `resend -> @react-email/render -> html-to-text -> htmlparser2 ->
-//      domutils` chain no longer appears in `npm audit`.
-//   3. Both deferrals below removed.
-//   4. `npm run audit:gate` passing with NO deferral for either advisory.
-//   5. Wrapper unit tests passing for HTML, optional text, `replyTo`,
-//      sender override, suppression behaviour and idempotency-key
-//      forwarding.
-//   6. A real Resend test-domain delivery inspected for HTML / text / from
-//      / reply-to behaviour.
-//   7. At least one webhook delivery or webhook regression test confirming
-//      the SDK upgrade did not disturb existing event handling.
-//
-// If that work is incomplete at expiry, the gate SHOULD go red. Renewal
-// requires a fresh reachability review and an explicit owner decision —
-// never a date-only edit. Note that `verifyResendReachability()` pins the
-// reviewed version independently, so bumping resend without re-reviewing
-// fails the gate from the other direction too.
-export const AUDIT_DEFERRALS: readonly AuditDeferral[] = [
-  {
-    advisory: 'GHSA-42H4-GPJH-8XHF',
-    package: 'domutils',
-    reason: DOMUTILS_DEFERRAL_REASON,
-    approvedBy: 'Pete Zora (repo owner)',
-    approvedOn: '2026-12-22',
-    expires: '2027-01-19',
-  },
-  {
-    advisory: 'GHSA-67QX-9G9R-35QR',
-    package: 'domutils',
-    reason: DOMUTILS_DEFERRAL_REASON,
-    approvedBy: 'Pete Zora (repo owner)',
-    approvedOn: '2026-12-22',
-    expires: '2027-01-19',
-  },
-]
+export const AUDIT_DEFERRALS: readonly AuditDeferral[] = []
 
 // ─── Severity threshold (D-06 — applied in our code, not via npm's flag) ──
 
@@ -652,25 +591,11 @@ function main(): void {
     )
   }
 
-  // The reachability premises the domutils deferrals rest on, checked in
-  // this same script so they run in the same required CI job as the gate
-  // itself (quality.yml's `validate`). Unconditional on purpose -- see the
-  // guard's own header.
-  const reachability = verifyResendReachability()
-  for (const violation of reachability.violations) {
-    // eslint-disable-next-line no-console
-    console.error(
-      `FAIL: resend reachability premise ${violation.premise} (${violation.name}) -- ` +
-        violation.detail,
-    )
-  }
-
   const hardFailure =
     result.failures.length > 0 ||
     result.expiredDeferrals.length > 0 ||
     result.invalidDeferrals.length > 0 ||
-    result.malformedDeferrals.length > 0 ||
-    reachability.violations.length > 0
+    result.malformedDeferrals.length > 0
 
   if (hardFailure) {
     process.exit(1)
@@ -697,11 +622,6 @@ function main(): void {
           `approved ${deferral.approvedOn} by ${deferral.approvedBy}`,
       )
     }
-    // eslint-disable-next-line no-console
-    console.log(
-      `  Premises re-checked against ${reachability.filesScanned.length} production source ` +
-        'file(s); see scripts/resend-reachability-guard.ts.',
-    )
   } else {
     // eslint-disable-next-line no-console
     console.log('audit-gate: clean -- no active deferrals.')

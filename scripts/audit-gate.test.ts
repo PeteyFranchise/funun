@@ -623,70 +623,51 @@ describe('the mermaid premise the comment now rests on', () => {
   })
 })
 
-describe('the committed domutils deferrals', () => {
+describe('the empty deferral list', () => {
   const gate = readFileSync('scripts/audit-gate.ts', 'utf8')
-  const TODO_PATH = '.planning/todos/pending/2027-01-19-resend-6-upgrade.md'
 
-  it('is exactly the two domutils entries, both expiring 2027-01-19', () => {
-    expect(AUDIT_DEFERRALS).toHaveLength(2)
-    expect(AUDIT_DEFERRALS.map((d) => d.advisory).sort()).toEqual([
-      'GHSA-42H4-GPJH-8XHF',
-      'GHSA-67QX-9G9R-35QR',
-    ])
-    for (const deferral of AUDIT_DEFERRALS) {
-      expect(deferral.package).toBe('domutils')
-      expect(deferral.expires).toBe('2027-01-19')
-      expect(deferral.approvedOn).toBe('2026-12-22')
-    }
+  it('suppresses nothing', () => {
+    // 2026-12-26: the two proposed domutils entries were deleted rather than
+    // merged, because resend@6.51.2 removed the vulnerable chain from the
+    // dependency tree. Emptiness here is the mechanism working.
+    expect(AUDIT_DEFERRALS).toEqual([])
   })
 
   it('passes its own structural validator', () => {
     expect(validateDeferralSet(AUDIT_DEFERRALS)).toEqual([])
   })
 
-  it('states unreachability, not low severity, as the reason', () => {
-    for (const deferral of AUDIT_DEFERRALS) {
-      expect(deferral.reason).toContain('lib/email/index.ts')
-      expect(deferral.reason).toContain('never forwards `react`')
-      expect(deferral.reason).toContain('resend@4.8.0')
-      expect(deferral.reason).not.toMatch(/low severity|harmless/i)
-    }
-  })
-
   it('preserves the history the previously-empty list recorded', () => {
     // The emptiness between 2026-11-28 and 2026-12-22 was the mechanism
-    // working; adding entries must not erase that record.
+    // working; later edits must not erase that record.
     expect(gate).toContain('GHSA-MRHX-C7XC-M3W5')
     expect(gate).toContain('2026-11-28')
     expect(gate).toMatch(/never to push the date out/)
   })
 
-  it('records every renewal condition next to the entries', () => {
-    for (const condition of [
-      '6.51.0',
-      'no longer appears in `npm audit`',
-      'Both deferrals below removed',
-      'idempotency-key',
-      'test-domain delivery',
-      'webhook',
-    ]) {
-      expect(gate).toContain(condition)
-    }
-    expect(gate).toMatch(/never a date-only edit/)
+  it('records the superseded domutils deferral truthfully', () => {
+    // Wording is load-bearing and quoted from the 2026-12-26 ruling. The
+    // deferral existed on this integration branch but never became accepted
+    // risk on main, and the comment must not imply otherwise -- "superseded
+    // before merge", never "expired" or "renewed".
+    expect(gate).toContain(
+      'A proposed 2026-12-22 deferral for the two domutils advisories was',
+    )
+    expect(gate).toContain('superseded before merge by the Resend 6.51.2 upgrade, which removed the')
+    expect(gate).toContain('vulnerable dependency chain. No suppression was carried forward.')
+    expect(gate).not.toMatch(/domutils deferrals? (expired|renewed|was extended)/i)
   })
 
-  it('is discoverable from the tracked follow-up, and vice versa', () => {
-    expect(gate).toContain(TODO_PATH)
-    expect(existsSync(TODO_PATH)).toBe(true)
-
-    const todo = readFileSync(TODO_PATH, 'utf8')
-    expect(todo).toContain('scripts/audit-gate.ts')
-    expect(todo).toContain('scripts/resend-reachability-guard.ts')
-    expect(todo).toContain(
-      '.planning/reviews/CODEX-PROMPT-261222-audit-gate-resend-chain.md',
-    )
-    expect(todo).toContain('GHSA-42H4-GPJH-8XHF')
-    expect(todo).toContain('GHSA-67QX-9G9R-35QR')
+  it('keeps no residue of the deleted deferral machinery', () => {
+    // The entries, their shared reason, the renewal-condition block and the
+    // tracked follow-up todo all went together. A leftover renewal condition
+    // or todo reference would describe an obligation that no longer exists.
+    expect(gate).not.toContain('GHSA-42H4-GPJH-8XHF')
+    expect(gate).not.toContain('GHSA-67QX-9G9R-35QR')
+    expect(gate).not.toContain('DOMUTILS_DEFERRAL_REASON')
+    expect(gate).not.toContain('RENEWAL CONDITIONS')
+    expect(gate).not.toContain('2027-01-19')
+    expect(existsSync('.planning/todos/pending/2027-01-19-resend-6-upgrade.md')).toBe(false)
   })
 })
 
