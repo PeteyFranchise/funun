@@ -1,14 +1,30 @@
 #!/usr/bin/env node
 // ─── Audit gate ──────────────────────────────────────────────────────────
-// `npm audit --audit-level=high` exits 1 on `main` today — the whole repo's
-// CI `validate` job is red, blocking every PR regardless of what it touches
-// (F1). The root cause is `braces` (GHSA-vfj7-8cjw-p6xm): 3.0.3 is both the
-// installed AND the latest published version, so there is no patched range
-// to upgrade to. npm's only offered fix is `isSemVerMajor` — a Tailwind
-// 3.4 -> 4.3.3 rewrite (F2) — which is not an acceptable "audit fix." All 7
-// flagged packages are devDependencies-only; `npm audit --omit=dev
-// --audit-level=moderate` already reports zero vulnerabilities (F1), so
-// none of this reaches the deployed bundle.
+// A blanket `npm audit --audit-level=high` step turns any unfixed advisory
+// anywhere in the tree into a red CI `validate` job, which blocks every PR
+// in the repository regardless of what it touches. That happened twice:
+// first with `braces` (GHSA-vfj7-8cjw-p6xm), whose installed 3.0.3 was also
+// the latest published version so there was no patched range to move to,
+// and npm's only offered fix was a semver-major Tailwind 3.4 -> 4.3.3
+// rewrite; then on 2026-12-22 with the `resend` -> `@react-email/render` ->
+// `html-to-text` -> `htmlparser2` -> `domutils` chain, whose only offered
+// fix was a two-major-version bump on the live transactional-email path.
+// That second one was RESOLVED by taking the upgrade on 2026-12-26 rather
+// than by suppressing it: `resend@6.51.2` depends on only `postal-mime` and
+// `standardwebhooks` and declares `@react-email/render` as an optional peer,
+// so the whole chain left the tree. See AUDIT_DEFERRALS below.
+//
+// NOTE, because the original version of this comment said the opposite and
+// that mattered: it is NOT true that everything this gate flags is
+// dev-only. `npm audit --omit=dev` is not a safe simplification here and
+// must not be added (D-08). `mermaid` is a PRODUCTION dependency
+// (`dependencies` in package.json), dynamically imported by
+// `components/playbook/PlaybookDiagram.tsx:28`, and it was the sole path to
+// the `es-toolkit` advisory cleared on 2026-12-22. Dev dependencies are
+// audited on purpose as well: build and test dependencies execute in CI, so
+// they carry real supply-chain and developer-machine risk. If the owner
+// moves the risk bar, change THIS gate's threshold — never add a second
+// `npm audit` authority alongside it.
 //
 // This script replaces the blanket `--audit-level=high` step with a
 // dependency-free gate that applies the severity threshold itself (so no
@@ -29,7 +45,15 @@
 // micromatch -> braces -> GHSA-vfj7-8cjw-p6xm`). A gate that matches the
 // GHSA against advisory objects only would suppress `braces` alone and
 // still fail CI on the other six (F4). `resolveAdvisories` below walks that
-// graph with a cycle guard.
+// graph with a cycle guard. The 2026-12-22 `domutils` chain has the same
+// shape: only the `domutils` key carries the two advisory objects, and
+// `resend`, `@react-email/render`, `html-to-text` and `htmlparser2` all
+// reach them through string `via` hops.
+//
+// That mixed graph is also why raw FAIL lines over-count. Two root
+// advisories reached through five packages printed as ten independent
+// lines, which reads like ten vulnerabilities and invites ten separate
+// fixes for one upgrade. Output is grouped by root advisory below (D-09).
 //
 // A second subtlety: `npm audit --json` EXITS 1 whenever vulnerabilities
 // exist, while still writing valid JSON to stdout (F6). Exit code alone
@@ -37,12 +61,20 @@
 // unreachable, no parseable output" (a real failure) — see D-05. This
 // script treats only the latter as fatal.
 //
+// A deferral is only as good as its stated reason, and a reason nothing
+// checks is the failure mode this repository keeps paying for. Any future
+// entry here whose justification is a REACHABILITY claim (rather than a
+// severity or exposure claim) must ship with a check that makes the claim
+// falsifiable in this same required CI job -- otherwise the suppression
+// outlives the reason silently.
+//
 // CLI:
 //   npx tsx scripts/audit-gate.ts
 //     Runs `npm audit --json`, evaluates it against AUDIT_DEFERRALS at
-//     threshold "high", prints every unsuppressed advisory / expired
-//     deferral / invalid deferral / stale deferral, and exits 1 if there is
-//     anything the build should fail on, else 0.
+//     threshold "high", prints every unsuppressed advisory grouped by root
+//     advisory / expired deferral / invalid or malformed deferral / stale
+//     deferral, and exits 1 if there is anything the build should fail on,
+//     else 0.
 
 import { execFileSync } from 'node:child_process'
 
@@ -93,27 +125,43 @@ export type AuditDeferral = {
 
 export type DeferralClassification = 'active' | 'expired' | 'invalid-date'
 
+/** A structurally broken deferral, with what is wrong with it. */
+export type DeferralDefect = {
+  deferral: AuditDeferral
+  problem: string
+}
+
 export type EvaluateResult = {
   failures: Array<{ package: string; advisory: AuditAdvisory }>
   staleDeferrals: AuditDeferral[]
   expiredDeferrals: AuditDeferral[]
   invalidDeferrals: AuditDeferral[]
+  /**
+   * Structural defects (duplicate ids, empty reason/approver, bad or
+   * inconsistent dates) and package/dependency mismatches. Hard failures,
+   * kept separate from `invalidDeferrals` so the existing `expires`-specific
+   * reporting keeps its own wording.
+   */
+  malformedDeferrals: DeferralDefect[]
 }
 
-// ─── The one committed deferral ─────────────────────────────────────────
+// ─── The committed deferrals ────────────────────────────────────────────
 
-export const AUDIT_DEFERRALS: readonly AuditDeferral[] = [
-  // Empty, and that is the mechanism working rather than a gap.
-  //
-  // The zod deferral (GHSA-MRHX-C7XC-M3W5) was removed on 2026-11-28 when the
-  // upgrade actually landed, nearly a month before its 2026-12-21 expiry. The
-  // gate itself flagged it: "matches nothing in the current audit report -- the
-  // advisory appears fixed. Remove this entry."
-  //
-  // A dated entry here suspends a real advisory. It is not a note, and it is not
-  // free: it expires on purpose, and the correct response to an expiry is to
-  // re-evaluate the advisory, never to push the date out.
-]
+// The list was EMPTY between 2026-11-28 and 2026-12-22, and that emptiness
+// was the mechanism working rather than a gap. The zod deferral
+// (GHSA-MRHX-C7XC-M3W5) was removed on 2026-11-28 when the upgrade actually
+// landed, nearly a month before its 2026-12-21 expiry, and the gate itself
+// flagged it: "matches nothing in the current audit report -- the advisory
+// appears fixed. Remove this entry."
+//
+// A proposed 2026-12-22 deferral for the two domutils advisories was
+// superseded before merge by the Resend 6.51.2 upgrade, which removed the
+// vulnerable dependency chain. No suppression was carried forward.
+//
+// A dated entry here suspends a real advisory. It is not a note, and it is
+// not free: it expires on purpose, and the correct response to an expiry is
+// to re-evaluate the advisory, never to push the date out.
+export const AUDIT_DEFERRALS: readonly AuditDeferral[] = []
 
 // ─── Severity threshold (D-06 — applied in our code, not via npm's flag) ──
 
@@ -179,12 +227,120 @@ export function advisoryId(advisory: AuditAdvisory): string {
  * stays a pure function; never read the clock inside it.
  */
 export function classifyDeferral(entry: AuditDeferral, now: Date): DeferralClassification {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.expires)) return 'invalid-date'
+  const expiresDay = parseCalendarDate(entry.expires)
+  if (!expiresDay) return 'invalid-date'
 
-  const expiresEndOfDay = new Date(`${entry.expires}T23:59:59.999Z`)
-  if (Number.isNaN(expiresEndOfDay.getTime())) return 'invalid-date'
-
+  const expiresEndOfDay = new Date(expiresDay.getTime() + END_OF_DAY_OFFSET_MS)
   return now.getTime() <= expiresEndOfDay.getTime() ? 'active' : 'expired'
+}
+
+const END_OF_DAY_OFFSET_MS = 24 * 60 * 60 * 1000 - 1
+
+/**
+ * Parses YYYY-MM-DD as a REAL calendar date at UTC midnight, or returns null
+ * (D-10). The shape check alone is not enough, and this is not theoretical:
+ * `new Date('2027-02-31T23:59:59.999Z')` does not throw and is not NaN — it
+ * silently normalizes to 2027-03-03, so the previous implementation would
+ * have classified an impossible `expires` as `active` and handed the
+ * deferral two extra days of suppression. Month overflow (`2027-13-01`) does
+ * yield NaN; day overflow does not. Round-tripping the parsed components
+ * catches both without caring which is which.
+ */
+export function parseCalendarDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return null
+
+  const [, year, month, day] = match
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  if (Number.isNaN(parsed.getTime())) return null
+
+  const roundTripped =
+    parsed.getUTCFullYear() === Number(year) &&
+    parsed.getUTCMonth() + 1 === Number(month) &&
+    parsed.getUTCDate() === Number(day)
+
+  return roundTripped ? parsed : null
+}
+
+// ─── Deferral well-formedness (D-10 — enforced in the evaluator) ─────────
+
+/**
+ * Structural defects in the deferral list itself, independent of any audit
+ * report. These used to be checked only by the committed-array Jest test in
+ * `audit-gate.test.ts`, which is the wrong place for them: that test can be
+ * skipped, retargeted by a bracketed path that silently matches zero tests,
+ * or simply not run by someone invoking `npm run audit:gate` directly. A
+ * malformed deferral must fail the GATE, because the gate is the thing whose
+ * output is trusted. The Jest test stays as a second opinion.
+ *
+ * Every defect here is a HARD failure, never a warning: a deferral that
+ * cannot be read is a suppression nobody authorized.
+ */
+export function validateDeferralSet(deferrals: readonly AuditDeferral[]): DeferralDefect[] {
+  const defects: DeferralDefect[] = []
+  const seenAdvisoryIds = new Map<string, number>()
+
+  deferrals.forEach((deferral, index) => {
+    const id = deferral.advisory.toUpperCase()
+
+    // D-10a: duplicate advisory ids. `activeByAdvisoryId` is a Map keyed on
+    // the id, so a second entry for the same advisory silently overwrote the
+    // first -- two different reasons, approvers and expiry dates collapsing
+    // into whichever happened to be last. Reject rather than pick a winner.
+    const firstIndex = seenAdvisoryIds.get(id)
+    if (firstIndex !== undefined) {
+      defects.push({
+        deferral,
+        problem:
+          `duplicate advisory id -- ${deferral.advisory} is already deferred by entry ` +
+          `${firstIndex + 1}. Two entries for one advisory means one of them (with its own ` +
+          'reason, approver and expiry) is silently ignored. Keep exactly one.',
+      })
+    } else {
+      seenAdvisoryIds.set(id, index)
+    }
+
+    // D-10b: a reason or approver that says nothing. The entry's whole
+    // authority is the human assertion; an empty one is permission with no
+    // author.
+    if (deferral.reason.trim().length === 0) {
+      defects.push({
+        deferral,
+        problem: 'empty reason -- a deferral with no stated justification authorizes nothing.',
+      })
+    }
+    if (deferral.approvedBy.trim().length === 0) {
+      defects.push({
+        deferral,
+        problem: 'empty approvedBy -- a deferral with no named approver authorizes nothing.',
+      })
+    }
+
+    // D-10c: `approvedOn` was previously never validated at all -- only
+    // `expires` was. An unparseable approval date makes the audit trail
+    // unreadable, and `approvedOn` after `expires` describes a window that
+    // never existed.
+    const approvedOn = parseCalendarDate(deferral.approvedOn)
+    const expires = parseCalendarDate(deferral.expires)
+    if (!approvedOn) {
+      defects.push({
+        deferral,
+        problem:
+          `approvedOn ("${deferral.approvedOn}") is not a real calendar date in YYYY-MM-DD ` +
+          'form.',
+      })
+    }
+    if (approvedOn && expires && approvedOn.getTime() > expires.getTime()) {
+      defects.push({
+        deferral,
+        problem:
+          `approvedOn (${deferral.approvedOn}) is after expires (${deferral.expires}) -- that ` +
+          'describes a suspension window that never opened.',
+      })
+    }
+  })
+
+  return defects
 }
 
 // ─── Evaluation (D-07 — suppression requires ALL advisories covered) ─────
@@ -223,6 +379,40 @@ export function evaluate(params: {
     } else {
       invalidDeferrals.push(deferral)
     }
+  }
+
+  const malformedDeferrals: DeferralDefect[] = validateDeferralSet(deferrals)
+
+  // D-10d: `package` must name the package the advisory actually originates
+  // in. Suppression was keyed on the GHSA alone, which made `package` purely
+  // documentary -- a field whose name claims to identify the suspended
+  // dependency while nothing checked that it did. That is the named failure
+  // class in `label-integrity-funun`, and this repository has shipped it to
+  // production twice. An entry reading `package: 'lodash'` against a
+  // `domutils` advisory would have suppressed it just the same, and the
+  // reviewer reading the list would have been misinformed by the gate's own
+  // record. Mismatches are reported AND withheld from suppression below.
+  const mismatchedAdvisoryIds = new Set<string>()
+  for (const [id, deferral] of activeByAdvisoryId) {
+    for (const pkgName of Object.keys(report.vulnerabilities)) {
+      for (const advisory of resolveAdvisories(report, pkgName)) {
+        if (advisoryId(advisory) !== id) continue
+        if (advisory.dependency === deferral.package) continue
+        if (mismatchedAdvisoryIds.has(id)) continue
+        mismatchedAdvisoryIds.add(id)
+        malformedDeferrals.push({
+          deferral,
+          problem:
+            `package mismatch -- the entry claims package "${deferral.package}", but ` +
+            `${deferral.advisory} originates in "${advisory.dependency}". Fix the entry rather ` +
+            'than relying on the advisory id alone; the suppression is withheld until it names ' +
+            'the right dependency.',
+        })
+      }
+    }
+  }
+  for (const id of mismatchedAdvisoryIds) {
+    activeByAdvisoryId.delete(id)
   }
 
   const matchedAdvisoryIds = new Set<string>()
@@ -268,7 +458,41 @@ export function evaluate(params: {
     }
   }
 
-  return { failures, staleDeferrals, expiredDeferrals, invalidDeferrals }
+  return { failures, staleDeferrals, expiredDeferrals, invalidDeferrals, malformedDeferrals }
+}
+
+// ─── Output grouping (D-09) ────────────────────────────────────────────────
+
+export type GroupedFailure = {
+  advisoryId: string
+  advisory: AuditAdvisory
+  /** Every package in the report that reaches this advisory, sorted. */
+  packages: string[]
+}
+
+/**
+ * Collapses per-package failure lines into one entry per ROOT advisory.
+ * Ten FAIL lines for the `domutils` chain were two findings with one fix
+ * between them; printed flat they read as ten independent vulnerabilities
+ * and invite ten separate investigations. Grouping is presentation only --
+ * it never changes whether the gate fails.
+ */
+export function groupFailuresByAdvisory(
+  failures: EvaluateResult['failures'],
+): GroupedFailure[] {
+  const groups = new Map<string, GroupedFailure>()
+  for (const failure of failures) {
+    const id = advisoryId(failure.advisory)
+    const existing = groups.get(id)
+    if (existing) {
+      if (!existing.packages.includes(failure.package)) existing.packages.push(failure.package)
+    } else {
+      groups.set(id, { advisoryId: id, advisory: failure.advisory, packages: [failure.package] })
+    }
+  }
+  return [...groups.values()]
+    .map((group) => ({ ...group, packages: group.packages.sort() }))
+    .sort((a, b) => a.advisoryId.localeCompare(b.advisoryId))
 }
 
 // ─── CLI ───────────────────────────────────────────────────────────────────
@@ -319,11 +543,19 @@ function main(): void {
   const report = runNpmAudit()
   const result = evaluate({ report, deferrals: AUDIT_DEFERRALS, threshold: 'high', now: new Date() })
 
-  for (const failure of result.failures) {
-    const id = advisoryId(failure.advisory)
+  // Grouped by root advisory (D-09), with the affected packages named on a
+  // continuation line -- the package list is the useful detail, but it is
+  // one finding, not N.
+  for (const group of groupFailuresByAdvisory(result.failures)) {
     // eslint-disable-next-line no-console
     console.error(
-      `FAIL: ${failure.package} -- ${id} (${failure.advisory.severity}) ${failure.advisory.url}`,
+      `FAIL: ${group.advisoryId} (${group.advisory.severity}) in ` +
+        `${group.advisory.dependency} -- ${group.advisory.url}`,
+    )
+    // eslint-disable-next-line no-console
+    console.error(
+      `      reached through ${group.packages.length} package path(s): ` +
+        group.packages.join(', '),
     )
   }
 
@@ -344,6 +576,13 @@ function main(): void {
     )
   }
 
+  for (const malformed of result.malformedDeferrals) {
+    // eslint-disable-next-line no-console
+    console.error(
+      `FAIL: deferral for ${malformed.deferral.advisory} is malformed -- ${malformed.problem}`,
+    )
+  }
+
   for (const stale of result.staleDeferrals) {
     // eslint-disable-next-line no-console
     console.warn(
@@ -355,7 +594,8 @@ function main(): void {
   const hardFailure =
     result.failures.length > 0 ||
     result.expiredDeferrals.length > 0 ||
-    result.invalidDeferrals.length > 0
+    result.invalidDeferrals.length > 0 ||
+    result.malformedDeferrals.length > 0
 
   if (hardFailure) {
     process.exit(1)
@@ -371,6 +611,17 @@ function main(): void {
       `audit-gate: clean -- ${activeDeferrals.length} active deferral(s), earliest expiry ` +
         `${earliestExpiry}.`,
     )
+    // Named individually, not just counted. A clean run that silently
+    // swallows what it is suppressing is how a deferral becomes invisible
+    // and then permanent; the point of this gate is that the suspension
+    // stays on the record every time it is relied upon.
+    for (const deferral of activeDeferrals) {
+      // eslint-disable-next-line no-console
+      console.log(
+        `  DEFERRED: ${deferral.advisory} (${deferral.package}) until ${deferral.expires}, ` +
+          `approved ${deferral.approvedOn} by ${deferral.approvedBy}`,
+      )
+    }
   } else {
     // eslint-disable-next-line no-console
     console.log('audit-gate: clean -- no active deferrals.')
