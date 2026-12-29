@@ -125,7 +125,7 @@ describe('artist route-surface manifest — the live partition', () => {
     }
   })
 
-  it('no row claims V2 canonical-paint closure — 42.4 produces no V2 census', () => {
+  it('no row claims V2 canonical-paint closure — 42.4 measures the V2 population and closes none of it', () => {
     for (const row of manifest.routes) {
       expect(row.closedUnderPredicate).not.toBe('V2')
     }

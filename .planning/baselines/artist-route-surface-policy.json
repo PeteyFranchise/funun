@@ -4,7 +4,7 @@
   "generatedForPhase": "42.4",
   "predicateVersions": {
     "V1": "Legacy-key closure. Does this boundary contain any of the eleven named legacy Funun palette utilities (LEGACY_VOCABULARY)? The predicate 42.2 and 42.3 proved.",
-    "V2": "Canonical-paint closure. V1 empty AND every other paint consumer is canonical semantic paint, a named reasoned exception, or a violation. Requires zero UNCLASSIFIED paint, not zero literal colour. Its census is blocked on PR #255 and is not produced by 42.4.",
+    "V2": "Canonical-paint closure. V1 empty AND every other paint consumer is canonical semantic paint, a named reasoned exception, or a violation. Requires zero UNCLASSIFIED paint, not zero literal colour. Its predicate and scanner are lib/tailwind-guard/canonical-paint.ts and its census is .planning/baselines/artist-canonical-paint-census.json, produced by 42.4-02 on the tree that integrated PR #255. No route is closed under V2.",
     "not-applicable": "The route paints no artist surface: a non-rendering redirect, or a declared fixed-theme island governed by its own palette instead."
   },
   "fixedThemePolicies": {
