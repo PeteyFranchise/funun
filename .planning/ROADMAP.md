@@ -3752,6 +3752,50 @@ inventory; enumerate every nested layout and which descendants it wraps — sett
 the root artist layout was not the complete framework population; and recompute 42.2's and 42.3's
 V2 gaps.
 
+##### DISCHARGED 2026-12-28 — the V2 census exists, and 2,285 / 163 / 70 are retired
+
+Run on `621bfb9e` (the merge that brought `origin/main` `64750c08` in). Full report:
+`.planning/phases/42.4-.../42.4-V2-CANONICAL-PAINT-CENSUS.md`. Artifacts:
+`lib/tailwind-guard/canonical-paint.ts` (predicate, scanner, exception register),
+`.planning/baselines/artist-canonical-paint-census.json` (6,273 findings across 204 files,
+12 populations), `scripts/measure-v2-canonical-paint-census.ts`,
+`scripts/verify-v1-artist-census.ts`, `__tests__/canonical-paint-v2.test.ts` (56 arms).
+**Nothing was converted; no marker was applied; no route changed closure state.**
+
+- **V1 re-verified: all thirteen recorded figures reproduce EXACTLY.** 103 files / 1,192
+  usages combined; route union 91 / 1,091; overlap 8 / 49; 42.10 at 10 / 94. The per-phase
+  ceilings differ from the batch closures by a constant **+1 file / +5 usages** — one shared
+  module, `components/layout/Topbar.tsx`, fenced out of every content boundary until 42.11.
+- **White: SURVEY 2,285 / 163 → CENSUS 2,282 / 162.** The survey reproduces exactly on this
+  tree under its own method, so it was right about what it measured; the delta is −4 comment
+  text, −1/−1 the design-system declaration layer, +2 V2's wider prefix set (`stroke-white`,
+  and one `border-white/15` the comment handler loses).
+- **Raw indigo family: SURVEY 70 → CENSUS 72** (`indigo` 65, `fuchsia` 7, `violet` and
+  `purple` enumerated at zero).
+- **The union carries 3,366 UNCLASSIFIED paint usages across 186 files** against V1's 1,192
+  across 103. Per batch: 42.5 **1,036** · 42.6 **295** · 42.7 **149** · 42.8 **593** · 42.9
+  **212** · 42.10 **240** · 42.11 **89**. 42.5's V1 ceiling of 196 sits under a V2 population
+  **5.3× larger**.
+- **The 42.2 / 42.3 V2 gap: 752 unclassified usages across a 141-module union, V1 legacy
+  still 0 for both.** 42.2 is 213 across 30 files; 42.3 is 589 across 16, of which **278 are
+  in `MetadataStudio.tsx` alone**. 101 of the 141 modules sit in NO 42.5–42.11 batch.
+  **Whether this is its own phase or folds into later batches remains deliberately
+  undecided** — the measurement is presented, the decision is the owner's.
+- **New finding, inside V1's own vocabulary:** 26 legacy-key usages live in prefixes V1's
+  regex does not cover (`from-brandindigo` ×10, `to-brandfuchsia` ×10, `placeholder-lavdim`
+  ×3, `stroke-lav`, `stroke-lavdim`, `divide-hair`) — twelve of them the legacy brand
+  gradient written as gradient stops. **No V1 gate has ever seen them.** They do not
+  undermine 42.2 or 42.3: both report legacy 0 under the wider prefix set too.
+- **New finding about the one comment handler:** `blankCommentsPreservingPositions` blanks
+  from `//` to end of line, which inside a regex literal (`/^https?:\/\//i`) is not a
+  comment — on a long JSX line it blanks real paint after it. Three lines in the union are
+  affected. **V1 is unmoved: 1,192 under both methods, zero files differing.** Recorded as a
+  live hazard, not a correction.
+- **42.11's population needed a measured correction:** `Topbar.tsx` is NOT imported by
+  `app/(artist)/layout.tsx` — 14 route pages import it directly — so the obvious shell walk
+  produced a 42.11 population with no Topbar in it. It is now a root of that walk, and the
+  generator throws if it is ever absent.
+
 #### Forced groupings — facts about today's import graph, not permanent architecture
 
 Four pairs may not be split, each because both routes reach the same legacy-carrying
