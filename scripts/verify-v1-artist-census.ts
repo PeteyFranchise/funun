@@ -26,6 +26,7 @@ import path from 'node:path'
 import {
   LEGACY_VOCABULARY,
   blankCommentsPreservingPositions,
+  languageForPath,
   findLegacyUsages,
   transitiveClosure,
   trackedFiles,
@@ -66,7 +67,7 @@ export function censusClosure(roots: readonly string[]): { reached: string[]; ce
   const perFile = new Map<string, number>()
   let usages = 0
   for (const rel of reached) {
-    const blanked = blankCommentsPreservingPositions(readFileSync(toAbs(rel), 'utf8'))
+    const blanked = blankCommentsPreservingPositions(readFileSync(toAbs(rel), 'utf8'), languageForPath(rel))
     const hits = findLegacyUsages(blanked)
     if (hits.length > 0) {
       perFile.set(rel, hits.length)
@@ -158,9 +159,25 @@ export function computeV1Census(): V1CensusResult {
   }
 }
 
-/** The six figures 42.4-POST-MERGE-RECOMPUTE.md records, as a checkable
- * contract. A moved figure is reported by name, never silently absorbed. */
-export const RECORDED_V1_FIGURES = {
+/**
+ * THE HISTORICAL FIGURES, MEASURED WITH THE NARROW MATCHER.
+ *
+ * These are the thirteen figures `42.4-POST-MERGE-RECOMPUTE.md` records
+ * and every 42.1–42.3 artifact quotes. They were produced by
+ * `findLegacyUsages` when it recognised the eleven `LEGACY_VOCABULARY`
+ * keys in SEVEN utility prefixes only — `bg text border outline accent
+ * decoration ring` — and was blind to the same keys written as a gradient
+ * stop, placeholder, stroke, divide, ring offset or directional border
+ * side. That was a predicate bug, repaired by 42.4-03.
+ *
+ * They are kept, LABELLED, rather than overwritten. Deleting them would
+ * make the corrected numbers look like they had always been the numbers,
+ * which is the one thing a corrected measurement must not do. NOTHING
+ * RECOMPUTES THEM — the narrow matcher no longer exists, by design (one
+ * canonical V1 predicate, not two competing meanings of "legacy"), so
+ * these are a record, not a live comparison.
+ */
+export const NARROW_MATCHER_V1_FIGURES = {
   trackedRoutes: 49,
   routeUnionFiles: 91,
   routeUnionUsages: 1091,
@@ -174,6 +191,99 @@ export const RECORDED_V1_FIGURES = {
   shellOnlyUsages: 101,
   phase4210Files: 10,
   phase4210Usages: 94,
+} as const
+
+/**
+ * The thirteen CURRENT figures, measured with the one canonical V1
+ * predicate after the 42.4-03 prefix repair. A moved figure is reported by
+ * name, never silently absorbed.
+ *
+ * FIVE of the thirteen moved, and every unit is accounted for:
+ *   routeUnionUsages      1091 -> 1113   (+22)
+ *   injectedUnionUsages    150 ->  158   (+8)
+ *   overlapUsages           49 ->   53   (+4, counted in both above)
+ *   combinedUsages        1192 -> 1218   (+26 = 22 + 8 - 4)
+ *   shellOnlyUsages        101 ->  105   (+4)
+ * The other eight — every FILE count, `trackedRoutes`, and both 42.10
+ * figures — did not move at all. All 26 newly-visible usages sit in files
+ * that already carried at least one narrow-visible usage, which is why no
+ * file count changes, and no settings route reaches any of them.
+ */
+export const RECORDED_V1_FIGURES = {
+  trackedRoutes: 49,
+  routeUnionFiles: 91,
+  routeUnionUsages: 1113,
+  injectedUnionFiles: 20,
+  injectedUnionUsages: 158,
+  overlapFiles: 8,
+  overlapUsages: 53,
+  combinedFiles: 103,
+  combinedUsages: 1218,
+  shellOnlyFiles: 12,
+  shellOnlyUsages: 105,
+  phase4210Files: 10,
+  phase4210Usages: 94,
+} as const
+
+/**
+ * The 26 usages the narrow matcher could not see, by token, with their
+ * total. Inventoried here rather than in prose so the correction is
+ * re-derivable: these are the eleven keys appearing in prefixes V1's old
+ * regex did not cover, NOT new vocabulary.
+ *
+ * Twelve of them are the legacy brand gradient written as `from-`/`to-`
+ * stops, in `WorkCard`, four `messages/` components, `MessagesIcon`,
+ * `NotificationPanel`, `PlaybackView` x2 and `VaultProjectCard`.
+ */
+export const WIDENED_PREFIX_RECOVERY = {
+  'from-brandindigo': 6,
+  'to-brandfuchsia': 6,
+  'from-brandindigo/40': 3,
+  'to-brandfuchsia/30': 3,
+  'placeholder-lavdim': 3,
+  'from-brandindigo/20': 1,
+  'to-brandfuchsia/20': 1,
+  'stroke-lav': 1,
+  'stroke-lavdim': 1,
+  'divide-hair': 1,
+} as const
+
+/**
+ * THE RECONCILIATION the ruling required before any corrected number is
+ * published, VERIFIED rather than restated.
+ *
+ * The 42.4 census doc explained the gap between "26 usages" and the
+ * reported 1,192 -> 1,217 as *"1,217 - 1,192 = 25 for the union including
+ * the declaration layer; the 26th is the `bg-ink` inside `artist-theme.ts`'s
+ * provenance string."* That account is ARITHMETICALLY RIGHT and
+ * DESCRIPTIVELY WRONG, and the wrong half matters: `bg-ink` is not one of
+ * the 26. It is a `bg-` usage the NARROW matcher already saw, and what
+ * removes it is V2's declaration-layer exclusion, not the prefix widening.
+ *
+ * Measured, three independent figures:
+ *   V1 narrow, union INCLUDING the declaration layer   1,192
+ *   V1 widened, union INCLUDING the declaration layer  1,218   (+26)
+ *   V2 conjunct 1, surface population (declaration
+ *     layer EXCLUDED)                                  1,217
+ *
+ * So: 1,192 + 26 (newly visible in wide prefixes) - 1 (`bg-ink` at
+ * `components/artist/artist-theme.ts:145`, which the declaration-layer
+ * exclusion removes from the SURFACE population) = 1,217. The two
+ * populations are not the same population, which is the whole of the
+ * discrepancy. `artist-theme.ts:148`'s `text-white` is not a legacy key
+ * and plays no part.
+ *
+ * The canonical V1 figure for the artist union is therefore 1,218, and
+ * V2's 1,217 is the same tree measured over a deliberately smaller
+ * population.
+ */
+export const RECONCILIATION = {
+  v1NarrowCombinedUsages: 1192,
+  widenedPrefixRecovery: 26,
+  declarationLayerLegacyUsages: 1,
+  declarationLayerSite: 'components/artist/artist-theme.ts:145 (bg-ink, inside a provenance `source:` string)',
+  v1WidenedCombinedUsages: 1218,
+  v2Conjunct1SurfacePopulation: 1217,
 } as const
 
 export function compareToRecorded(r: V1CensusResult): string[] {
@@ -226,11 +336,52 @@ function main(): void {
   for (const u of r.unknown) console.log(`  ${u}`)
   console.log('')
 
+  console.log('── Narrow-matcher history, and the repair ────────────────────')
+  console.log('The figures below labelled NARROW were measured before 42.4-03 by a')
+  console.log('matcher that saw the eleven keys in SEVEN prefixes only. They are')
+  console.log('history, not a live measurement — nothing recomputes them.')
+  console.log('')
+  console.log('figure                 NARROW (historical)   CANONICAL (widened)   delta')
+  for (const key of Object.keys(RECORDED_V1_FIGURES) as (keyof typeof RECORDED_V1_FIGURES)[]) {
+    const was = NARROW_MATCHER_V1_FIGURES[key]
+    const now = RECORDED_V1_FIGURES[key]
+    const delta = now - was
+    console.log(
+      `  ${key.padEnd(20)} ${String(was).padStart(10)}          ${String(now).padStart(10)}          ${delta === 0 ? '—' : `+${delta}`}`
+    )
+  }
+  console.log('')
+  console.log(`reconciliation: ${RECONCILIATION.v1NarrowCombinedUsages} + ${RECONCILIATION.widenedPrefixRecovery} (wide-prefix recovery) - ${RECONCILIATION.declarationLayerLegacyUsages} (declaration layer) = ${RECONCILIATION.v2Conjunct1SurfacePopulation} = V2 conjunct 1`)
+  console.log(`                canonical V1 union figure = ${RECONCILIATION.v1WidenedCombinedUsages} (declaration layer INCLUDED)`)
+  console.log(`                removed from the surface population: ${RECONCILIATION.declarationLayerSite}`)
+  const recoveryTotal = Object.values(WIDENED_PREFIX_RECOVERY).reduce((a, b) => a + b, 0)
+  console.log(`wide-prefix recovery, by token (total ${recoveryTotal}):`)
+  for (const [token, n] of Object.entries(WIDENED_PREFIX_RECOVERY)) console.log(`  ${token.padEnd(22)} ${n}`)
+  if (recoveryTotal !== RECONCILIATION.widenedPrefixRecovery) {
+    console.log(`BROKEN RECONCILIATION: the per-token inventory sums to ${recoveryTotal}, not ${RECONCILIATION.widenedPrefixRecovery}`)
+    process.exitCode = 1
+  }
+  if (
+    RECONCILIATION.v1NarrowCombinedUsages + RECONCILIATION.widenedPrefixRecovery !==
+    RECONCILIATION.v1WidenedCombinedUsages
+  ) {
+    console.log('BROKEN RECONCILIATION: narrow + recovery does not equal the widened union figure')
+    process.exitCode = 1
+  }
+  if (
+    RECONCILIATION.v1WidenedCombinedUsages - RECONCILIATION.declarationLayerLegacyUsages !==
+    RECONCILIATION.v2Conjunct1SurfacePopulation
+  ) {
+    console.log('BROKEN RECONCILIATION: the widened union minus the declaration layer does not equal V2 conjunct 1')
+    process.exitCode = 1
+  }
+  console.log('')
+
   const deltas = compareToRecorded(r)
   if (deltas.length === 0) {
-    console.log('AGREES with 42.4-POST-MERGE-RECOMPUTE.md on all 13 figures.')
+    console.log('AGREES with the recorded CANONICAL figures on all 13.')
   } else {
-    console.log(`DELTA against 42.4-POST-MERGE-RECOMPUTE.md — ${deltas.length} figure(s) moved:`)
+    console.log(`DELTA against the recorded CANONICAL figures — ${deltas.length} figure(s) moved:`)
     for (const d of deltas) console.log(`  ${d}`)
     process.exitCode = 1
   }

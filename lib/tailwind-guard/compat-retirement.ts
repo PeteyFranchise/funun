@@ -31,7 +31,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import * as ts from 'typescript'
-import { blankCommentsPreservingPositions, trackedFiles, classifySpecifier, resolveLocalSpecifier } from './surface-closure'
+import { blankCommentsPreservingPositions, languageForPath, trackedFiles, classifySpecifier, resolveLocalSpecifier } from './surface-closure'
 
 export type UtilityKind = 'text' | 'border' | 'background'
 export type CompatRole = 'doing' | 'people'
@@ -461,7 +461,7 @@ export function scanTrackedSourceForRetiredCompatNames(
       continue
     }
     scannedFileCount++
-    const blanked = blankCommentsPreservingPositions(source)
+    const blanked = blankCommentsPreservingPositions(source, languageForPath(relPath))
     const re = new RegExp(RETIRED_NAME_PATTERN)
     let m: RegExpExecArray | null
     while ((m = re.exec(blanked)) !== null) {

@@ -35,6 +35,16 @@
    "legacyCount": 1217,
    "unclassifiedFiles": 186,
    "blindSpotCount": 162,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 162,
+    "opaque:local-binding": 124,
+    "opaque:imported-binding": 33,
+    "opaque:parameter-binding": 5,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 0,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -566,6 +576,16 @@
    "legacyCount": 1212,
    "unclassifiedFiles": 185,
    "blindSpotCount": 162,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 162,
+    "opaque:local-binding": 124,
+    "opaque:imported-binding": 33,
+    "opaque:parameter-binding": 5,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 0,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -1096,6 +1116,16 @@
    "legacyCount": 203,
    "unclassifiedFiles": 39,
    "blindSpotCount": 12,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 12,
+    "opaque:local-binding": 12,
+    "opaque:imported-binding": 0,
+    "opaque:parameter-binding": 0,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 0,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -1311,6 +1341,16 @@
    "legacyCount": 240,
    "unclassifiedFiles": 18,
    "blindSpotCount": 0,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 0,
+    "opaque:local-binding": 0,
+    "opaque:imported-binding": 0,
+    "opaque:parameter-binding": 0,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 0,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -1497,6 +1537,16 @@
    "legacyCount": 252,
    "unclassifiedFiles": 12,
    "blindSpotCount": 0,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 0,
+    "opaque:local-binding": 0,
+    "opaque:imported-binding": 0,
+    "opaque:parameter-binding": 0,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 0,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -1665,6 +1715,16 @@
    "legacyCount": 167,
    "unclassifiedFiles": 32,
    "blindSpotCount": 33,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 33,
+    "opaque:local-binding": 33,
+    "opaque:imported-binding": 0,
+    "opaque:parameter-binding": 0,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 0,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -1861,6 +1921,16 @@
    "legacyCount": 153,
    "unclassifiedFiles": 16,
    "blindSpotCount": 0,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 0,
+    "opaque:local-binding": 0,
+    "opaque:imported-binding": 0,
+    "opaque:parameter-binding": 0,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 0,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -2021,6 +2091,16 @@
    "legacyCount": 94,
    "unclassifiedFiles": 16,
    "blindSpotCount": 39,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 39,
+    "opaque:local-binding": 5,
+    "opaque:imported-binding": 33,
+    "opaque:parameter-binding": 1,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 0,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -2206,6 +2286,16 @@
    "legacyCount": 108,
    "unclassifiedFiles": 11,
    "blindSpotCount": 4,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 4,
+    "opaque:local-binding": 0,
+    "opaque:imported-binding": 0,
+    "opaque:parameter-binding": 4,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 0,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -2357,6 +2447,16 @@
    "legacyCount": 0,
    "unclassifiedFiles": 30,
    "blindSpotCount": 24,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 24,
+    "opaque:local-binding": 24,
+    "opaque:imported-binding": 0,
+    "opaque:parameter-binding": 0,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 0,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -2586,6 +2686,16 @@
    "legacyCount": 0,
    "unclassifiedFiles": 16,
    "blindSpotCount": 62,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 62,
+    "opaque:local-binding": 62,
+    "opaque:imported-binding": 0,
+    "opaque:parameter-binding": 0,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 0,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -2749,24 +2859,34 @@
    "moduleCount": 2,
    "stylesheetCount": 1,
    "literalCount": 116,
-   "verdict": "V2 FAILS conjunct 1 (V1 legacy intersection non-empty): 1 legacy usages, first at components/artist/artist-theme.ts:145 (bg-ink)",
+   "verdict": "V2 FAILS conjunct 2 (unclassified paint): 37 usages, first at tailwind.config.ts:134 (var(--border-a))",
    "counts": {
-    "legacy-v1": 1,
+    "legacy-v1": 0,
     "canonical-role": 0,
     "canonical-transitional": 0,
     "canonical-variable": 70,
     "config-gradient": 0,
-    "raw-family": 1,
+    "raw-family": 0,
     "arbitrary-colour": 23,
     "unknown-variable": 14,
     "keyword": 2
    },
-   "totalPaintFindings": 111,
-   "unclassifiedCount": 38,
+   "totalPaintFindings": 109,
+   "unclassifiedCount": 37,
    "exceptedCount": 0,
-   "legacyCount": 1,
-   "unclassifiedFiles": 3,
+   "legacyCount": 0,
+   "unclassifiedFiles": 2,
    "blindSpotCount": 0,
+   "blindSpotBreakdown": {
+    "dynamic-paint-fragment": 0,
+    "opaque-classname-binding": 0,
+    "opaque:local-binding": 0,
+    "opaque:imported-binding": 0,
+    "opaque:parameter-binding": 0,
+    "opaque:unresolved-binding": 0
+   },
+   "proseCount": 2,
+   "proseRegisterViolations": [],
    "rawFamilyBreakdown": {
     "slate": 0,
     "gray": 0,
@@ -2790,7 +2910,7 @@
     "fuchsia": 0,
     "pink": 0,
     "rose": 0,
-    "white": 1,
+    "white": 0,
     "black": 0
    },
    "rawFamilyFileBreakdown": {
@@ -2816,7 +2936,7 @@
     "fuchsia": 0,
     "pink": 0,
     "rose": 0,
-    "white": 1,
+    "white": 0,
     "black": 0
    },
    "heaviestFiles": [
@@ -2827,10 +2947,6 @@
     {
      "file": "tailwind.config.ts",
      "unclassified": 10
-    },
-    {
-     "file": "components/artist/artist-theme.ts",
-     "unclassified": 1
     }
    ],
    "modules": [
@@ -9441,8 +9557,6 @@
    {"l":21,"t":"text-white/40","s":"class","c":"raw-family","f":"white","p":"text"}
   ],
   "components/artist/artist-theme.ts": [
-   {"l":145,"t":"bg-ink","s":"class","c":"legacy-v1","f":"ink","p":"bg"},
-   {"l":148,"t":"text-white","s":"class","c":"raw-family","f":"white","p":"text"},
    {"l":162,"t":"var(--border-2-rgb)","s":"class","c":"canonical-variable","f":"--border-2-rgb"},
    {"l":162,"t":"var(--ground-rgb)","s":"class","c":"canonical-variable","f":"--ground-rgb"},
    {"l":162,"t":"var(--ink-2-rgb)","s":"class","c":"canonical-variable","f":"--ink-2-rgb"},
@@ -9563,6 +9677,9 @@
    {
     "l": 90,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "TONE_CLASSES",
+    "from": null,
     "detail": "className={TONE_CLASSES[tone].ring} carries no literal in this module"
    }
   ],
@@ -9570,166 +9687,265 @@
    {
     "l": 102,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 103,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 106,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 107,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 116,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 117,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 124,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 125,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 128,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 129,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 132,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 133,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 136,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 137,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 140,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 141,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 144,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 145,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 149,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 172,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 173,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 176,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 177,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 187,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 188,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 191,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 192,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 195,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 196,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 200,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 201,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    },
    {
     "l": 221,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelCls",
+    "from": null,
     "detail": "className={labelCls} carries no literal in this module"
    },
    {
     "l": 222,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputCls",
+    "from": null,
     "detail": "className={inputCls} carries no literal in this module"
    }
   ],
@@ -9737,6 +9953,9 @@
    {
     "l": 21,
     "kind": "opaque-classname-binding",
+    "origin": "parameter-binding",
+    "root": "className",
+    "from": null,
     "detail": "className={className} carries no literal in this module"
    }
   ],
@@ -9744,6 +9963,9 @@
    {
     "l": 21,
     "kind": "opaque-classname-binding",
+    "origin": "parameter-binding",
+    "root": "className",
+    "from": null,
     "detail": "className={className} carries no literal in this module"
    }
   ],
@@ -9751,6 +9973,9 @@
    {
     "l": 4,
     "kind": "opaque-classname-binding",
+    "origin": "parameter-binding",
+    "root": "className",
+    "from": null,
     "detail": "className={className} carries no literal in this module"
    }
   ],
@@ -9758,6 +9983,9 @@
    {
     "l": 204,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "chipClasses",
+    "from": null,
     "detail": "className={chipClasses(component === value)} carries no literal in this module"
    }
   ],
@@ -9765,6 +9993,9 @@
    {
     "l": 184,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "bubbleClass",
+    "from": null,
     "detail": "className={bubbleClass} carries no literal in this module"
    }
   ],
@@ -9772,6 +10003,9 @@
    {
     "l": 183,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "stateClass",
+    "from": null,
     "detail": "className={stateClass(field.state)} carries no literal in this module"
    }
   ],
@@ -9779,16 +10013,25 @@
    {
     "l": 205,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "CHIP_CLASS",
+    "from": null,
     "detail": "className={CHIP_CLASS} carries no literal in this module"
    },
    {
     "l": 207,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "CHIP_CLASS",
+    "from": null,
     "detail": "className={CHIP_CLASS} carries no literal in this module"
    },
    {
     "l": 211,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "CHIP_SPLITS_CLASS",
+    "from": null,
     "detail": "className={CHIP_SPLITS_CLASS} carries no literal in this module"
    }
   ],
@@ -9796,31 +10039,49 @@
    {
     "l": 172,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "chip",
+    "from": null,
     "detail": "className={chip} carries no literal in this module"
    },
    {
     "l": 178,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "chip",
+    "from": null,
     "detail": "className={chip} carries no literal in this module"
    },
    {
     "l": 610,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "INPUT_CLASS",
+    "from": null,
     "detail": "className={INPUT_CLASS} carries no literal in this module"
    },
    {
     "l": 691,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "INPUT_CLASS",
+    "from": null,
     "detail": "className={INPUT_CLASS} carries no literal in this module"
    },
    {
     "l": 706,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "INPUT_CLASS",
+    "from": null,
     "detail": "className={INPUT_CLASS} carries no literal in this module"
    },
    {
     "l": 720,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "INPUT_CLASS",
+    "from": null,
     "detail": "className={INPUT_CLASS} carries no literal in this module"
    }
   ],
@@ -9828,31 +10089,49 @@
    {
     "l": 143,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "MENU_ITEM_CLASS",
+    "from": null,
     "detail": "className={MENU_ITEM_CLASS} carries no literal in this module"
    },
    {
     "l": 151,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "MENU_ITEM_CLASS",
+    "from": null,
     "detail": "className={MENU_ITEM_CLASS} carries no literal in this module"
    },
    {
     "l": 158,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "MENU_ITEM_CLASS",
+    "from": null,
     "detail": "className={MENU_ITEM_CLASS} carries no literal in this module"
    },
    {
     "l": 167,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "MENU_ITEM_CLASS",
+    "from": null,
     "detail": "className={MENU_ITEM_CLASS} carries no literal in this module"
    },
    {
     "l": 176,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "MENU_ITEM_CLASS",
+    "from": null,
     "detail": "className={MENU_ITEM_CLASS} carries no literal in this module"
    },
    {
     "l": 334,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "avatarSizeClass",
+    "from": null,
     "detail": "className={avatarSizeClass} carries no literal in this module"
    }
   ],
@@ -9860,61 +10139,97 @@
    {
     "l": 172,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 187,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 201,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 217,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 247,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 262,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 285,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 307,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 321,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 335,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 349,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 363,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    }
   ],
@@ -9922,16 +10237,25 @@
    {
     "l": 177,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "INPUT_CLASS",
+    "from": null,
     "detail": "className={INPUT_CLASS} carries no literal in this module"
    },
    {
     "l": 237,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "INPUT_CLASS",
+    "from": null,
     "detail": "className={INPUT_CLASS} carries no literal in this module"
    },
    {
     "l": 252,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "INPUT_CLASS",
+    "from": null,
     "detail": "className={INPUT_CLASS} carries no literal in this module"
    }
   ],
@@ -9939,6 +10263,9 @@
    {
     "l": 75,
     "kind": "opaque-classname-binding",
+    "origin": "parameter-binding",
+    "root": "className",
+    "from": null,
     "detail": "className={className} carries no literal in this module"
    }
   ],
@@ -9946,6 +10273,9 @@
    {
     "l": 100,
     "kind": "opaque-classname-binding",
+    "origin": "parameter-binding",
+    "root": "inputClass",
+    "from": null,
     "detail": "className={inputClass} carries no literal in this module"
    }
   ],
@@ -9953,11 +10283,17 @@
    {
     "l": 76,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 83,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "inputClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={inputClass} carries no literal in this module"
    }
   ],
@@ -9965,11 +10301,17 @@
    {
     "l": 67,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 85,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    }
   ],
@@ -9977,56 +10319,89 @@
    {
     "l": 158,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 167,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 195,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 204,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 214,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 247,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 353,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 460,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 469,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 478,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 487,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    }
   ],
@@ -10034,91 +10409,145 @@
    {
     "l": 241,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 250,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 259,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 270,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 382,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 401,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 442,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 466,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 485,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 503,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 524,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 533,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 542,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 569,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 580,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 633,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 643,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 662,
     "kind": "opaque-classname-binding",
+    "origin": "imported-binding",
+    "root": "labelClass",
+    "from": "@/lib/profile/settings-form",
     "detail": "className={labelClass} carries no literal in this module"
    }
   ],
@@ -10126,26 +10555,41 @@
    {
     "l": 258,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "ERROR_CLASS",
+    "from": null,
     "detail": "className={ERROR_CLASS} carries no literal in this module"
    },
    {
     "l": 317,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "ERROR_CLASS",
+    "from": null,
     "detail": "className={ERROR_CLASS} carries no literal in this module"
    },
    {
     "l": 381,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "CARD_CLASS",
+    "from": null,
     "detail": "className={CARD_CLASS} carries no literal in this module"
    },
    {
     "l": 428,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "CARD_CLASS",
+    "from": null,
     "detail": "className={CARD_CLASS} carries no literal in this module"
    },
    {
     "l": 492,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "tagClass",
+    "from": null,
     "detail": "className={tagClass(tag)} carries no literal in this module"
    }
   ],
@@ -10153,46 +10597,73 @@
    {
     "l": 150,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputClass",
+    "from": null,
     "detail": "className={inputClass} carries no literal in this module"
    },
    {
     "l": 373,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 413,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 423,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 445,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 455,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 468,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 479,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 488,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    }
   ],
@@ -10200,146 +10671,233 @@
    {
     "l": 406,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 418,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 436,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 444,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 453,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 462,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 476,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 596,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 610,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 641,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 658,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 670,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 678,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 682,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 715,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 725,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 747,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 757,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 771,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 782,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 791,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 813,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 822,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 844,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 858,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 872,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 881,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 902,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    },
    {
     "l": 911,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "miniLabelClass",
+    "from": null,
     "detail": "className={miniLabelClass} carries no literal in this module"
    }
   ],
@@ -10347,11 +10905,17 @@
    {
     "l": 63,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputClass",
+    "from": null,
     "detail": "className={inputClass} carries no literal in this module"
    },
    {
     "l": 69,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputClass",
+    "from": null,
     "detail": "className={inputClass} carries no literal in this module"
    }
   ],
@@ -10359,6 +10923,9 @@
    {
     "l": 62,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputClass",
+    "from": null,
     "detail": "className={inputClass} carries no literal in this module"
    }
   ],
@@ -10366,6 +10933,9 @@
    {
     "l": 141,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "inputClass",
+    "from": null,
     "detail": "className={inputClass} carries no literal in this module"
    }
   ],
@@ -10373,36 +10943,57 @@
    {
     "l": 129,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 139,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 159,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 174,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 184,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 194,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    },
    {
     "l": 204,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "labelClass",
+    "from": null,
     "detail": "className={labelClass} carries no literal in this module"
    }
   ],
@@ -10410,16 +11001,25 @@
    {
     "l": 1266,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "chipCls",
+    "from": null,
     "detail": "className={chipCls(selected, atCap)} carries no literal in this module"
    },
    {
     "l": 1286,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "toggleCls",
+    "from": null,
     "detail": "className={toggleCls(energy === e)} carries no literal in this module"
    },
    {
     "l": 1301,
     "kind": "opaque-classname-binding",
+    "origin": "local-binding",
+    "root": "toggleCls",
+    "from": null,
     "detail": "className={toggleCls(vocal === v)} carries no literal in this module"
    }
   ]

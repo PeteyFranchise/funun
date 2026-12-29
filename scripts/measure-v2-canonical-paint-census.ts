@@ -131,6 +131,15 @@ export type PopulationSummary = {
   /** Files carrying at least one UNCLASSIFIED finding. */
   unclassifiedFiles: number
   blindSpotCount: number
+  /** Every blind spot classified, so none of them reads as "clear". The
+   * `dynamic-paint-fragment` count is the limit that costs nothing today;
+   * the four `*-binding` counts partition the opaque-classname-binding
+   * population exhaustively. */
+  blindSpotBreakdown: Record<string, number>
+  /** Declared prose class-name sites matched in this population, and the
+   * register's own self-check. */
+  proseCount: number
+  proseRegisterViolations: string[]
   /** Raw-family usages by family, including enumerated zeros. */
   rawFamilyBreakdown: Record<string, number>
   /** Files carrying at least one usage of each raw family — the figure
@@ -161,6 +170,24 @@ function rawFamilyFileBreakdown(findings: readonly PaintFinding[]): Record<strin
   return Object.fromEntries(Object.entries(files).map(([k, v]) => [k, v.size]))
 }
 
+function blindSpotBreakdown(report: CanonicalPaintReport): Record<string, number> {
+  // Enumerated keys, including zeros, so a missing category is a measured
+  // zero rather than a population nobody looked at.
+  const out: Record<string, number> = {
+    'dynamic-paint-fragment': 0,
+    'opaque-classname-binding': 0,
+    'opaque:local-binding': 0,
+    'opaque:imported-binding': 0,
+    'opaque:parameter-binding': 0,
+    'opaque:unresolved-binding': 0,
+  }
+  for (const b of report.blindSpots) {
+    out[b.kind] += 1
+    if (b.kind === 'opaque-classname-binding' && b.origin) out[`opaque:${b.origin}`] += 1
+  }
+  return out
+}
+
 export function summarise(name: string, description: string, report: CanonicalPaintReport): PopulationSummary {
   const byFile = new Map<string, number>()
   for (const f of report.unclassifiedFindings) byFile.set(f.file, (byFile.get(f.file) ?? 0) + 1)
@@ -178,6 +205,9 @@ export function summarise(name: string, description: string, report: CanonicalPa
     legacyCount: report.legacyFindings.length,
     unclassifiedFiles: byFile.size,
     blindSpotCount: report.blindSpots.length,
+    blindSpotBreakdown: blindSpotBreakdown(report),
+    proseCount: report.proseFindings.length,
+    proseRegisterViolations: report.proseRegisterViolations,
     rawFamilyBreakdown: rawFamilyBreakdown(report.findings),
     rawFamilyFileBreakdown: rawFamilyFileBreakdown(report.findings),
     heaviestFiles: [...byFile.entries()]
@@ -318,16 +348,25 @@ function mergedFindingsByFile(reports: Iterable<CanonicalPaintReport>): Record<s
   return out
 }
 
-function mergedBlindSpots(reports: Iterable<CanonicalPaintReport>): Record<string, { l: number; kind: string; detail: string }[]> {
+function mergedBlindSpots(
+  reports: Iterable<CanonicalPaintReport>
+): Record<string, { l: number; kind: string; origin: string | null; root: string | null; from: string | null; detail: string }[]> {
   const seen = new Set<string>()
-  const out: Record<string, { l: number; kind: string; detail: string }[]> = {}
+  const out: Record<string, { l: number; kind: string; origin: string | null; root: string | null; from: string | null; detail: string }[]> = {}
   for (const report of reports) {
     for (const b of report.blindSpots) {
       const key = `${b.file}|${b.line}|${b.kind}|${b.detail}`
       if (seen.has(key)) continue
       seen.add(key)
       if (!out[b.file]) out[b.file] = []
-      out[b.file].push({ l: b.line, kind: b.kind, detail: b.detail })
+      out[b.file].push({
+        l: b.line,
+        kind: b.kind,
+        origin: b.origin,
+        root: b.rootIdentifier,
+        from: b.importedFrom,
+        detail: b.detail,
+      })
     }
   }
   return out
@@ -343,7 +382,14 @@ function main(): void {
     console.log(`── ${p.name} ────────────────────────────────────────`)
     console.log(`  modules ${p.moduleCount} · stylesheets ${p.stylesheetCount} · literals ${p.literalCount}`)
     console.log(`  paint findings ${p.totalPaintFindings} = legacy ${p.legacyCount} + canonical-role ${p.counts['canonical-role']} + canonical-var ${p.counts['canonical-variable']} + d9 ${p.counts['canonical-transitional']} + keyword ${p.counts.keyword} + raw-family ${p.counts['raw-family']} + arbitrary ${p.counts['arbitrary-colour']} + unknown-var ${p.counts['unknown-variable']} + config-gradient ${p.counts['config-gradient']}`)
-    console.log(`  UNCLASSIFIED ${p.unclassifiedCount} across ${p.unclassifiedFiles} files · excepted ${p.exceptedCount} · blind spots ${p.blindSpotCount}`)
+    console.log(`  UNCLASSIFIED ${p.unclassifiedCount} across ${p.unclassifiedFiles} files · excepted ${p.exceptedCount} · prose ${p.proseCount} · blind spots ${p.blindSpotCount}`)
+    console.log(
+      `  blind spots classified: dynamic-paint-fragment ${p.blindSpotBreakdown['dynamic-paint-fragment']} · opaque ${p.blindSpotBreakdown['opaque-classname-binding']} = local ${p.blindSpotBreakdown['opaque:local-binding']} + imported ${p.blindSpotBreakdown['opaque:imported-binding']} + parameter ${p.blindSpotBreakdown['opaque:parameter-binding']} + unresolved ${p.blindSpotBreakdown['opaque:unresolved-binding']}`
+    )
+    if (p.proseRegisterViolations.length > 0) {
+      console.log(`  PROSE REGISTER VIOLATIONS (${p.proseRegisterViolations.length}):`)
+      for (const v of p.proseRegisterViolations) console.log(`    ${v}`)
+    }
     console.log(`  ${p.verdict}`)
     const nonZero = Object.entries(p.rawFamilyBreakdown).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
     console.log(`  raw families: ${nonZero.map(([f, n]) => `${f} ${n}`).join(' · ') || '(none)'}`)

@@ -40,6 +40,8 @@ import {
 } from '../lib/tailwind-guard/canonical-paint'
 import { blankCommentsPreservingPositions, findLegacyUsages } from '../lib/tailwind-guard/surface-closure'
 import { buildLiteralCorpus, parseRouteFile } from '../lib/tailwind-guard/route-surface-ast'
+import { HISTORICAL_NARROW_PREFIXES } from '../lib/tailwind-guard/paint-prefixes'
+import { PROSE_CLASS_NAME_SITES, validateProseClassNameRegister } from '../lib/tailwind-guard/canonical-paint'
 
 const REPO_ROOT = process.cwd()
 
@@ -69,9 +71,24 @@ function tokensOf(name: string, source: string): string[] {
   return scanFixture(name, source).findings.map(f => f.token)
 }
 
+/**
+ * A report over a throwaway fixture.
+ *
+ * `proseRegister: []` is deliberate and is not a weakening: the real prose
+ * register is declared against REAL repository paths and its rendering
+ * proof resolves against the real import graph, so validating it with
+ * `repoRoot` pointed at a temp directory would report "file does not
+ * exist" for every entry — a false failure about the fixture, not a
+ * finding about the register. The real register is exercised against the
+ * real tree by its own arms below. An empty prose register is a legitimate
+ * state (a tree with no prose sites has none), which is exactly why
+ * `validateProseClassNameRegister` does not refuse emptiness the way the
+ * exception register does.
+ */
 function reportFor(name: string, source: string, register?: readonly PaintException[]) {
   const file = fixture(name, source)
   return buildCanonicalPaintReport({
+    proseRegister: [],
     surface: `fixture:${name}`,
     modules: [path.basename(file)],
     repoRoot: FIXTURE_DIR,
@@ -109,17 +126,59 @@ describe('V2 paint vocabulary — total, and pinned to the real config', () => {
     expect(ACHROMATIC_FAMILIES).toEqual(['white', 'black'])
   })
 
-  test('V2 prefixes are a strict superset of V1 prefixes, and the extra ones are named', () => {
-    // V1's own group, read from surface-closure.ts's source so this arm
-    // cannot go stale against a second hand-copied list.
+  test('V1 and V2 now read the SAME prefix enumeration, from the one leaf module — not a superset, an identity', () => {
+    // HISTORICAL (42.1 -> 42.4-02): this arm asserted V2's prefixes were a
+    // strict SUPERSET of V1's, reading V1's private
+    // `LEGACY_PREFIX_GROUP = '(?:bg|text|border|outline|accent|decoration|ring)'`
+    // out of `surface-closure.ts`'s source text. The arm passed on every
+    // run and the superset relation was real — and it was describing a
+    // PREDICATE BUG as if it were a design. V1 claimed to find the eleven
+    // `LEGACY_VOCABULARY` keys and could not see them as a gradient stop,
+    // placeholder, stroke, divide, ring offset or directional border side;
+    // 26 real usages in the artist union sat in exactly those positions.
+    // 42.4-03 widened the matcher, so the correct assertion is now
+    // IDENTITY, and the arm reads both predicates' source rather than
+    // either's copy.
     const v1Source = readFileSync(path.join(REPO_ROOT, 'lib/tailwind-guard/surface-closure.ts'), 'utf8')
-    const v1Match = /const LEGACY_PREFIX_GROUP = '\(\?:([^']+)\)'/.exec(v1Source)
-    expect(v1Match).not.toBeNull()
-    const v1 = v1Match![1].split('|')
-    const v2 = PAINT_PREFIX_GROUP.slice(3, -1).split('|')
-    const v2Bare = new Set(v2.map(p => p.replace(/\(\?:[^)]*\)\?/, '')))
-    for (const p of v1) expect([...v2Bare]).toContain(p)
-    expect(v2.length).toBeGreaterThan(v1.length)
+
+    // V1 builds its regex from the shared constant and from nothing else.
+    expect(v1Source).toContain("import { PAINT_PREFIX_GROUP } from './paint-prefixes'")
+    expect(v1Source).toMatch(/\$\{VARIANT_CHAIN\}\$\{PAINT_PREFIX_GROUP\}-/)
+    // And no private prefix group survives anywhere in it.
+    expect(v1Source).not.toMatch(/LEGACY_PREFIX_GROUP/)
+
+    // There is exactly ONE definition, in the leaf, and `canonical-paint`
+    // re-exports it rather than redeclaring it.
+    const leaf = readFileSync(path.join(REPO_ROOT, 'lib/tailwind-guard/paint-prefixes.ts'), 'utf8')
+    expect(leaf).toContain('export const PAINT_PREFIX_GROUP =')
+    const v2Source = readFileSync(path.join(REPO_ROOT, 'lib/tailwind-guard/canonical-paint.ts'), 'utf8')
+    expect(v2Source).toContain("export { PAINT_PREFIX_GROUP } from './paint-prefixes'")
+    expect(v2Source).not.toMatch(/export const PAINT_PREFIX_GROUP =/)
+
+    // The historical narrow seven are kept ONLY as a label for the old
+    // figures, and every one of them is still inside the live group.
+    expect([...HISTORICAL_NARROW_PREFIXES]).toEqual(['bg', 'text', 'border', 'outline', 'accent', 'decoration', 'ring'])
+    const live = new Set(PAINT_PREFIX_GROUP.slice(3, -1).split('|').map(p => p.replace(/\(\?:[^)]*\)\?/, '')))
+    for (const p of HISTORICAL_NARROW_PREFIXES) expect([...live]).toContain(p)
+    expect(live.size).toBeGreaterThan(HISTORICAL_NARROW_PREFIXES.length)
+  })
+
+  test('the widened V1 matcher SEES the five probe strings the narrow one could not — the repair, as a measurement', () => {
+    // Before 42.4-03 only the first of these returned a hit. Named here so
+    // a regression is a one-line finding rather than a silent undercount
+    // across every V1 gate in the programme.
+    expect(findLegacyUsages('bg-lav').map(h => h.token)).toEqual(['lav'])
+    expect(findLegacyUsages('from-brandindigo to-brandfuchsia').map(h => h.token)).toEqual(['brandindigo', 'brandfuchsia'])
+    expect(findLegacyUsages('placeholder-lavdim').map(h => h.token)).toEqual(['lavdim'])
+    expect(findLegacyUsages('stroke-lav').map(h => h.token)).toEqual(['lav'])
+    expect(findLegacyUsages('divide-hair').map(h => h.token)).toEqual(['hair'])
+    // Directional border sides, and the opacity modifier, both still parse
+    // back to the bare key rather than to the prefix.
+    expect(findLegacyUsages('border-b-hair/20').map(h => h.token)).toEqual(['hair'])
+    expect(findLegacyUsages('ring-offset-card2').map(h => h.token)).toEqual(['card2'])
+    // And the vocabulary did NOT grow: a non-legacy key in a wide prefix
+    // is still not a legacy usage.
+    expect(findLegacyUsages('from-indigo-400 stroke-white divide-emerald-500')).toEqual([])
   })
 })
 
@@ -153,27 +212,34 @@ describe('comment safety and coordinate accuracy', () => {
     expect(hit!.line).toBe(6)
   })
 
-  test('the AST corpus sees a token that comment-BLANKING loses — the discriminator, run on a real file', () => {
-    // `blankCommentsPreservingPositions` blanks from `//` to end of line.
-    // In CSS and in regex literals `//` is not a comment, so on a long
-    // single-line JSX row any paint written AFTER a regex literal such as
-    // /^https?:\/\//i is blanked away with it. This is measured against
-    // the real repository rather than a contrived fixture.
+  test('comment BLANKING and the AST corpus now AGREE on the real file the discriminator was built from', () => {
+    // HISTORICAL (42.4-02): this arm asserted `corpusCount > blankedCount`
+    // on `components/ideas/IdeasInbox.tsx`, 75 against 74. That gap was
+    // not a property of the two methods — it was the comment handler
+    // DESTROYING a real `border-white/15` written after a
+    // `/^https?:\/\//i` regex literal on the same single-line JSX row.
+    // 42.4-03 made the handler token-aware, so the two methods agree and
+    // the assertion inverts. Kept as an EQUALITY arm rather than deleted,
+    // because the equality is the thing that was wrong before: if a future
+    // change reintroduces a textual shortcut, this gap reopens here first.
     const real = path.join(REPO_ROOT, 'components/ideas/IdeasInbox.tsx')
     const text = readFileSync(real, 'utf8')
-    const blanked = blankCommentsPreservingPositions(text)
+    const blanked = blankCommentsPreservingPositions(text, 'tsx')
     const whiteRe = /(?<![\w:-])(?:[a-zA-Z0-9_-]+:)*(?:bg|text|border|ring|divide)-white(?:\/[0-9]+)?(?![\w])/g
     const blankedCount = (blanked.match(whiteRe) ?? []).length
     const corpusCount = (buildLiteralCorpus(parseRouteFile(real)).text.match(whiteRe) ?? []).length
-    expect(corpusCount).toBeGreaterThan(blankedCount)
-    // And the V1 vocabulary is NOT affected by that limit on this tree:
-    // both methods agree, which is why V1's 1,192 stands unchanged.
+    expect(blankedCount).toBe(corpusCount)
+    // Non-vacuity: the file really does carry white paint, so the equality
+    // above is not two zeroes agreeing.
+    expect(corpusCount).toBeGreaterThan(0)
+    // The specific token the old handler lost is present in BOTH.
+    expect(blanked).toContain('border-white/15')
+    expect(buildLiteralCorpus(parseRouteFile(real)).text).toContain('border-white/15')
+    // And the V1 vocabulary agrees across both methods, as it did before —
+    // now for a reason rather than by luck about which lines carry which
+    // vocabulary.
     const v1Blanked = findLegacyUsages(blanked).length
-    const v1Corpus = (
-      buildLiteralCorpus(parseRouteFile(real)).text.match(
-        /(?<![\w:-])(?:[a-zA-Z0-9_-]+:)*(?:bg|text|border|outline|accent|decoration|ring)-(?:brandfuchsia|brandindigo|hairstrong|lavdim|card2|money2|card|hair|lav|ink|money)(?:\/[0-9]+)?(?![\w])/g
-      ) ?? []
-    ).length
+    const v1Corpus = findLegacyUsages(buildLiteralCorpus(parseRouteFile(real)).text).length
     expect(v1Corpus).toBe(v1Blanked)
   })
 
@@ -228,6 +294,90 @@ describe('dynamic class expressions — each form handled, or reported with coor
     expect(spot).toBeDefined()
     expect(spot!.line).toBe(2)
     expect(spot!.detail).toContain('p.cls')
+  })
+
+  // ── 42.4-03: the zero and the 162, proved rather than observed ────────
+
+  test('dynamic-paint-fragment fires on EVERY shape of variable-built class name — so the whole-tree zero is a finding, not a gap', () => {
+    // 42.4-02 reported ZERO dynamic-paint-fragment sites across the artist
+    // union. A zero from a detector nobody proved fires is indistinguishable
+    // from a detector that cannot fire. These six shapes are the ways a
+    // paint token can be assembled across an interpolation in this
+    // codebase's idiom; each must be CAUGHT.
+    const shapes: [string, string][] = [
+      ['head', 'export const C = (p: {f: string}) => <div className={`bg-${p.f}-500`} />'],
+      ['span', 'export const C = (p: {f: string}) => <div className={`p-2 text-${p.f}-400 m-1`} />'],
+      ['variant-prefixed', 'export const C = (p: {f: string}) => <div className={`hover:bg-${p.f}-500`} />'],
+      ['gradient-stop', 'export const C = (p: {f: string}) => <div className={`from-${p.f}-500`} />'],
+      ['border-side', 'export const C = (p: {f: string}) => <div className={`border-t-${p.f}-500`} />'],
+      ['stroke', 'export const C = (p: {f: string}) => <div className={`stroke-${p.f}-400`} />'],
+    ]
+    for (const [label, source] of shapes) {
+      const scan = scanFixture(`frag-${label}.tsx`, source)
+      const spots = scan.blindSpots.filter(b => b.kind === 'dynamic-paint-fragment')
+      expect(`${label}: ${spots.length}`).toBe(`${label}: 1`)
+      expect(spots[0].origin).toBeNull()
+    }
+
+    // MUST-FAIL PARTNER: an interpolation that does NOT follow a paint
+    // prefix is not a paint fragment, so the detector must stay silent.
+    // Without this arm the six above would also pass for a detector that
+    // flagged every template literal in the repository.
+    for (const [label, source] of [
+      ['width', 'export const C = (p: {n: string}) => <div className={`w-${p.n}`} />'],
+      ['grid', 'export const C = (p: {n: string}) => <div className={`grid-cols-${p.n} bg-white`} />'],
+      ['whole-token', 'export const C = (p: {c: string}) => <div className={`${p.c} bg-white`} />'],
+    ] as [string, string][]) {
+      const scan = scanFixture(`nofrag-${label}.tsx`, source)
+      expect(`${label}: ${scan.blindSpots.filter(b => b.kind === 'dynamic-paint-fragment').length}`).toBe(`${label}: 0`)
+    }
+  })
+
+  test('every opaque binding is classified into one of four origins, with a worked fixture for each', () => {
+    // 42.4-02 reported 162 opaque bindings with coordinates and described,
+    // in prose, where their class text might live. Prose is not a
+    // classification, and an unclassified blind spot reads as "clear" to
+    // the next reader. Each origin is now resolved from the module's own
+    // syntax; these four fixtures are the four answers.
+    const cases: [string, string, string, string | null][] = [
+      [
+        'parameter-binding',
+        'param.tsx',
+        'export const C = (p: {cls: string}) => <div className={p.cls} />',
+        'p',
+      ],
+      [
+        'local-binding',
+        'local.tsx',
+        ['const base = cls()', 'export const C = () => <div className={base} />'].join('\n'),
+        'base',
+      ],
+      [
+        'imported-binding',
+        'imported.tsx',
+        ['import { shellClass } from "@/lib/x"', 'export const C = () => <div className={shellClass} />'].join('\n'),
+        'shellClass',
+      ],
+      [
+        'unresolved-binding',
+        'unresolved.tsx',
+        'export const C = () => <div className={globalThisClass} />',
+        'globalThisClass',
+      ],
+    ]
+    for (const [origin, name, source, root] of cases) {
+      const scan = scanFixture(name, source)
+      const spot = scan.blindSpots.find(b => b.kind === 'opaque-classname-binding')
+      expect(`${name}: ${spot?.origin}`).toBe(`${name}: ${origin}`)
+      expect(`${name}: ${spot?.rootIdentifier}`).toBe(`${name}: ${root}`)
+    }
+    // The imported case additionally names WHERE from, so the "scanned iff
+    // that module is in the population" claim is checkable per site.
+    const imported = scanFixture('imported2.tsx', ['import { shellClass } from "@/lib/x"', 'export const C = () => <div className={shellClass} />'].join('\n'))
+    expect(imported.blindSpots[0].importedFrom).toBe('@/lib/x')
+    // A destructured prop resolves to the parameter, not to "unresolved".
+    const destructured = scanFixture('destructured.tsx', 'export const C = ({ cls }: {cls: string}) => <div className={cls} />')
+    expect(destructured.blindSpots[0].origin).toBe('parameter-binding')
   })
 })
 
@@ -527,9 +677,12 @@ describe('the committed census — non-vacuous, coherent, and not stale', () => 
       rawFamilyBreakdown: Record<string, number>
       rawFamilyFileBreakdown: Record<string, number>
       modules: string[]
+      proseCount: number
+      proseRegisterViolations: string[]
+      blindSpotBreakdown: Record<string, number>
     }[]
     findings: Record<string, { l: number; t: string; s: string; c: string }[]>
-    blindSpots: Record<string, { l: number; kind: string }[]>
+    blindSpots: Record<string, { l: number; kind: string; origin: string | null; root: string | null; from: string | null }[]>
   }
 
   test('it declares predicate V2 and carries every population the programme needs', () => {
@@ -640,6 +793,97 @@ describe('the committed census — non-vacuous, coherent, and not stale', () => 
       }
     }
   })
+
+  test('EVERY committed blind spot carries an explicit classification — none is left to read as "clear"', () => {
+    let opaque = 0
+    let fragments = 0
+    const byOrigin = new Map<string, number>()
+    for (const list of Object.values(artifact.blindSpots)) {
+      for (const b of list) {
+        if (b.kind === 'dynamic-paint-fragment') {
+          fragments += 1
+          // A fragment has no binding to resolve, and says so rather than
+          // carrying a fake origin.
+          expect(b.origin).toBeNull()
+          continue
+        }
+        opaque += 1
+        expect(['local-binding', 'imported-binding', 'parameter-binding', 'unresolved-binding']).toContain(b.origin)
+        byOrigin.set(b.origin!, (byOrigin.get(b.origin!) ?? 0) + 1)
+      }
+    }
+    // The measured zero, asserted against the artifact rather than assumed.
+    expect(fragments).toBe(0)
+    // The 162, partitioned EXHAUSTIVELY: the parts must sum to the whole.
+    expect(opaque).toBe(162)
+    const summed = [...byOrigin.values()].reduce((a, b) => a + b, 0)
+    expect(summed).toBe(opaque)
+    // And the partition as measured on this tree, named so a drift is a
+    // finding rather than a silent reshuffle.
+    expect(Object.fromEntries([...byOrigin.entries()].sort())).toEqual({
+      'imported-binding': 33,
+      'local-binding': 124,
+      'parameter-binding': 5,
+    })
+    // Zero unresolved is the strong part of this result: there is no site
+    // the scanner had to give up on.
+    expect(byOrigin.get('unresolved-binding') ?? 0).toBe(0)
+  })
+
+  test('the prose class-name register is non-empty, self-consistent, and its rendering proof resolves against the real tree', () => {
+    // The two sites are `bg-ink` and `text-white` inside the `source:`
+    // strings of artist-theme.ts's provenance table. Whether they are
+    // data-only or a rendering input is the distinction the ruling asked
+    // to be ENCODED rather than written down, so it is checked here.
+    expect(PROSE_CLASS_NAME_SITES.length).toBe(2)
+    expect(validateProseClassNameRegister(PROSE_CLASS_NAME_SITES, REPO_ROOT)).toEqual([])
+    expect(PROSE_CLASS_NAME_SITES.map(s => `${s.file}:${s.token}`).sort()).toEqual([
+      'components/artist/artist-theme.ts:bg-ink',
+      'components/artist/artist-theme.ts:text-white',
+    ])
+    for (const site of PROSE_CLASS_NAME_SITES) {
+      expect(site.reason.length).toBeGreaterThan(40)
+      expect(site.field).toContain('source')
+      expect(site.renderingProof.permittedConsumers.length).toBeGreaterThan(0)
+      // NOT A RENDERING INPUT: no permitted consumer may be a .tsx module.
+      for (const c of site.renderingProof.permittedConsumers) expect(c.endsWith('.tsx')).toBe(false)
+    }
+    // And the declaration-layer population reports exactly those two as
+    // prose rather than as paint.
+    const decl = artifact.populations.find((p: { name: string }) => p.name === 'design-system-declaration')!
+    expect(decl.proseCount).toBe(2)
+    expect(decl.proseRegisterViolations).toEqual([])
+    // The `bg-ink` was a legacy-v1 finding before the partition; the
+    // declaration layer now reports zero legacy, which is the partition
+    // working rather than the paint disappearing.
+    expect(decl.legacyCount).toBe(0)
+  })
+
+  test('must-fail partner — a prose register entry whose token is GONE from the file is refused, so a stale exemption cannot hide a real finding', () => {
+    const stale = [
+      {
+        ...PROSE_CLASS_NAME_SITES[0],
+        token: 'bg-no-such-token-anywhere',
+      },
+    ]
+    const violations = validateProseClassNameRegister(stale, REPO_ROOT)
+    expect(violations.length).toBeGreaterThan(0)
+    expect(violations.join(' ')).toMatch(/declares occurrence 1 but the file contains only 0/)
+  })
+
+  test('must-fail partner — a prose register entry naming a .tsx consumer is refused, because a .tsx consumer could render the field', () => {
+    const rendering = [
+      {
+        ...PROSE_CLASS_NAME_SITES[0],
+        renderingProof: {
+          ...PROSE_CLASS_NAME_SITES[0].renderingProof,
+          permittedConsumers: [...PROSE_CLASS_NAME_SITES[0].renderingProof.permittedConsumers, 'components/artist/Thing.tsx'],
+        },
+      },
+    ]
+    const violations = validateProseClassNameRegister(rendering, REPO_ROOT)
+    expect(violations.join(' ')).toMatch(/is a \.tsx module, which could render the field/)
+  })
 })
 
 // ════════════════════════════════════════════════════════════════════════
@@ -655,7 +899,7 @@ describe('structural constraints this repository enforces', () => {
 
   test('it holds NO second copy of the comment handler — it imports the one exported function', () => {
     const code = blankCommentsPreservingPositions(source)
-    expect(code).toContain("blankCommentsPreservingPositions } from './surface-closure'")
+    expect(code).toMatch(/import \{[^}]*\bblankCommentsPreservingPositions\b[^}]*\} from '\.\/surface-closure'/)
     expect(code).not.toMatch(/export function blankCommentsPreservingPositions/)
     expect(code).not.toMatch(/function blankComments/)
     // And it never reaches for the line-shifting variant.

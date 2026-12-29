@@ -51,7 +51,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import * as ts from 'typescript'
 import { VARIANT_CHAIN, MODIFIER_GROUP, D9_TOKEN_NAMES } from './d9-census'
-import { LEGACY_VOCABULARY, blankCommentsPreservingPositions } from './surface-closure'
+import { LEGACY_VOCABULARY, blankCommentsPreservingPositions, trackedFiles } from './surface-closure'
 import { parseRouteFile, buildLiteralCorpus, type LiteralCorpus } from './route-surface-ast'
 
 // ─── The paint vocabulary ───────────────────────────────────────────────
@@ -95,17 +95,20 @@ export const ACHROMATIC_FAMILIES = ['white', 'black'] as const
 export const PAINT_KEYWORDS = ['transparent', 'current', 'inherit'] as const
 
 /**
- * Utility prefixes that paint. Wider than V1's seven and wider than the d9
- * census's six, because V2 must see gradient stops, rings, outlines,
- * fills, strokes, placeholders and divides — every one of which the
- * ruling names explicitly.
+ * Utility prefixes that paint, RE-EXPORTED from `./paint-prefixes` so this
+ * module's importers are unaffected by where the constant now lives.
  *
- * `border` carries its optional side suffix (`border-t`, `border-x`,
- * `border-s`, ...) so a directional colour utility cannot slip the net by
- * being spelled `border-b-white`.
+ * It moved to a leaf module in 42.4-03 because V1's `findLegacyUsages`
+ * needs the SAME enumeration and cannot import it from here — this module
+ * imports `blankCommentsPreservingPositions` from `surface-closure.ts`, so
+ * the reverse edge would be a cycle. Until then V1 used a private
+ * seven-prefix group and could not see its own vocabulary as a gradient
+ * stop, placeholder, stroke, divide, ring offset or directional border
+ * side. There is one definition, in `./paint-prefixes`, and a test asserts
+ * both predicates read it.
  */
-export const PAINT_PREFIX_GROUP =
-  '(?:bg|text|border(?:-[trblxyse])?|ring-offset|ring|divide|from|via|to|placeholder|decoration|outline|accent|caret|fill|stroke|shadow)'
+export { PAINT_PREFIX_GROUP } from './paint-prefixes'
+import { PAINT_PREFIX_GROUP } from './paint-prefixes'
 
 /** Tailwind 3 numeric steps. Written out rather than `\d{2,3}` so a
  * non-colour utility that happens to end in digits cannot match. */
@@ -229,11 +232,49 @@ export type PaintFinding = {
 
 /** The three limits this scanner CANNOT see, measured rather than merely
  * stated. Each is a real population with file:line coordinates. */
+/**
+ * Where an opaque `className={expr}` gets its class text from, RESOLVED
+ * from the module's own syntax rather than guessed.
+ *
+ * 42.4-02 reported 162 of these with coordinates and said the class text
+ * "exists wherever the binding is produced; when that is inside the
+ * closure it is scanned there, and when it is a prop supplied by a caller
+ * outside the closure it is invisible". True, and not a classification —
+ * it left every one of the 162 in a state the reader could mistake for
+ * "clear". These four values are the classification, and every site gets
+ * exactly one.
+ *
+ *  - `local-binding`      the expression's root identifier resolves to a
+ *                         declaration IN THIS MODULE, so its class text is
+ *                         in this module's literal corpus and WAS scanned.
+ *  - `imported-binding`   it resolves to an import, so the text is in that
+ *                         module — scanned iff that module is in the
+ *                         population. Named, so the "iff" is checkable.
+ *  - `parameter-binding`  it resolves to a function parameter or a
+ *                         destructured prop: the text comes from CALLERS
+ *                         and is genuinely outside this module.
+ *  - `unresolved-binding` no declaration found in this module at all.
+ *                         The only value that is an admission.
+ */
+export type OpaqueBindingOrigin =
+  | 'local-binding'
+  | 'imported-binding'
+  | 'parameter-binding'
+  | 'unresolved-binding'
+
 export type PaintBlindSpot = {
   file: string
   line: number
   kind: 'dynamic-paint-fragment' | 'opaque-classname-binding'
   detail: string
+  /** Set for every `opaque-classname-binding`; null for a
+   * `dynamic-paint-fragment`, which has no binding to resolve. */
+  origin: OpaqueBindingOrigin | null
+  /** The root identifier whose declaration was looked up, and — for
+   * `imported-binding` — the module specifier it came from. Data for the
+   * reader and for the per-site audit; no predicate reads it. */
+  rootIdentifier: string | null
+  importedFrom: string | null
 }
 
 // ─── Regex construction ─────────────────────────────────────────────────
@@ -500,8 +541,115 @@ function scanInlineStyles(sf: ts.SourceFile, file: string): PaintFinding[] {
   return out
 }
 
+/**
+ * The root identifier of a `className={…}` expression — the one whose
+ * declaration decides where the class text comes from.
+ *
+ * For `p.cls` it is `p`; for `cn(a, b)` it is `cn`; for `a ?? b` it is the
+ * first identifier reached in source order. One root per binding, chosen
+ * deterministically, so the classification is reproducible.
+ */
+function rootIdentifierOf(expr: ts.Node): ts.Identifier | null {
+  let found: ts.Identifier | null = null
+  const walk = (n: ts.Node): void => {
+    if (found) return
+    if (ts.isPropertyAccessExpression(n)) {
+      walk(n.expression)
+      return
+    }
+    if (ts.isIdentifier(n)) {
+      found = n
+      return
+    }
+    ts.forEachChild(n, walk)
+  }
+  walk(expr)
+  return found
+}
+
+/**
+ * Resolves where an opaque binding's class text originates, from this
+ * module's own syntax. Declaration lookup is lexical and local: imports
+ * first (an import shadows nothing and is unambiguous), then enclosing
+ * function parameters walking outward, then module-level and block-level
+ * variable declarations.
+ *
+ * NOT a type-checker resolution, and deliberately so: a `ts.Program` over
+ * this repository costs minutes per census run and the question here is
+ * answerable syntactically. The honest consequence is that a binding this
+ * cannot place returns `unresolved-binding` rather than a guess — the one
+ * value that admits it does not know.
+ */
+function classifyOpaqueBinding(
+  sf: ts.SourceFile,
+  expr: ts.Node
+): { origin: OpaqueBindingOrigin; rootIdentifier: string | null; importedFrom: string | null } {
+  const root = rootIdentifierOf(expr)
+  if (!root) return { origin: 'unresolved-binding', rootIdentifier: null, importedFrom: null }
+  const name = root.text
+
+  // (a) An import binding.
+  let importedFrom: string | null = null
+  const findImport = (n: ts.Node): void => {
+    if (importedFrom) return
+    if (ts.isImportDeclaration(n) && n.importClause && ts.isStringLiteral(n.moduleSpecifier)) {
+      const clause = n.importClause
+      const names: string[] = []
+      if (clause.name) names.push(clause.name.text)
+      if (clause.namedBindings) {
+        if (ts.isNamespaceImport(clause.namedBindings)) names.push(clause.namedBindings.name.text)
+        else for (const el of clause.namedBindings.elements) names.push(el.name.text)
+      }
+      if (names.includes(name)) importedFrom = n.moduleSpecifier.text
+    }
+    ts.forEachChild(n, findImport)
+  }
+  findImport(sf)
+  if (importedFrom) return { origin: 'imported-binding', rootIdentifier: name, importedFrom }
+
+  // (b) A parameter of an enclosing function, including a destructured
+  //     prop — the case where the class text comes from CALLERS.
+  const bindsName = (bindingName: ts.BindingName): boolean => {
+    if (ts.isIdentifier(bindingName)) return bindingName.text === name
+    if (ts.isObjectBindingPattern(bindingName) || ts.isArrayBindingPattern(bindingName)) {
+      for (const el of bindingName.elements) {
+        if (ts.isBindingElement(el) && bindsName(el.name)) return true
+      }
+    }
+    return false
+  }
+  for (let node: ts.Node | undefined = expr; node; node = node.parent) {
+    if (
+      ts.isFunctionDeclaration(node) ||
+      ts.isFunctionExpression(node) ||
+      ts.isArrowFunction(node) ||
+      ts.isMethodDeclaration(node)
+    ) {
+      for (const param of node.parameters) {
+        if (bindsName(param.name)) return { origin: 'parameter-binding', rootIdentifier: name, importedFrom: null }
+      }
+    }
+  }
+
+  // (c) A declaration in this module — const/let/var or a function. Its
+  //     initializer's literals are in THIS module's corpus, so they were
+  //     scanned here.
+  let local = false
+  const findLocal = (n: ts.Node): void => {
+    if (local) return
+    if (ts.isVariableDeclaration(n) && bindsName(n.name)) local = true
+    if ((ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n)) && n.name?.text === name) local = true
+    ts.forEachChild(n, findLocal)
+  }
+  findLocal(sf)
+  if (local) return { origin: 'local-binding', rootIdentifier: name, importedFrom: null }
+
+  return { origin: 'unresolved-binding', rootIdentifier: name, importedFrom: null }
+}
+
 /** The measured blind spots. Both are real populations with coordinates,
- * not a prose caveat. */
+ * not a prose caveat — and every `opaque-classname-binding` additionally
+ * carries a resolved ORIGIN, so none of them can be read as "clear". */
 function scanBlindSpots(sf: ts.SourceFile, file: string): PaintBlindSpot[] {
   const out: PaintBlindSpot[] = []
   const lineOf = (pos: number): number => sf.getLineAndCharacterOfPosition(pos).line + 1
@@ -518,6 +666,9 @@ function scanBlindSpots(sf: ts.SourceFile, file: string): PaintBlindSpot[] {
           line: lineOf(node.head.getStart(sf)),
           kind: 'dynamic-paint-fragment',
           detail: `template head ends in a paint prefix: ${JSON.stringify(node.head.text.slice(-24))}`,
+          origin: null,
+          rootIdentifier: null,
+          importedFrom: null,
         })
       }
       for (const span of node.templateSpans) {
@@ -527,6 +678,9 @@ function scanBlindSpots(sf: ts.SourceFile, file: string): PaintBlindSpot[] {
             line: lineOf(span.literal.getStart(sf)),
             kind: 'dynamic-paint-fragment',
             detail: `template span ends in a paint prefix: ${JSON.stringify(span.literal.text.slice(-24))}`,
+            origin: null,
+            rootIdentifier: null,
+            importedFrom: null,
           })
         }
       }
@@ -543,11 +697,13 @@ function scanBlindSpots(sf: ts.SourceFile, file: string): PaintBlindSpot[] {
         }
         walk(init.expression)
         if (!sawLiteral) {
+          const resolved = classifyOpaqueBinding(sf, init.expression)
           out.push({
             file,
             line: lineOf(node.getStart(sf)),
             kind: 'opaque-classname-binding',
             detail: `className={${init.expression.getText(sf).slice(0, 48)}} carries no literal in this module`,
+            ...resolved,
           })
         }
       }
@@ -586,16 +742,19 @@ export function scanModulePaint(absPath: string, repoRoot: string = process.cwd(
  * `blankCommentsPreservingPositions` so every reported line is the real
  * source line.
  *
- * KNOWN LIMIT, stated because it is the kind of thing that silently
- * undercounts: that handler also blanks from `//` to end of line, which in
- * CSS is not a comment and occurs inside `url(https://…)`. Any declaration
- * written AFTER such a URL on the SAME line would be blanked with it. A
- * test enumerates `//` occurrences in every scanned stylesheet so this is
- * a checked condition rather than a hope.
+ * RETIRED LIMIT, kept in the record rather than quietly dropped: until
+ * 42.4-03 that handler also blanked from `//` to end of line, which in CSS
+ * is not a comment and occurs for real inside `url(https://…)`, so any
+ * declaration written AFTER such a URL on the SAME line was blanked with
+ * it. The handler is now CSS-aware — it blanks `/* *\/` ranges only, with
+ * string literals respected — and this call passes `'css'` explicitly.
+ * `stylesheetSlashSlashSites` still enumerates every `//` in every scanned
+ * stylesheet, and a test now asserts those lines SURVIVE blanking, so the
+ * repair is a checked condition rather than a claim.
  */
 export function scanStylesheetPaint(absPath: string, repoRoot: string = process.cwd()): PaintFinding[] {
   const file = toRel(absPath, repoRoot)
-  const blanked = blankCommentsPreservingPositions(readFileSync(absPath, 'utf8'))
+  const blanked = blankCommentsPreservingPositions(readFileSync(absPath, 'utf8'), 'css')
   const out: PaintFinding[] = []
   const lineAt = (offset: number): number => blanked.slice(0, offset).split('\n').length
 
@@ -649,8 +808,12 @@ export function scanStylesheetPaint(absPath: string, repoRoot: string = process.
   return out
 }
 
-/** `//` occurrences in a stylesheet — the one input that could make the
- * comment handler blank real declarations. Reported, not assumed away. */
+/** `//` occurrences in a stylesheet — the one input that USED to make the
+ * comment handler blank real declarations, before 42.4-03 made it
+ * CSS-aware. Still reported, because an enumeration is what turns the
+ * repair into a checkable claim: a test feeds each of these lines through
+ * the handler and asserts the text survives. Reported, not assumed away,
+ * in either direction. */
 export function stylesheetSlashSlashSites(absPath: string, repoRoot: string = process.cwd()): string[] {
   const file = toRel(absPath, repoRoot)
   const text = readFileSync(absPath, 'utf8')
@@ -659,6 +822,209 @@ export function stylesheetSlashSlashSites(absPath: string, repoRoot: string = pr
     if (line.includes('//')) out.push(`${file}:${i + 1}`)
   })
   return out
+}
+
+// ─── Prose class names: declared, proved, and classified ────────────────
+//
+// A class name written as PROSE inside a string literal is textually
+// indistinguishable from a class. 42.4-02 found two real instances and
+// reported them as a stated limit. A stated limit is better than a silent
+// miss, and it is still not a classification — so the two sites are now
+// DECLARED, with a proof that the field they live in is not a rendering
+// input, and the scanner partitions them into their own population instead
+// of counting them as paint.
+
+/**
+ * One declared prose class-name site: a string that LOOKS like a class
+ * because it NAMES one, in a data field nothing renders.
+ *
+ * Matching is by `(file, token, occurrence)`, the same shape the exception
+ * register uses and for the same reason — a line-pinned assertion reports
+ * a false failure on the next unrelated edit, while a blanket "ignore
+ * `bg-ink` in this file" would be exactly the kind of allowlist this
+ * programme refuses to make expressible.
+ *
+ * `renderingProof` is CHECKED, not described. It names the module's
+ * exported symbol and the complete set of files permitted to consume it;
+ * `validateProseClassNameRegister` reads the real import graph and refuses
+ * the entry if any other file imports that symbol, or if any permitted
+ * consumer is a `.tsx` module — because a `.tsx` consumer is, by
+ * definition, something that could render it.
+ */
+export type ProseClassNameSite = {
+  file: string
+  token: string
+  /** 1-based occurrence of that exact token within the file. */
+  occurrence: number
+  coordinate: string
+  /** The data field the string belongs to, named. */
+  field: string
+  reason: string
+  renderingProof: {
+    /** Every exported symbol through which the field is reachable. */
+    exportedSymbols: readonly string[]
+    /**
+     * Every tracked file permitted to REFERENCE any of those symbols.
+     *
+     * Checked by NAME REFERENCE, not by import form. An earlier draft of
+     * this check matched `import … from '…'` and reported a false
+     * violation against `scripts/verify-token-contract.ts`, which reaches
+     * the module through `await import(…)` and destructures the
+     * namespace — exactly the form a static-import regex cannot see. A
+     * name-reference check is conservative in the safe direction: it
+     * over-reports a file that merely mentions the symbol in a comment,
+     * and can never miss one that renders it.
+     */
+    permittedConsumers: readonly string[]
+  }
+}
+
+/**
+ * The live prose register: TWO entries, both inside the `source:` strings
+ * of `deriveArtistLegacyValues`'s provenance table.
+ *
+ * CONFIRMED DATA-ONLY, not assumed. `ARTIST_LEGACY_VALUES` and
+ * `deriveArtistLegacyValues` are imported by exactly two files in the
+ * tracked tree — `__tests__/artist-palette-policy.test.ts` and
+ * `scripts/verify-token-contract.ts` — and by no component, no page and no
+ * `.tsx` module of any kind. The `source` field is never read by either of
+ * them for rendering; it is provenance text recording where each legacy
+ * triplet came from. The sibling export `ARTIST_PALETTE_CSS` IS injected
+ * into the page, which is exactly why the distinction had to be checked
+ * rather than inferred from the module's name: one export of this module
+ * really is a rendering input, and these two strings are not in it.
+ */
+export const PROSE_CLASS_NAME_SITES: readonly ProseClassNameSite[] = [
+  {
+    file: 'components/artist/artist-theme.ts',
+    token: 'bg-ink',
+    occurrence: 1,
+    coordinate: 'components/artist/artist-theme.ts:145',
+    field: "deriveArtistLegacyValues().ground.source",
+    reason:
+      'Provenance text recording that the ground role derives from the artist shell\'s own bg-ink utility at app/(artist)/layout.tsx:138. It names a class; it is not one.',
+    renderingProof: {
+      exportedSymbols: ['deriveArtistLegacyValues', 'ARTIST_LEGACY_VALUES'],
+      permittedConsumers: [
+        '__tests__/artist-palette-policy.test.ts',
+        'scripts/verify-token-contract.ts',
+        // This register module itself, which names the symbols in the
+        // prose above. Listed rather than special-cased, because the check
+        // found it and a check that found something real should not be
+        // taught to look away — and because a `.ts` scanner is exactly the
+        // kind of consumer the `.tsx` arm is there to distinguish it from.
+        'lib/tailwind-guard/canonical-paint.ts',
+      ],
+    },
+  },
+  {
+    file: 'components/artist/artist-theme.ts',
+    token: 'text-white',
+    occurrence: 1,
+    coordinate: 'components/artist/artist-theme.ts:148',
+    field: "deriveArtistLegacyValues().ink.source",
+    reason:
+      "Provenance text recording that the ink role's 255 255 255 is Tailwind's built-in white, used by the shell as text-white, and not a config key. It names a class; it is not one.",
+    renderingProof: {
+      exportedSymbols: ['deriveArtistLegacyValues', 'ARTIST_LEGACY_VALUES'],
+      permittedConsumers: [
+        '__tests__/artist-palette-policy.test.ts',
+        'scripts/verify-token-contract.ts',
+        // This register module itself, which names the symbols in the
+        // prose above. Listed rather than special-cased, because the check
+        // found it and a check that found something real should not be
+        // taught to look away — and because a `.ts` scanner is exactly the
+        // kind of consumer the `.tsx` arm is there to distinguish it from.
+        'lib/tailwind-guard/canonical-paint.ts',
+      ],
+    },
+  },
+]
+
+/**
+ * Violations in the prose register itself. Every arm CHECKS something
+ * against the real tree; none of them restates the declaration.
+ *
+ * An empty register is NOT a violation here, unlike the exception
+ * register: zero prose sites is a legitimate state for a tree that has
+ * none, whereas zero exceptions means the exception mechanism has no live
+ * population to discriminate against.
+ */
+export function validateProseClassNameRegister(
+  register: readonly ProseClassNameSite[] = PROSE_CLASS_NAME_SITES,
+  repoRoot: string = process.cwd()
+): string[] {
+  const violations: string[] = []
+  for (const site of register) {
+    const where = `${site.file} (${site.token} #${site.occurrence})`
+    if (!site.reason.trim()) violations.push(`${where}: missing reason`)
+    if (!site.coordinate.trim()) violations.push(`${where}: missing coordinate`)
+    if (!site.field.trim()) violations.push(`${where}: missing field`)
+    if (site.occurrence < 1) violations.push(`${where}: occurrence must be 1-based`)
+
+    // The declared token must actually occur that many times in the real
+    // file — a register entry for a token that is gone is a stale
+    // exemption, and a stale exemption is how a real finding disappears.
+    let text: string
+    try {
+      text = readFileSync(path.join(repoRoot, site.file), 'utf8')
+    } catch {
+      violations.push(`${where}: file does not exist`)
+      continue
+    }
+    const occurrences = text.split(site.token).length - 1
+    if (occurrences < site.occurrence) {
+      violations.push(`${where}: declares occurrence ${site.occurrence} but the file contains only ${occurrences}`)
+    }
+
+    // The rendering proof, CHECKED against the real tree.
+    const { exportedSymbols, permittedConsumers } = site.renderingProof
+    if (exportedSymbols.length === 0) violations.push(`${where}: rendering proof names no exported symbol`)
+    for (const symbol of exportedSymbols) {
+      if (!new RegExp(`export\\s+(?:const|function|class)\\s+${symbol}\\b`).test(text)) {
+        violations.push(`${where}: ${symbol} is not exported by ${site.file}`)
+      }
+    }
+    for (const consumer of permittedConsumers) {
+      if (consumer.endsWith('.tsx')) {
+        violations.push(`${where}: permitted consumer ${consumer} is a .tsx module, which could render the field`)
+      }
+    }
+    const actualConsumers: string[] = []
+    for (const rel of trackedFiles(repoRoot)) {
+      if (!/\.(ts|tsx)$/.test(rel) || rel === site.file) continue
+      let consumerText: string
+      try {
+        consumerText = readFileSync(path.join(repoRoot, rel), 'utf8')
+      } catch {
+        continue
+      }
+      if (exportedSymbols.some(s => consumerText.includes(s))) actualConsumers.push(rel)
+    }
+    const unexpected = actualConsumers.filter(c => !permittedConsumers.includes(c))
+    if (unexpected.length > 0) {
+      violations.push(
+        `${where}: ${exportedSymbols.join('/')} is referenced by ${unexpected.join(', ')}, which the rendering proof does not permit — re-establish whether the field is still data-only`
+      )
+    }
+    const missing = permittedConsumers.filter(c => !actualConsumers.includes(c))
+    if (missing.length > 0) {
+      violations.push(
+        `${where}: the rendering proof names ${missing.join(', ')} as consumers, but no reference was found — the proof is stale and proves nothing`
+      )
+    }
+  }
+  return violations
+}
+
+/** True iff `finding` is a declared prose class-name site at this
+ * occurrence. */
+export function proseSiteFor(
+  finding: PaintFinding,
+  occurrence: number,
+  register: readonly ProseClassNameSite[]
+): ProseClassNameSite | undefined {
+  return register.find(s => s.file === finding.file && s.token === finding.token && s.occurrence === occurrence)
 }
 
 // ─── Exceptions ─────────────────────────────────────────────────────────
@@ -839,8 +1205,17 @@ export type CanonicalPaintReport = {
   /** Conjunct 2, after the exception register is applied. */
   unclassifiedFindings: PaintFinding[]
   exceptedFindings: { finding: PaintFinding; category: ExceptionCategory }[]
+  /** Declared prose class-name sites matched in this population — strings
+   * that NAME a class in a data field nothing renders. Partitioned out
+   * BEFORE conjunct 1 and conjunct 2, so they are neither legacy usages
+   * nor unclassified paint, and reported as their own population so the
+   * partition is visible rather than a filter. */
+  proseFindings: { finding: PaintFinding; site: ProseClassNameSite }[]
   /** Register self-check. */
   registerViolations: string[]
+  /** Prose-register self-check, including the rendering proof resolved
+   * against the real import graph. */
+  proseRegisterViolations: string[]
   /** Refusals that make a zero unreadable. */
   vacuityViolations: string[]
 }
@@ -853,6 +1228,7 @@ export type CanonicalPaintOptions = {
   stylesheets?: readonly string[]
   repoRoot?: string
   register?: readonly PaintException[]
+  proseRegister?: readonly ProseClassNameSite[]
 }
 
 export function buildCanonicalPaintReport(options: CanonicalPaintOptions): CanonicalPaintReport {
@@ -860,8 +1236,9 @@ export function buildCanonicalPaintReport(options: CanonicalPaintOptions): Canon
   const modules = [...options.modules].sort()
   const stylesheets = [...(options.stylesheets ?? [])].sort()
   const register = options.register ?? PAINT_EXCEPTIONS
+  const proseRegister = options.proseRegister ?? PROSE_CLASS_NAME_SITES
 
-  const findings: PaintFinding[] = []
+  const rawFindings: PaintFinding[] = []
   const blindSpots: PaintBlindSpot[] = []
   const vacuityViolations: string[] = []
   let literalCount = 0
@@ -878,12 +1255,30 @@ export function buildCanonicalPaintReport(options: CanonicalPaintOptions): Canon
       vacuityViolations.push(`EMPTY CORPUS: ${relPath} is a .tsx module whose literal corpus is empty; the scan of it proves nothing`)
     }
     literalCount += scan.literalCount
-    findings.push(...scan.findings)
+    rawFindings.push(...scan.findings)
     blindSpots.push(...scan.blindSpots)
   }
   for (const relPath of stylesheets) {
-    findings.push(...scanStylesheetPaint(path.join(repoRoot, relPath), repoRoot))
+    rawFindings.push(...scanStylesheetPaint(path.join(repoRoot, relPath), repoRoot))
   }
+
+  // ── Prose partition, BEFORE any count ──
+  // A declared prose site is not paint, so it must not reach conjunct 1,
+  // conjunct 2, or the classification counts. Occurrence is counted over
+  // the raw findings in scan order, which is the same ordering the
+  // exception register matches on.
+  const proseSeen = new Map<string, number>()
+  const proseFindings: { finding: PaintFinding; site: ProseClassNameSite }[] = []
+  const paintFindings: PaintFinding[] = []
+  for (const f of rawFindings) {
+    const key = `${f.file}::${f.token}`
+    const occurrence = (proseSeen.get(key) ?? 0) + 1
+    proseSeen.set(key, occurrence)
+    const site = proseSiteFor(f, occurrence, proseRegister)
+    if (site) proseFindings.push({ finding: f, site })
+    else paintFindings.push(f)
+  }
+  const findings = paintFindings
 
   const counts = Object.fromEntries(
     ([
@@ -926,7 +1321,9 @@ export function buildCanonicalPaintReport(options: CanonicalPaintOptions): Canon
     legacyFindings,
     unclassifiedFindings,
     exceptedFindings,
+    proseFindings,
     registerViolations: validateExceptionRegister(register),
+    proseRegisterViolations: validateProseClassNameRegister(proseRegister, repoRoot),
     vacuityViolations,
   }
 }
@@ -942,6 +1339,7 @@ export function buildCanonicalPaintReport(options: CanonicalPaintOptions): Canon
 export function canonicalPaintPassed(report: CanonicalPaintReport): boolean {
   if (report.vacuityViolations.length > 0) return false
   if (report.registerViolations.length > 0) return false
+  if (report.proseRegisterViolations.length > 0) return false
   if (report.literalCount === 0 && report.stylesheets.length === 0) return false
   // Conjunct 1: the V1 legacy intersection is empty.
   if (report.legacyFindings.length > 0) return false
@@ -956,6 +1354,7 @@ export function canonicalPaintPassed(report: CanonicalPaintReport): boolean {
 export function canonicalPaintVerdict(report: CanonicalPaintReport): string {
   if (report.vacuityViolations.length > 0) return `REFUSED (vacuous): ${report.vacuityViolations[0]}`
   if (report.registerViolations.length > 0) return `REFUSED (register): ${report.registerViolations[0]}`
+  if (report.proseRegisterViolations.length > 0) return `REFUSED (prose register): ${report.proseRegisterViolations[0]}`
   if (report.legacyFindings.length > 0) {
     return `V2 FAILS conjunct 1 (V1 legacy intersection non-empty): ${report.legacyFindings.length} legacy usages, first at ${report.legacyFindings[0].file}:${report.legacyFindings[0].line} (${report.legacyFindings[0].token})`
   }
