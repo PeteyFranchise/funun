@@ -3,7 +3,7 @@
  "version": 1,
  "predicate": "V2",
  "generatedForPhase": "42.4",
- "generatedAt": "2026-12-28",
+ "generatedAt": "2026-12-29",
  "note": "A MEASUREMENT. 42.4 converts nothing: no paint changed, no .fnart-canon marker applied, no closure claimed. This artifact replaces the SURVEY figures 2,285 white usages / 163 white-carrying files / 70 raw indigo-family utilities with a parser-backed census.",
  "fencedShellModule": "components/layout/Topbar.tsx",
  "runtimeStylesheets": [
@@ -2184,27 +2184,27 @@
   },
   {
    "name": "batch-42.11",
-   "description": "The shell: modules reachable from app/(artist)/layout.tsx and from no route module, plus components/layout/Topbar.tsx itself, which every batch fences out and 42.11 owns. Ported LAST, per the ROADMAP.",
-   "moduleCount": 25,
+   "description": "The shell: modules reachable from app/(artist)/layout.tsx or from components/layout/Topbar.tsx and from no route module, plus components/layout/Topbar.tsx itself, which every content batch fences out and 42.11 owns. Ported LAST, per the ROADMAP.",
+   "moduleCount": 26,
    "stylesheetCount": 0,
-   "literalCount": 1620,
-   "verdict": "V2 FAILS conjunct 1 (V1 legacy intersection non-empty): 103 legacy usages, first at app/(artist)/layout.tsx:139 (bg-ink)",
+   "literalCount": 1650,
+   "verdict": "V2 FAILS conjunct 1 (V1 legacy intersection non-empty): 108 legacy usages, first at app/(artist)/layout.tsx:139 (bg-ink)",
    "counts": {
-    "legacy-v1": 103,
+    "legacy-v1": 108,
     "canonical-role": 0,
     "canonical-transitional": 0,
     "canonical-variable": 8,
-    "config-gradient": 4,
-    "raw-family": 79,
+    "config-gradient": 5,
+    "raw-family": 81,
     "arbitrary-colour": 3,
     "unknown-variable": 0,
     "keyword": 3
    },
-   "totalPaintFindings": 200,
-   "unclassifiedCount": 86,
+   "totalPaintFindings": 208,
+   "unclassifiedCount": 89,
    "exceptedCount": 0,
-   "legacyCount": 103,
-   "unclassifiedFiles": 10,
+   "legacyCount": 108,
+   "unclassifiedFiles": 11,
    "blindSpotCount": 4,
    "rawFamilyBreakdown": {
     "slate": 0,
@@ -2229,7 +2229,7 @@
     "fuchsia": 0,
     "pink": 0,
     "rose": 5,
-    "white": 70,
+    "white": 72,
     "black": 3
    },
    "rawFamilyFileBreakdown": {
@@ -2255,7 +2255,7 @@
     "fuchsia": 0,
     "pink": 0,
     "rose": 2,
-    "white": 10,
+    "white": 11,
     "black": 2
    },
    "heaviestFiles": [
@@ -2288,6 +2288,10 @@
      "unclassified": 4
     },
     {
+     "file": "components/layout/Topbar.tsx",
+     "unclassified": 3
+    },
+    {
      "file": "app/(artist)/layout.tsx",
      "unclassified": 2
     },
@@ -2307,6 +2311,7 @@
     "components/auth/SignOutButton.tsx",
     "components/brand/BrandPronunciation.tsx",
     "components/handles/ChooseHandleGate.tsx",
+    "components/layout/Topbar.tsx",
     "components/nav/ArtistNav.tsx",
     "components/nav/MessagesIcon.tsx",
     "components/nav/NotificationBell.tsx",

@@ -236,16 +236,28 @@ export function buildCensus(): CensusBuild {
     )
   }
 
-  // ── 3. 42.11 — the shell, Topbar included by definition ──
-  const shellClosure = closureOf([INJECTED_LAYOUTS[0]])
-  const routeOnlyClosure = new Set(closureOf(routeModules))
+  // ── 3. 42.11 — the shell, and Topbar is a ROOT of it, not a filter ──
+  //
+  // MEASURED CORRECTION, recorded because the obvious construction is
+  // wrong: `components/layout/Topbar.tsx` is NOT imported by
+  // `app/(artist)/layout.tsx`. It is imported directly by 14 route pages.
+  // So a 42.11 population built as "the artist layout's closure, keeping
+  // Topbar if present" contains no Topbar at all — the population would
+  // have omitted the one module 42.11 exists to port. Topbar is therefore
+  // a ROOT of the shell walk alongside the layout, and anything reachable
+  // only through Topbar joins 42.11 with it.
+  const shellClosure = closureOf([INJECTED_LAYOUTS[0], FENCED_SHELL_MODULE])
+  const contentClosure = new Set(surfaceModules(closureOf(routeModules), { fenceShell: true }))
   const shellOnly = surfaceModules(
-    shellClosure.filter(m => !routeOnlyClosure.has(m) || m === FENCED_SHELL_MODULE),
+    shellClosure.filter(m => !contentClosure.has(m) || m === FENCED_SHELL_MODULE),
     { fenceShell: false }
   )
+  if (!shellOnly.includes(FENCED_SHELL_MODULE)) {
+    throw new Error(`BROKEN POPULATION: ${FENCED_SHELL_MODULE} is absent from 42.11, the batch that owns it`)
+  }
   add(
     'batch-42.11',
-    `The shell: modules reachable from app/(artist)/layout.tsx and from no route module, plus ${FENCED_SHELL_MODULE} itself, which every batch fences out and 42.11 owns. Ported LAST, per the ROADMAP.`,
+    `The shell: modules reachable from app/(artist)/layout.tsx or from ${FENCED_SHELL_MODULE} and from no route module, plus ${FENCED_SHELL_MODULE} itself, which every content batch fences out and 42.11 owns. Ported LAST, per the ROADMAP.`,
     shellOnly
   )
 
