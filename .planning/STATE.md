@@ -66,9 +66,10 @@ the report cannot assert both, refuses three named overclaims, and adds a non-va
 old arm never had: items 13 and 18 must stay named as unverified. Proven by two mutations, each
 restored byte-identical.
 
-### Phase 42.4 — part-built, and NOW UNBLOCKED by the merge
+### Phase 42.4 — manifest, drift guards AND the V2 census all built; converts nothing
 
-Branch `phase-42.4-execution`, HEAD `a1903153`, based on the pre-merge `origin/main` `73cf6764`.
+Branch `phase-42.4-execution`, HEAD `46e9ec9d`, based on the merge `621bfb9e` which brought
+`origin/main` `64750c08` (the resend upgrade and the email-boundary guard) in.
 Ruled by `.planning/reviews/CODEX-PROMPT-261221-phase-42.4-discuss.md`: **42.4 converts nothing
 and applies no markers.** My framing of it as a marking phase had a hole — all seven
 "canonical-dark candidates" reference zero `theme-*` and zero `d9*` utilities and their ground is
@@ -83,17 +84,37 @@ its positive control, the print-island guard that PERMITS the declared palette r
 asserting absence of white, and six mutation proofs. Gate on that base: 98/98, 770 suites /
 10,084 tests.
 
-**NOT BUILT, and this is what the merge just unblocked:** the V2 canonical-paint census. It needs
-`blankCommentsPreservingPositions`, which was private on 42.4's base and is now exported on
-`main`. **Do not copy the private function** — that second copy is what produced the 65%
-undercount.
+**ALSO BUILT** (`1696332c` … `46e9ec9d`, on the merge `621bfb9e`): the **V2 canonical-paint
+predicate and census** — `lib/tailwind-guard/canonical-paint.ts`,
+`.planning/baselines/artist-canonical-paint-census.json` (6,273 findings, 204 files, 12
+populations), `scripts/measure-v2-canonical-paint-census.ts`,
+`scripts/verify-v1-artist-census.ts` and `__tests__/canonical-paint-v2.test.ts` (56 arms).
+Report: `42.4-V2-CANONICAL-PAINT-CENSUS.md`. Gate on the merged tree: 96/96 (the D-14 seam is
+gone, so 98 no longer applies), 774 suites / 10,260 tests. **Still converts nothing: no marker,
+no paint change, no population reporting `V2 PASSES`.**
 
-**NEXT, in order:** merge `origin/main` (now carrying #255) into `phase-42.4-execution`; expect a
-ROADMAP conflict and **preserve both sides**; then recompute every census, reachable set and
-floor; then produce the parser-backed V2 census. **2,285 white utilities / 163 files / 70 raw
-indigo remain SURVEY figures and must not become baselines** until comments, dynamic class
-expressions and coordinates are handled. 42.5 planning may not claim canonical closure until
-that census repartitions the work.
+**The SURVEY figures are retired.** White 2,285 / 163 → **CENSUS 2,282 / 162**, every unit of the
+delta named; raw indigo family 70 → **72**, with `violet` and `purple` enumerated at zero. V1
+re-verified on the merged tree: **all thirteen recorded figures reproduce exactly.** The artist
+union carries **3,366 unclassified paint usages across 186 files** against V1's 1,192 across 103.
+Per batch: 42.5 **1,036** · 42.6 **295** · 42.7 **149** · 42.8 **593** · 42.9 **212** · 42.10
+**240** · 42.11 **89**.
+
+**OPEN, AND THE OWNER'S CALL:** whether the 42.2 / 42.3 V2 backfill is its own phase or folds
+into later domain batches. The measurement it needs now exists — **752 unclassified usages across
+a 141-module union with V1 legacy still 0 for both; 278 of them in `MetadataStudio.tsx` alone;
+101 of the 141 modules sit in NO 42.5–42.11 batch.** Presented without a recommendation, as the
+ruling directs.
+
+**Two findings nothing had looked for.** 26 legacy-key usages live in prefixes V1's own regex
+does not cover (`from-brandindigo` ×10, `to-brandfuchsia` ×10, `placeholder-lavdim` ×3, two
+`stroke-`, one `divide-`) — no V1 gate has ever seen them, and neither 42.2 nor 42.3 is affected.
+And `blankCommentsPreservingPositions` blanks from `//` to end of line, which inside a regex
+literal is not a comment: three lines in the union lose real paint written after such a literal.
+**V1 is unmoved at 1,192 under both methods** — a recorded hazard, not a correction.
+
+**NEXT:** 42.5 planning may now proceed, and **must state a V2 population alongside its V1
+ceiling.** No phase after 42.4 may be called canonical-paint closed on V1 alone.
 
 > **SUPERSEDED by the 2026-12-21 entry above.** The record below was written while PR #255 was
 > still a draft and Phase 42.3 was incomplete. Both have since changed: the PR merged at
