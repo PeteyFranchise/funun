@@ -100,21 +100,92 @@ union carries **3,366 unclassified paint usages across 186 files** against V1's 
 Per batch: 42.5 **1,036** · 42.6 **295** · 42.7 **149** · 42.8 **593** · 42.9 **212** · 42.10
 **240** · 42.11 **89**.
 
-**OPEN, AND THE OWNER'S CALL:** whether the 42.2 / 42.3 V2 backfill is its own phase or folds
-into later domain batches. The measurement it needs now exists — **752 unclassified usages across
+**~~OPEN, AND THE OWNER'S CALL~~ RULED 2026-12-28 — ITS OWN PHASE:** whether the 42.2 / 42.3 V2
+backfill is its own phase or folds into later domain batches. The ruling gives it **a dedicated
+V2-backfill phase before shell closure, in two waves** (the 11 shared modules once under explicit
+ownership, then Writer's Room and rights/identity as separate domain slices), with
+`components/vault/MetadataStudio.tsx` as **its own named work unit** carrying a
+security/ownership boundary — 47% of the 42.3 gap, prior CodeQL XSS history, and 42.2 was
+explicitly scoped to avoid editing it. Recorded in ROADMAP; **not planned.** The evidence: The measurement it needs now exists — **752 unclassified usages across
 a 141-module union with V1 legacy still 0 for both; 278 of them in `MetadataStudio.tsx` alone;
 101 of the 141 modules sit in NO 42.5–42.11 batch.** Presented without a recommendation, as the
 ruling directs.
 
-**Two findings nothing had looked for.** 26 legacy-key usages live in prefixes V1's own regex
+**Two findings nothing had looked for** — ~~and both recorded as hazards~~ **BOTH NOW
+REPAIRED, see the 42.4-03 entry below.** 26 legacy-key usages live in prefixes V1's own regex
 does not cover (`from-brandindigo` ×10, `to-brandfuchsia` ×10, `placeholder-lavdim` ×3, two
-`stroke-`, one `divide-`) — no V1 gate has ever seen them, and neither 42.2 nor 42.3 is affected.
-And `blankCommentsPreservingPositions` blanks from `//` to end of line, which inside a regex
-literal is not a comment: three lines in the union lose real paint written after such a literal.
-**V1 is unmoved at 1,192 under both methods** — a recorded hazard, not a correction.
+`stroke-`, one `divide-`) — no V1 gate had ever seen them. And
+`blankCommentsPreservingPositions` blanked from `//` to end of line, which inside a regex
+literal is not a comment: three lines in the union lost real paint written after such a literal.
 
-**NEXT:** 42.5 planning may now proceed, and **must state a V2 population alongside its V1
-ceiling.** No phase after 42.4 may be called canonical-paint closed on V1 alone.
+### Phase 42.4-03 — BOTH INSTRUMENTS REPAIRED, EVERYTHING RE-MEASURED, 42.4 IS CLOSABLE
+
+Branch `phase-42.4-execution`, HEAD after this work `2bbaad8b`, on the `c6a25e86` baseline.
+Ruled by `.planning/reviews/CODEX-PROMPT-261228-v2-census-three-decisions.md`: the two instrument
+defects belong inside 42.4's closure work because they affect the reliability of the gates and
+census 42.4 installed. **Still converts nothing.**
+
+**V1's prefix matcher was a PREDICATE BUG, not a narrower vocabulary, and is widened.**
+`LEGACY_VOCABULARY` keeps its eleven keys; the prefix enumeration moved to a new leaf
+`lib/tailwind-guard/paint-prefixes.ts` read by BOTH predicates — **one canonical V1 predicate**.
+Probes before → after: `bg-lav` seen either way; `from-brandindigo to-brandfuchsia`,
+`placeholder-lavdim`, `stroke-lav` and `divide-hair` all **NOT SEEN → seen**.
+
+**Five of the thirteen V1 figures moved; eight did not.** Old → new:
+route-union **1,091 → 1,113**; injected **150 → 158**; overlap **49 → 53**;
+**combined-union 1,192 → 1,218**; shell-only **101 → 105**. Every FILE count, `trackedRoutes`
+and both 42.10 figures are unmoved — all 26 recovered usages sit in files that already carried a
+narrow-visible one. Fenced batch ceilings: 42.5 196 → **203**, 42.6 236 → **240**, 42.7 250 →
+**252**, 42.8 159 → **167**, 42.9 152 → **153**, 42.10 **94 unchanged**. The narrow figures are
+RETAINED AND LABELLED as `NARROW_MATCHER_V1_FIGURES`, never overwritten.
+
+**42.2 and 42.3 were re-run, not assumed: both report ZERO legacy under the widened matcher**, so
+their substantive closure results stand.
+
+**The 26-vs-25 reconciliation is VERIFIED and the census's own account of it CORRECTED.** The doc
+said the 26th was the `bg-ink` in `artist-theme.ts`'s provenance string; `bg-ink` is a `bg-` usage
+the narrow matcher already saw and is not one of the 26. Real reconciliation: **1,192 + 26 − 1
+(the declaration-layer exclusion, not the prefix widening) = 1,217 = V2 conjunct 1**, and the
+canonical V1 union figure is **1,218**. The two populations are not the same population; that is
+the whole discrepancy. Committed as `RECONCILIATION`, and the script exits non-zero if it breaks.
+
+**The comment handler is REPAIRED, not recorded as a limit.** Position-preserving API kept,
+implementation replaced with token-aware comment ranges (TypeScript's parser for TS/TSX/JS, a
+CSS-aware scan for CSS). Eight regression fixtures asserting length and every offset, plus a
+must-fail partner running the retired regex. Writing it exposed two further defects in the first
+attempt (`getLeadingCommentRanges` ignores same-line comments; JSDoc nodes are parsed nodes whose
+text is comment text) — caught by the fixtures, not shipped.
+
+**The V2 census artifact is BYTE-IDENTICAL after both repairs, and the null is EXPLAINED:**
+V2's conjunct 1 already used the wide prefixes; V2 reads TS/TSX paint from the AST corpus and
+never from the blanker; and `app/globals.css` contains **zero** `//` occurrences, which also
+retires a vacuous arm that iterated an empty list.
+
+**Re-measured, all of the ruling's §5:** deterministic repeat run (byte-identical, **699,113 bytes**, `sha256 a10edbda…`, re-run in-suite); **all 162 opaque bindings classified exhaustively — 124
+local, 33 imported, 5 parameter, 0 unresolved**; the two prose sites **confirmed data-only**
+(`ARTIST_LEGACY_VALUES` is referenced by one test and the verifier and by no `.tsx` module) and
+**encoded** in a `(file, token, occurrence)` register whose rendering proof is checked against the
+real tree; **zero `dynamic-paint-fragment` proved** with six must-fire fixtures and three
+must-fail partners; batches shown NOT disjoint (union 298 vs sum-of-parts 362); the **11** shared
+modules and the **101 outside 42.5–42.11** recomputed from the artifact.
+
+**NEW FINDING, from asserting the residue was empty rather than reading the report.** Three route
+entry modules sit in no batch and in neither closed surface — `network/page.tsx`,
+`split-sheets/page.tsx`, `vault/[projectId]/metadata/onesheet/page.tsx`. All three are
+`owningPhase: 42.4` in the manifest, and **42.4 converts nothing, so no conversion phase owns
+them today.** They cost nothing now and it is asserted: two carry zero paint findings, the third
+is the print island whose 24 occurrences are all excepted. An arm fails the moment that changes.
+**Reassigning them is roadmap work.**
+
+Gate against `c6a25e86`: security PASS (214–218), verifier **96/96**, typecheck clean, lint clean,
+**Jest 774/10,260 → 776/10,296** (+2 suites, +36 tests, every unit named), audit clean.
+
+**42.4 IS CLOSABLE. Not marked complete in ROADMAP — the owner closes it after review.**
+
+**NEXT:** 42.5 planning may proceed, and **must be sized by the V2 population of 1,036 across 39
+files, not by the retired V1 ceiling of 196 — 5.3×**, asserted as that ratio in a test arm so a
+plan quoting 196 contradicts a green suite. No phase after 42.4 may be called canonical-paint
+closed on V1 alone.
 
 > **SUPERSEDED by the 2026-12-21 entry above.** The record below was written while PR #255 was
 > still a draft and Phase 42.3 was incomplete. Both have since changed: the PR merged at

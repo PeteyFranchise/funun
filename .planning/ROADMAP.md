@@ -3610,13 +3610,19 @@ rendered outside the claimed boundary.
 | phase | scope | ceiling |
 |---|---|---|
 | **42.4** | **artist route policy, canonical-paint predicate and ownership partition** — converts NOTHING, applies NO markers (amended 2026-12-21, see below) | 0 usages |
-| **42.5** | vault foundation and project setup — `vault`, `dashboard`, `vault/new/song`, `vault/[projectId]`, `vault/[projectId]/documents` | 196 / 18 |
-| **42.6** | vault playback, readiness and delivery — `vault/producer-inbox`, `vault/[projectId]/play`, `.../readiness`, `.../pitch`, `tools/pitchplug`, `sync-library` | 236 / 14 |
-| **42.7** | contracts, rights and earnings — `contracts`, `coach`, `earnings`, `split-sheets/[id]/attach` | 250 / 10 |
-| **42.8** | network, ideas and opportunities — `messages`, `ideas`, `ideas/join/[token]`, `antenna`, `antenna/[opportunityId]`, `opportunities{,/new,/[opportunityId]}`, `green-room` | 159 / 25 |
-| **42.9** | launch, benchmarks and curation — `launchpad/[projectId]`, `launchpad`, `benchmarks`, `curators` | 152 / 14 |
-| **42.10** | artist settings — **six** routes: `settings`, `settings/profile`, `.../master-claims`, `.../rights-proposals`, `.../permissions`, **`.../payouts`**, plus `settings/layout.tsx`'s `SettingsTabs.tsx` | 94 / 10 |
+| **42.5** | vault foundation and project setup — `vault`, `dashboard`, `vault/new/song`, `vault/[projectId]`, `vault/[projectId]/documents` | ~~196 / 18~~ **203 / 18** |
+| **42.6** | vault playback, readiness and delivery — `vault/producer-inbox`, `vault/[projectId]/play`, `.../readiness`, `.../pitch`, `tools/pitchplug`, `sync-library` | ~~236 / 14~~ **240 / 14** |
+| **42.7** | contracts, rights and earnings — `contracts`, `coach`, `earnings`, `split-sheets/[id]/attach` | ~~250 / 10~~ **252 / 10** |
+| **42.8** | network, ideas and opportunities — `messages`, `ideas`, `ideas/join/[token]`, `antenna`, `antenna/[opportunityId]`, `opportunities{,/new,/[opportunityId]}`, `green-room` | ~~159 / 25~~ **167 / 25** |
+| **42.9** | launch, benchmarks and curation — `launchpad/[projectId]`, `launchpad`, `benchmarks`, `curators` | ~~152 / 14~~ **153 / 14** |
+| **42.10** | artist settings — **six** routes: `settings`, `settings/profile`, `.../master-claims`, `.../rights-proposals`, `.../permissions`, **`.../payouts`**, plus `settings/layout.tsx`'s `SettingsTabs.tsx` | **94 / 10** (unmoved) |
 | **42.11** | artist shell closure — `app/(artist)/layout.tsx`, `Topbar.tsx`, and the nav/notification/auth components the layout reaches | 105 / 12 |
+
+> **THE "ceiling" COLUMN IS A V1 FIGURE AND IS NOT AN ESTIMATE OF THE WORK.** Struck values were
+> measured with the narrow prefix matcher 42.4-03 repaired; bold values are the canonical V1
+> figures. **Neither sizes the batch.** Each batch must be planned against its V2 UNCLASSIFIED
+> population — 42.5 **1,036**, 42.6 **295**, 42.7 **149**, 42.8 **593**, 42.9 **212**, 42.10
+> **240**, 42.11 **89**. 42.5's is **5.3×** its retired ceiling. See the 2026-12-28 amendment.
 
 #### AMENDMENT 2026-12-21 — 42.4 converts nothing, and the programme gains a second predicate
 
@@ -3779,22 +3785,119 @@ Run on `621bfb9e` (the merge that brought `origin/main` `64750c08` in). Full rep
 - **The 42.2 / 42.3 V2 gap: 752 unclassified usages across a 141-module union, V1 legacy
   still 0 for both.** 42.2 is 213 across 30 files; 42.3 is 589 across 16, of which **278 are
   in `MetadataStudio.tsx` alone**. 101 of the 141 modules sit in NO 42.5–42.11 batch.
-  **Whether this is its own phase or folds into later batches remains deliberately
-  undecided** — the measurement is presented, the decision is the owner's.
-- **New finding, inside V1's own vocabulary:** 26 legacy-key usages live in prefixes V1's
-  regex does not cover (`from-brandindigo` ×10, `to-brandfuchsia` ×10, `placeholder-lavdim`
-  ×3, `stroke-lav`, `stroke-lavdim`, `divide-hair`) — twelve of them the legacy brand
-  gradient written as gradient stops. **No V1 gate has ever seen them.** They do not
-  undermine 42.2 or 42.3: both report legacy 0 under the wider prefix set too.
-- **New finding about the one comment handler:** `blankCommentsPreservingPositions` blanks
-  from `//` to end of line, which inside a regex literal (`/^https?:\/\//i`) is not a
-  comment — on a long JSX line it blanks real paint after it. Three lines in the union are
-  affected. **V1 is unmoved: 1,192 under both methods, zero files differing.** Recorded as a
-  live hazard, not a correction.
+  ~~**Whether this is its own phase or folds into later batches remains deliberately
+  undecided.**~~ **RULED 2026-12-28: its own phase. See "Phase 42.4b" below.**
+- **New finding, inside V1's own vocabulary** — **REPAIRED 2026-12-28, see the amendment
+  below.** 26 legacy-key usages live in prefixes V1's regex does not cover
+  (`from-brandindigo` ×10, `to-brandfuchsia` ×10, `placeholder-lavdim` ×3, `stroke-lav`,
+  `stroke-lavdim`, `divide-hair`) — twelve of them the legacy brand gradient written as
+  gradient stops. **No V1 gate had ever seen them.** They do not undermine 42.2 or 42.3: both
+  report legacy 0 under the wider prefix set too, re-checked after the widening.
+- **New finding about the one comment handler** — **REPAIRED 2026-12-28, see the amendment
+  below.** `blankCommentsPreservingPositions` blanked from `//` to end of line, which inside a
+  regex literal (`/^https?:\/\//i`) is not a comment — on a long JSX line it blanked real
+  paint after it. Three lines in the union were affected. V1 was unmoved at 1,192 under both
+  methods, and **that was the wrong reason to leave it**: the totals not moving was luck about
+  which lines carried which vocabulary, not a property of the handler.
 - **42.11's population needed a measured correction:** `Topbar.tsx` is NOT imported by
   `app/(artist)/layout.tsx` — 14 route pages import it directly — so the obvious shell walk
   produced a 42.11 population with no Topbar in it. It is now a root of that walk, and the
   generator throws if it is ever absent.
+
+#### AMENDMENT 2026-12-28 — both measurement instruments repaired, every V1 figure restated, and the 42.2/42.3 backfill gets its own phase
+
+Ruled by `.planning/reviews/CODEX-PROMPT-261228-v2-census-three-decisions.md`. Executed as
+42.4-03 (`2bbaad8b`). **Where this amendment and anything above it disagree, this wins.**
+**42.4 still converts nothing.**
+
+**1. V1's prefix matcher was a PREDICATE BUG and is widened.** `findLegacyUsages` recognised the
+eleven `LEGACY_VOCABULARY` keys in seven utility prefixes only, and was blind to the same keys as
+a gradient stop, placeholder, stroke, divide, ring offset or directional border side.
+`LEGACY_VOCABULARY` is **unchanged**; the prefix enumeration moved to
+`lib/tailwind-guard/paint-prefixes.ts`, read by BOTH predicates — **one canonical V1 predicate,
+not two competing meanings of "legacy"**.
+
+**Five of the thirteen V1 figures moved; eight did not. Old → new:**
+
+| figure | narrow matcher | canonical | delta |
+|---|---|---|---|
+| route-union usages | 1,091 | **1,113** | +22 |
+| injected-union usages | 150 | **158** | +8 |
+| overlap usages | 49 | **53** | +4 |
+| **combined-union usages** | **1,192** | **1,218** | **+26** |
+| shell-only usages | 101 | **105** | +4 |
+| every FILE count · `trackedRoutes` · both 42.10 figures | — | — | **unmoved** |
+
+Every FILE count is unchanged because all 26 recovered usages sit in files that already carried
+a narrow-visible usage. The narrow figures are RETAINED AND LABELLED as
+`NARROW_MATCHER_V1_FIGURES`; they are history, not a live measurement. **42.2 and 42.3 were
+re-run, not assumed: both report ZERO legacy under the widened matcher**, so their closure
+results stand.
+
+**The 26-vs-25 reconciliation is verified and the census's own account of it is corrected.**
+`bg-ink` at `artist-theme.ts:145` is a `bg-` usage the narrow matcher already saw and is **not**
+one of the 26. Real arithmetic: **1,192 + 26 − 1 (the declaration-layer exclusion, not the prefix
+widening) = 1,217 = V2 conjunct 1**; the canonical V1 union figure is **1,218**.
+
+**2. The comment handler is repaired, not recorded as a limit.** Position-preserving API kept,
+implementation made token-aware (TypeScript's parser for TS/TSX/JS, a CSS-aware scan for CSS),
+with eight regression fixtures asserting length and every offset and a must-fail partner running
+the retired regex. **The V2 census artifact is byte-identical** after both repairs, and the null
+is explained rather than accepted: V2's conjunct 1 already used the wide prefixes, V2 reads
+TS/TSX paint from the AST corpus and never from the blanker, and `app/globals.css` contains zero
+`//` occurrences.
+
+**3. Re-measured before any 42.5 planning may rest on a number.** Deterministic repeat run
+(byte-identical, `sha256 a10edbda…`); **all 162 opaque bindings classified exhaustively — 124
+local, 33 imported, 5 parameter, 0 unresolved**; the two prose class-name sites **confirmed
+data-only and encoded** in a checked `(file, token, occurrence)` register; **zero
+`dynamic-paint-fragment` proved** with six must-fire fixtures; batches shown NOT disjoint (union
+298 vs sum-of-parts 362); the 11 shared modules and the 101 outside 42.5–42.11 recomputed.
+
+**4. OWNERSHIP GAP, found by assertion rather than by reading the report.** Three route entry
+modules sit in no 42.5–42.11 batch and in neither V1-closed surface:
+`app/(artist)/network/page.tsx`, `app/(artist)/split-sheets/page.tsx` and
+`app/(artist)/vault/[projectId]/metadata/onesheet/page.tsx`. All three carry
+**`owningPhase: 42.4`** in the manifest, and **42.4 converts nothing — so no conversion phase
+owns them today.** They cost nothing now, asserted not assumed: two are route shells with zero
+paint findings of any kind, the third is the fixed-light print island whose 24 occurrences are
+all excepted. A test arm fails the moment any of them grows an unclassified usage.
+**Reassignment is roadmap work and is NOT done here.**
+
+#### Phase 42.4b: the 42.2 / 42.3 V2 backfill — RECORDED, NOT PLANNED
+
+**Ruled 2026-12-28: its own phase, before shell closure (42.11).** Not folded into later domain
+batches. The evidence is decisive and was the reason the decision was deferred until the census
+existed: **101 of the 141 modules sit in no later batch**, so a domain assignment would strand
+them; the two surfaces **share 11 modules**, so they cannot be dispositioned independently; and
+42.3 carries **589 findings**. Assigning by domain would strand modules and create duplicated
+ownership around shared files.
+
+**Scope: 752 unclassified paint findings across a 141-module union. V1 legacy is 0 for both
+surfaces and stays 0 — this is conjunct-2 work only.** Both surfaces remain TRUE as V1 claims.
+
+**Two waves, in this order:**
+
+| wave | scope | shape |
+|---|---|---|
+| **1** | the **11 shared modules**, handled ONCE under explicit ownership | the overlap, converted before either domain slice touches it, so no file is owned twice |
+| **2** | Writer's Room (42.2) and rights/identity (42.3) as **separate domain slices** | 42.2: 213 findings / 30 files — substantially ported already (1,359 `d9*` + 57 `theme-*`), a tail spread thin (`CollaboratorForm` 34, `SongPassportPanel` 21, `TimedTrackPlayer` 19). 42.3: 589 findings / 16 files — the opposite shape, 128 `theme-*` against 589 unclassified |
+
+**`components/vault/MetadataStudio.tsx` is ITS OWN NAMED WORK UNIT, with a security/ownership
+boundary**, regardless of wave numbering. Three reasons, all specific:
+
+1. **278 of 42.3's 589 findings — 47% of the gap in one module**, more unclassified paint than
+   five of the seven batches carry in total.
+2. **Prior CodeQL XSS history.** A separate session held this file for XSS remediation. A paint
+   conversion that touches it must not collide with, or silently revert, that work — hence a
+   named security boundary rather than a line in a bulk conversion.
+3. **42.2 was EXPLICITLY SCOPED TO AVOID EDITING IT.** Quietly folding it into the 42.2 work is
+   the one disposition the ruling names and forbids.
+
+**Not planned here, and deliberately not numbered into the batch table above** — numbering it
+`42.4b` records the ordering constraint (after 42.4, before 42.11) without renumbering seven
+shipped ROADMAP rows, which `gsd-phase` cannot do on this project in any case. Run
+`/gsd-discuss-phase` for it when 42.5–42.10 are sequenced.
 
 #### Forced groupings — facts about today's import graph, not permanent architecture
 
