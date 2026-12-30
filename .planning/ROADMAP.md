@@ -3609,7 +3609,7 @@ rendered outside the claimed boundary.
 
 | phase | scope | ceiling |
 |---|---|---|
-| **42.4** | **artist route policy, canonical-paint predicate and ownership partition** — converts NOTHING, applies NO markers (amended 2026-12-21, see below) | 0 usages |
+| **42.4** ✅ **COMPLETE 2026-12-30** | **artist route policy, canonical-paint predicate and ownership partition** — converts NOTHING, applies NO markers (amended 2026-12-21, see below). Delivered: the 49-route manifest, AST-backed drift guards, the total partition, the V1/V2 predicate split, the parser-backed census, and repairs to the two measurement instruments it found broken. | 0 usages, by design |
 | **42.5** | vault foundation and project setup — `vault`, `dashboard`, `vault/new/song`, `vault/[projectId]`, `vault/[projectId]/documents` | ~~196 / 18~~ **203 / 18** |
 | **42.6** | vault playback, readiness and delivery — `vault/producer-inbox`, `vault/[projectId]/play`, `.../readiness`, `.../pitch`, `tools/pitchplug`, `sync-library` | ~~236 / 14~~ **240 / 14** |
 | **42.7** | contracts, rights and earnings — `contracts`, `coach`, `earnings`, `split-sheets/[id]/attach` | ~~250 / 10~~ **252 / 10** |
