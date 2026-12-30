@@ -126,6 +126,15 @@ export type PopulationSummary = {
   counts: CanonicalPaintReport['counts']
   totalPaintFindings: number
   unclassifiedCount: number
+  /** Alias-normalisation work: canonical colour, older name. Reported as
+   * its own field so no future estimate can reach a semantic total by
+   * adding it in. */
+  aliasCount: number
+  /** Semantic-backfill work on the 2026-12-30 ruling's composition
+   * (`keyword` included). Published ALONGSIDE `unclassifiedCount`, which
+   * is the gate's conjunct-2 population and excludes `keyword` — the two
+   * answer different questions and differ by exactly that count. */
+  semanticBackfillCount: number
   exceptedCount: number
   legacyCount: number
   /** Files carrying at least one UNCLASSIFIED finding. */
@@ -201,6 +210,8 @@ export function summarise(name: string, description: string, report: CanonicalPa
     counts: report.counts,
     totalPaintFindings: report.findings.length,
     unclassifiedCount: report.unclassifiedFindings.length,
+    aliasCount: report.aliasFindings.length,
+    semanticBackfillCount: report.semanticBackfillFindings.length,
     exceptedCount: report.exceptedFindings.length,
     legacyCount: report.legacyFindings.length,
     unclassifiedFiles: byFile.size,
@@ -303,6 +314,29 @@ export function buildCensus(): CensusBuild {
     )
   }
 
+  // ── 4b. The backfill union 42.4b is actually planned against ──
+  //
+  // ADDED 42.4b. The two closed surfaces were censused separately above,
+  // and a planner then had to add them by hand — which double-counts the
+  // ELEVEN shared modules. 42.2's 1,635 plus 42.3's 716 is 2,351; the
+  // union is 2,287. The 64-finding gap is the shared collaborator
+  // components counted twice, and it is exactly the arithmetic the
+  // ownership partition exists to prevent. The union is therefore a named
+  // population rather than a sum a reader is trusted to get right.
+  {
+    const u22 = surfaceModules(closureOf(byPhase.get('42.2') ?? []), { fenceShell: true })
+    const u33 = surfaceModules(closureOf(byPhase.get('42.3') ?? []), { fenceShell: true })
+    const shared = u22.filter(m => u33.includes(m))
+    if (shared.length === 0) {
+      throw new Error('BROKEN POPULATION: 42.2 and 42.3 are expected to overlap; a zero intersection means a closure changed shape')
+    }
+    add(
+      'backfill-42.4b-union',
+      `The union of the 42.2 and 42.3 V1-closed surfaces — the population the V2 semantic backfill is planned against, with ${FENCED_SHELL_MODULE} fenced out. ${u22.length} + ${u33.length} modules sharing ${shared.length}, so the union is ${new Set([...u22, ...u33]).size} and NOT the sum. Reported as one population because adding the two per-surface figures double-counts the shared modules.`,
+      [...new Set([...u22, ...u33])].sort()
+    )
+  }
+
   // ── 5. The declaration layer, censused rather than merely excluded ──
   add(
     'design-system-declaration',
@@ -383,6 +417,7 @@ function main(): void {
     console.log(`  modules ${p.moduleCount} · stylesheets ${p.stylesheetCount} · literals ${p.literalCount}`)
     console.log(`  paint findings ${p.totalPaintFindings} = legacy ${p.legacyCount} + canonical-role ${p.counts['canonical-role']} + canonical-var ${p.counts['canonical-variable']} + d9 ${p.counts['canonical-transitional']} + keyword ${p.counts.keyword} + raw-family ${p.counts['raw-family']} + arbitrary ${p.counts['arbitrary-colour']} + unknown-var ${p.counts['unknown-variable']} + config-gradient ${p.counts['config-gradient']}`)
     console.log(`  UNCLASSIFIED ${p.unclassifiedCount} across ${p.unclassifiedFiles} files · excepted ${p.exceptedCount} · prose ${p.proseCount} · blind spots ${p.blindSpotCount}`)
+    console.log(`  WORK PARTITION: alias-normalisation ${p.aliasCount} (canonical colour, older name — zero rendered change) · semantic backfill ${p.semanticBackfillCount} (real colour decisions; = UNCLASSIFIED ${p.unclassifiedCount} + keyword ${p.counts.keyword})`)
     console.log(
       `  blind spots classified: dynamic-paint-fragment ${p.blindSpotBreakdown['dynamic-paint-fragment']} · opaque ${p.blindSpotBreakdown['opaque-classname-binding']} = local ${p.blindSpotBreakdown['opaque:local-binding']} + imported ${p.blindSpotBreakdown['opaque:imported-binding']} + parameter ${p.blindSpotBreakdown['opaque:parameter-binding']} + unresolved ${p.blindSpotBreakdown['opaque:unresolved-binding']}`
     )
@@ -403,9 +438,16 @@ function main(): void {
   if (write) {
     const artifact = {
       artifact: 'artist-canonical-paint-census',
-      version: 1,
+      // v2 (42.4b): ADDITIVE ONLY. `canonical-transitional` was already
+      // CLASSIFIED in v1, so no count in v1 was wrong and none of them
+      // moved — what v1 lacked was a way to state the WORK partition, so a
+      // reader summed four classification counts and sized the backfill at
+      // 2,117 instead of 770. v2 adds `aliasCount`, `semanticBackfillCount`
+      // and the `backfill-42.4b-union` population. Every v1 figure is
+      // reproduced unchanged.
+      version: 2,
       predicate: 'V2',
-      generatedForPhase: '42.4',
+      generatedForPhase: '42.4b',
       generatedAt: new Date().toISOString().slice(0, 10),
       note:
         'A MEASUREMENT. 42.4 converts nothing: no paint changed, no .fnart-canon marker applied, no closure claimed. This artifact replaces the SURVEY figures 2,285 white usages / 163 white-carrying files / 70 raw indigo-family utilities with a parser-backed census.',

@@ -30,7 +30,12 @@ type Population = {
   literalCount: number
   modules: string[]
   legacyCount: number
+  totalPaintFindings: number
+  counts: Record<string, number>
   unclassifiedCount: number
+  /** ADDED 42.4b — the work partition. */
+  aliasCount: number
+  semanticBackfillCount: number
   unclassifiedFiles: number
   exceptedCount: number
   proseCount: number
@@ -41,6 +46,7 @@ type Population = {
 }
 
 const artifact = JSON.parse(readFileSync(path.join(REPO_ROOT, CENSUS_PATH), 'utf8')) as {
+  version: number
   populations: Population[]
   fencedShellModule: string
   blindSpots: Record<string, unknown[]>
@@ -60,7 +66,28 @@ const batchPop = (phase: string): Population => pop(`batch-${phase}`)
 // ════════════════════════════════════════════════════════════════════════
 describe('population integrity — no population is vacuous, and each names what it scanned', () => {
   test('every population has a non-empty module set and a non-empty literal corpus', () => {
-    expect(artifact.populations.length).toBe(12)
+    // AMENDED 42.4b: 12 -> 13. The added population is
+    // `backfill-42.4b-union`, and it was added because the bare count this
+    // arm used to assert could not say WHICH populations exist — a reader
+    // had to trust a magic number. The names are asserted instead, so a
+    // population appearing or disappearing is a named diff rather than an
+    // off-by-one.
+    expect(artifact.populations.map(p => p.name)).toEqual([
+      'artist-union',
+      'artist-union-content-fenced',
+      'batch-42.5',
+      'batch-42.6',
+      'batch-42.7',
+      'batch-42.8',
+      'batch-42.9',
+      'batch-42.10',
+      'batch-42.11',
+      'closed-v1-42.2',
+      'closed-v1-42.3',
+      'backfill-42.4b-union',
+      'design-system-declaration',
+    ])
+    expect(artifact.populations.length).toBe(13)
     for (const p of artifact.populations) {
       expect(`${p.name}: ${p.moduleCount + p.stylesheetCount > 0}`).toBe(`${p.name}: true`)
       expect(`${p.name}: ${p.literalCount > 0}`).toBe(`${p.name}: true`)
@@ -69,6 +96,42 @@ describe('population integrity — no population is vacuous, and each names what
       expect(`${p.name}: ${p.modules.length}`).toBe(`${p.name}: ${p.moduleCount + p.stylesheetCount}`)
       expect(`${p.name}: ${p.proseRegisterViolations.length}`).toBe(`${p.name}: 0`)
     }
+  })
+
+  test('ADDED 42.4b: every population separates alias-normalisation work from semantic work', () => {
+    // The amendment's whole purpose. `canonical-transitional` was ALREADY
+    // classified, so no verdict moved and no committed figure was wrong —
+    // what the artifact could not do was STATE the work partition, so a
+    // planner summed four classification counts and sized the backfill at
+    // 2,117 instead of 770.
+    expect(artifact.version).toBe(2)
+    for (const p of artifact.populations) {
+      // The alias count IS the d9 count, never mixed into anything else.
+      expect(`${p.name}: ${p.aliasCount}`).toBe(`${p.name}: ${p.counts['canonical-transitional']}`)
+      // And the semantic scope is the gate's conjunct-2 population PLUS the
+      // keyword count, which the 2026-12-30 ruling includes and conjunct 2
+      // does not. The two answer different questions and must not be
+      // conflated; this identity is the only safe way to quote either.
+      expect(`${p.name}: ${p.semanticBackfillCount}`).toBe(`${p.name}: ${p.unclassifiedCount + p.exceptedCount + p.counts.keyword}`)
+      // An alias count can never reach a semantic total by addition.
+      expect(`${p.name}: ${p.aliasCount <= p.totalPaintFindings}`).toBe(`${p.name}: true`)
+    }
+    // Non-vacuity: the partition is not a pair of zeros agreeing. The
+    // backfill union carries BOTH kinds of work, in the ratio that makes the
+    // separation matter.
+    const u = pop('backfill-42.4b-union')
+    expect(u.moduleCount).toBe(141)
+    expect(u.aliasCount).toBe(1359)
+    expect(u.semanticBackfillCount).toBe(770)
+    expect(u.counts.keyword).toBe(17)
+    // The arithmetic the named union exists to prevent: the two closed
+    // surfaces do NOT sum to it, because eleven modules are in both.
+    expect(pop('closed-v1-42.2').totalPaintFindings + pop('closed-v1-42.3').totalPaintFindings).toBeGreaterThan(u.totalPaintFindings)
+    // And the aliases are confined to 42.2, which is why the amendment
+    // re-sizes exactly one batch instead of all of them.
+    expect(pop('closed-v1-42.3').aliasCount).toBe(0)
+    expect(pop('closed-v1-42.2').aliasCount).toBe(1359)
+    for (const phase of BATCHES) expect(`${phase}: alias ${batchPop(phase).aliasCount}`).toBe(`${phase}: alias 0`)
   })
 
   test('no population claims V2 closure — 42.4 converts nothing and has no standing to claim any', () => {

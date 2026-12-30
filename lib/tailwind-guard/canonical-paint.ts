@@ -194,8 +194,35 @@ export type PaintClassification =
   | 'legacy-v1'
   /** A namespaced `theme-*` canonical role. */
   | 'canonical-role'
-  /** A `d9*` key. Transitional NAMES pointing at canonical channels — the
-   * rename is a later phase's work, the colour is already canonical. */
+  /** A `d9*` key: CANONICAL BY RESOLUTION, not an unclassified violation.
+   *
+   * AMENDED 42.4b per the 2026-12-30 ruling, because the previous wording
+   * ("the rename is a later phase's work") left the reader free to read
+   * these as outstanding paint debt, and a planner did: it sized 42.4b at
+   * 2,117 findings when the semantic population is 770.
+   *
+   * The resolution is stated by the config itself, not inferred.
+   * `tailwind.config.ts:85` carries the mapping in its own comment —
+   * `d9bg -> ground, d9sf -> panel, d9ink -> ink, d9mu -> ink-2, d9ac ->
+   * doing, d9ac2 -> people` — and `:99-:105` define each key against the
+   * canonical channel it names, e.g. `d9sf: 'rgb(var(--panel-rgb) /
+   * <alpha-value>)'`. So `bg-d9sf` and `bg-theme-panel` resolve to THE SAME
+   * COLOUR, and replacing one with the other changes no rendered output.
+   *
+   * ONE KEY IS NOT AN `<alpha-value>` ALIAS, and the difference matters to
+   * anyone estimating the rename: `d9hair` is `rgb(var(--ink-rgb) / 0.11)`,
+   * a FIXED alpha, because Tailwind 3 cannot multiply a token's own alpha
+   * by a `/NN` modifier. It resolves to a canonical channel at a fixed
+   * eleven hundredths, which is why it is canonical-by-resolution too, but
+   * it has no single `theme-*` counterpart to be renamed TO.
+   *
+   * CONSEQUENCE FOR SCOPE, which is the whole point of the amendment:
+   * converting these is mechanical vocabulary normalisation with zero
+   * visual effect, and it is counted SEPARATELY — see
+   * `CANONICAL_BY_RESOLUTION_CLASSIFICATIONS` and the report's
+   * `aliasFindings`. It must never be folded into semantic backfill work,
+   * in either direction: it cannot inflate a semantic estimate, and a
+   * semantic phase cannot claim credit for retiring it. */
   | 'canonical-transitional'
   /** A raw `var(--<canonical role>)` or `var(--<role>-rgb)` consumer. */
   | 'canonical-variable'
@@ -1188,6 +1215,49 @@ export const UNCLASSIFIED_CLASSIFICATIONS: readonly PaintClassification[] = [
   'config-gradient',
 ]
 
+// ─── The two WORK partitions (42.4b) ────────────────────────────────────
+//
+// THESE ARE NOT THE GATE. `CLASSIFIED_` / `UNCLASSIFIED_` above answer the
+// GATE question — "does V2 conjunct 2 pass?" The two below answer the
+// PLANNING question — "whose work is this, and how much of it is there?"
+// Keeping them apart is deliberate, because they disagree on two
+// classifications and a single list would have to lie about one of them.
+//
+// WHERE THEY DISAGREE, named rather than left to be discovered:
+//
+//   `canonical-transitional` is CLASSIFIED (the gate passes on it: the
+//   colour is already canonical) and is ALSO work (the name is not). It
+//   therefore appears in neither partition's complement by accident — it
+//   has its own partition, so its count can never be added to a semantic
+//   total without someone writing the addition down.
+//
+//   `keyword` is CLASSIFIED (`bg-transparent` paints nothing of its own,
+//   so conjunct 2 is satisfied) and is ALSO inside the ruling's semantic
+//   scope: the 2026-12-30 ruling states 769 as "743 raw-family, 17
+//   keyword, 9 config-gradient". A reader who assumes the predicate's
+//   conjunct-2 population IS the semantic scope will be short by exactly
+//   the keyword count. Both figures are therefore published side by side
+//   wherever the scope is quoted — see `semanticBackfillFindings`
+//   (the ruling's basis) against `unclassifiedFindings` (the gate's).
+
+/** Paint that is already the canonical colour under a non-canonical NAME.
+ * Mechanical rename work with no rendered change, tracked as its own
+ * population so it can neither inflate a semantic estimate nor be claimed
+ * as semantic progress. */
+export const CANONICAL_BY_RESOLUTION_CLASSIFICATIONS: readonly PaintClassification[] = ['canonical-transitional']
+
+/** Paint whose conversion is a real colour DECISION — the population a
+ * semantic backfill phase is sized by. Composition follows the 2026-12-30
+ * ruling, `keyword` included; see the note above for why that differs from
+ * the gate's conjunct-2 population. */
+export const SEMANTIC_BACKFILL_CLASSIFICATIONS: readonly PaintClassification[] = [
+  'raw-family',
+  'arbitrary-colour',
+  'unknown-variable',
+  'config-gradient',
+  'keyword',
+]
+
 export type V2PopulationCounts = Record<PaintClassification, number>
 
 export type CanonicalPaintReport = {
@@ -1204,6 +1274,13 @@ export type CanonicalPaintReport = {
   legacyFindings: PaintFinding[]
   /** Conjunct 2, after the exception register is applied. */
   unclassifiedFindings: PaintFinding[]
+  /** ALIAS-NORMALISATION work: already the canonical colour, under an
+   * older name. Separate from every semantic figure by construction. */
+  aliasFindings: PaintFinding[]
+  /** SEMANTIC-BACKFILL work: every finding whose conversion is a real
+   * colour decision, on the 2026-12-30 ruling's composition. Differs from
+   * `unclassifiedFindings` by the `keyword` count, deliberately. */
+  semanticBackfillFindings: PaintFinding[]
   exceptedFindings: { finding: PaintFinding; category: ExceptionCategory }[]
   /** Declared prose class-name sites matched in this population — strings
    * that NAME a class in a data field nothing renders. Partitioned out
@@ -1320,6 +1397,8 @@ export function buildCanonicalPaintReport(options: CanonicalPaintOptions): Canon
     counts,
     legacyFindings,
     unclassifiedFindings,
+    aliasFindings: findings.filter(f => CANONICAL_BY_RESOLUTION_CLASSIFICATIONS.includes(f.classification)),
+    semanticBackfillFindings: findings.filter(f => SEMANTIC_BACKFILL_CLASSIFICATIONS.includes(f.classification)),
     exceptedFindings,
     proseFindings,
     registerViolations: validateExceptionRegister(register),
