@@ -35,7 +35,7 @@ import { stripComments } from '../lib/source-text/strip-comments'
 // newlines and shifts every later line number. Group J5C needs only the
 // blanking behaviour, and uses the gate's own exported function so the
 // utility census it derives matches the gate's own scan exactly.
-import { blankCommentsPreservingPositions } from '../lib/tailwind-guard/surface-closure'
+import { blankCommentsPreservingPositions, languageForPath } from '../lib/tailwind-guard/surface-closure'
 
 type CheckResult = { name: string; status: 'pass' | 'fail'; error?: string }
 const results: CheckResult[] = []
@@ -1729,7 +1729,7 @@ async function main() {
   const clusterRenderedClasses = [
     ...new Set(
       clusterUnionFiles.flatMap(relFile => {
-        const source = blankCommentsPreservingPositions(readFileSync(path.join(process.cwd(), relFile), 'utf8'))
+        const source = blankCommentsPreservingPositions(readFileSync(path.join(process.cwd(), relFile), 'utf8'), languageForPath(relFile))
         return [...source.matchAll(CLUSTER_UTILITY_PATTERN)].map(m => m[0])
       })
     ),

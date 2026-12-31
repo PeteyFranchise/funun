@@ -49,6 +49,7 @@ import { execSync } from 'node:child_process'
 import path from 'node:path'
 import * as ts from 'typescript'
 import { VARIANT_CHAIN, MODIFIER_GROUP } from './d9-census'
+import { PAINT_PREFIX_GROUP } from './paint-prefixes'
 
 // ─── The eleven-key legacy vocabulary — ONE constant, read by the gate,
 // the tests and the report (interface_context's explicit instruction: a
@@ -69,13 +70,25 @@ export const LEGACY_VOCABULARY = [
 ] as const
 export type LegacyToken = (typeof LEGACY_VOCABULARY)[number]
 
-// Utility prefixes a legacy key can follow. Same six d9-census already
-// proved cover every live colour utility in this repository, PLUS
-// `outline` — `outline-lav` was a real pre-conversion usage
-// (`components/ui/LearnWhy.tsx:32`, converted by 42.2-03) that the d9
-// census's own prefix list does not need to cover (d9 tokens never used
-// `outline-`) but the legacy census does.
-const LEGACY_PREFIX_GROUP = '(?:bg|text|border|outline|accent|decoration|ring)'
+// Utility prefixes a legacy key can follow: `PAINT_PREFIX_GROUP`, the ONE
+// enumeration in `./paint-prefixes`, shared with V2's canonical-paint
+// scanner.
+//
+// HISTORICAL (42.1 → 42.4-02): this was a module-private seven-prefix
+// group, `(?:bg|text|border|outline|accent|decoration|ring)`. That was a
+// PREDICATE BUG, not a narrower vocabulary — the eleven keys were
+// invisible to every V1 gate whenever they appeared as a gradient stop, a
+// placeholder, a stroke, a divide, a ring offset or a directional border
+// side. 26 real usages in the artist union sat in exactly those positions
+// and no gate had ever seen one. Widened by 42.4-03, with
+// `LEGACY_VOCABULARY` deliberately unchanged; see `./paint-prefixes` for
+// the full account, and `scripts/verify-v1-artist-census.ts` for the
+// narrow-matcher figures this moved and by how much.
+//
+// THE VOCABULARY IS NOT THE PREFIX SET. Adding a key to
+// `LEGACY_VOCABULARY` changes what "legacy" MEANS and is forbidden;
+// recognising an existing key in a position Tailwind actually paints in is
+// the predicate doing what its name says.
 
 function legacyTokenAlternation(): string {
   return [...LEGACY_VOCABULARY].sort((a, b) => b.length - a.length).join('|')
@@ -83,7 +96,7 @@ function legacyTokenAlternation(): string {
 
 function buildLegacyRegex(): RegExp {
   return new RegExp(
-    `(?<![\\w:-])${VARIANT_CHAIN}${LEGACY_PREFIX_GROUP}-(?:${legacyTokenAlternation()})${MODIFIER_GROUP}(?![\\w])`,
+    `(?<![\\w:-])${VARIANT_CHAIN}${PAINT_PREFIX_GROUP}-(?:${legacyTokenAlternation()})${MODIFIER_GROUP}(?![\\w])`,
     'g'
   )
 }
@@ -92,27 +105,216 @@ function buildLegacyRegex(): RegExp {
  * `border-hairstrong/20` -> `hairstrong`. */
 function tokenFromMatch(rawMatch: string): LegacyToken {
   const withoutVariants = rawMatch.replace(new RegExp(`^${VARIANT_CHAIN}`), '')
-  const withoutPrefix = withoutVariants.replace(new RegExp(`^${LEGACY_PREFIX_GROUP}-`), '')
+  const withoutPrefix = withoutVariants.replace(new RegExp(`^${PAINT_PREFIX_GROUP}-`), '')
   const withoutModifier = withoutPrefix.replace(/\/.*$/, '')
   return withoutModifier as LegacyToken
 }
 
+// ─── Position-preserving comment blanking ───────────────────────────────
+
 /**
- * Blanks `//` and `/* *\/` comment TEXT with spaces (newlines preserved),
- * rather than removing it — deliberately NOT `lib/source-text/strip-
- * comments.ts`. That helper REMOVES comment text, which shifts every
- * subsequent line number and character offset; this gate needs file:line
- * accuracy in every emitted violation, and needs the marked element's
- * character span to stay valid against the scanned text. A distinct
- * function for a distinct requirement — not a reintroduction of the
- * thrice-repeated "read a comment as code" defect D-11 fixed, because this
- * one still refuses to let comment TEXT satisfy the legacy-class match; it
- * only differs in HOW it refuses (blank, not delete).
+ * Which grammar's comments to blank. `.css` has `/* *\/` and NOTHING else
+ * — `//` is not a CSS comment and occurs for real inside
+ * `url(https://…)`. TypeScript and JavaScript share one grammar here, but
+ * the parse mode still matters: `.tsx`/`.jsx` must be parsed as JSX or the
+ * tree is wrong, and a `.ts` file must not be, so the two are separate.
  */
-export function blankCommentsPreservingPositions(source: string): string {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '))
-    .replace(/\/\/.*$/gm, m => m.replace(/[^\n]/g, ' '))
+export type CommentLanguage = 'ts' | 'tsx' | 'css'
+
+/** The language for a file path. `.css` → `css`; `.tsx`/`.jsx` → `tsx`;
+ * everything else (`.ts`, `.js`, `.mjs`, `.cjs`) → `ts`. Callers that hold
+ * a path should pass `languageForPath(path)` rather than relying on the
+ * default — the default exists for the handful of call sites that scan a
+ * known-TSX string with no path in hand. */
+export function languageForPath(filePath: string): CommentLanguage {
+  const lower = filePath.toLowerCase()
+  if (lower.endsWith('.css')) return 'css'
+  if (lower.endsWith('.tsx') || lower.endsWith('.jsx')) return 'tsx'
+  return 'ts'
+}
+
+type CommentSpan = { pos: number; end: number }
+
+/**
+ * Comment ranges in TS/TSX/JS, obtained from the real parser.
+ *
+ * HOW, and why this shape: comments are TRIVIA, so every comment in a
+ * well-formed file lives in the GAP between two consecutive leaf tokens
+ * (the gap before the first token, and the one before `EndOfFileToken`,
+ * included). Walking the token leaves and asking
+ * `ts.getLeadingCommentRanges` at each gap's start therefore enumerates
+ * every comment and NOTHING ELSE. A regex cannot do this, because `//`
+ * inside a regex literal, a string, a template span or JSX text is not a
+ * comment and the regex has no way to know.
+ *
+ * JSX text is the case that makes the gap formulation necessary rather
+ * than merely tidy. `<div>// not a comment</div>` parses to a `JsxText`
+ * token whose own `getStart` stops AT the comment-looking text (TS's
+ * `getTokenPosOfNode` passes `stopAtComments: true` for `JsxText`), so the
+ * gap before it is empty and the text is inside a token, where it belongs.
+ * Asking for leading comment ranges at each node's full start instead
+ * would have reported it as a comment and blanked the rest of the line.
+ */
+function typeScriptCommentSpans(source: string, language: 'ts' | 'tsx'): CommentSpan[] {
+  const sourceFile = ts.createSourceFile(
+    language === 'tsx' ? '__blank__.tsx' : '__blank__.ts',
+    source,
+    ts.ScriptTarget.Latest,
+    /* setParentNodes */ true,
+    language === 'tsx' ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  )
+
+  const spans: CommentSpan[] = []
+  let cursor = 0
+
+  const consumeGapBefore = (tokenStart: number): void => {
+    if (tokenStart <= cursor) return
+    // BOTH halves are required, and neither alone is sufficient.
+    // `getTrailingCommentRanges` returns comments on the SAME LINE as
+    // `cursor` and stops at the first line break;
+    // `getLeadingCommentRanges` only starts collecting AFTER a line break
+    // (TS's `iterateCommentRanges` sets `collecting = trailing` and flips
+    // it to true on a newline, so a same-line `// …` is invisible to the
+    // leading form unless `pos === 0`). Using the leading form alone
+    // silently missed every end-of-line comment, every `{/* … */}` JSX
+    // comment and every single-line trailing block comment — caught by the
+    // fixtures in `__tests__/comment-blanking-position-contract.test.ts`
+    // rather than shipped.
+    const ranges = [
+      ...(ts.getTrailingCommentRanges(source, cursor) ?? []),
+      ...(ts.getLeadingCommentRanges(source, cursor) ?? []),
+    ]
+    for (const range of ranges) {
+      if (range.pos >= cursor && range.end <= tokenStart) spans.push({ pos: range.pos, end: range.end })
+    }
+  }
+
+  const walk = (node: ts.Node): void => {
+    // JSDoc nodes are PARSED NODES whose text is comment text. `getChildren`
+    // yields them, so descending into them would advance the cursor past a
+    // `/** … */` block and leave it unblanked. Skipping the subtree leaves
+    // that text in the gap, where `consumeGapBefore` recognises it as the
+    // comment it is.
+    if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode) return
+
+    const children = node.getChildren(sourceFile)
+    if (children.length === 0) {
+      consumeGapBefore(node.getStart(sourceFile, /* includeJsDocComment */ false))
+      cursor = Math.max(cursor, node.getEnd())
+      return
+    }
+    for (const child of children) walk(child)
+  }
+
+  walk(sourceFile)
+  // A trailing comment after the last real token sits in the gap before
+  // `EndOfFileToken`, which `walk` already visits as a leaf. The guard
+  // below is for a file that is nothing but a comment, where the parser
+  // can place EOF's start at the file end without a preceding leaf.
+  consumeGapBefore(source.length)
+  return spans
+}
+
+/**
+ * Comment ranges in CSS: `/* *\/` and nothing else, with string literals
+ * respected so `content: "/*"` is not read as a comment opener and
+ * `url(https://…)` is not read as a comment at all.
+ *
+ * Deliberately a hand-written character scan rather than a PostCSS
+ * dependency: the whole contract is offsets, and a scan is the shortest
+ * thing that can be read and verified end to end. An unterminated `/*`
+ * blanks to end of file, which is what a CSS parser does with it too.
+ */
+function cssCommentSpans(source: string): CommentSpan[] {
+  const spans: CommentSpan[] = []
+  let i = 0
+  while (i < source.length) {
+    const ch = source[i]
+    if (ch === '"' || ch === "'") {
+      const quote = ch
+      i += 1
+      while (i < source.length) {
+        if (source[i] === '\\') {
+          i += 2
+          continue
+        }
+        if (source[i] === quote || source[i] === '\n') {
+          i += 1
+          break
+        }
+        i += 1
+      }
+      continue
+    }
+    if (ch === '/' && source[i + 1] === '*') {
+      const close = source.indexOf('*/', i + 2)
+      const end = close === -1 ? source.length : close + 2
+      spans.push({ pos: i, end })
+      i = end
+      continue
+    }
+    i += 1
+  }
+  return spans
+}
+
+/**
+ * Blanks comment TEXT with spaces (newlines preserved) rather than
+ * removing it — deliberately NOT `lib/source-text/strip-comments.ts`. That
+ * helper REMOVES comment text, which shifts every subsequent line number
+ * and character offset; this gate needs file:line accuracy in every
+ * emitted violation, and needs the marked element's character span to stay
+ * valid against the scanned text. A distinct function for a distinct
+ * requirement — not a reintroduction of the thrice-repeated "read a
+ * comment as code" defect D-11 fixed, because this one still refuses to
+ * let comment TEXT satisfy a class match; it only differs in HOW it
+ * refuses (blank, not delete).
+ *
+ * THE CONTRACT, asserted by regression fixtures rather than described:
+ * the returned string has the SAME LENGTH as the input, and every
+ * character outside a real comment is at its original offset and
+ * unchanged. Only comment interiors become spaces, and newlines inside
+ * comments survive so line numbers never move.
+ *
+ * HISTORICAL DEFECT, repaired 2026-12-28 by 42.4-03. This function used
+ * two regexes, the second of which blanked from `//` to end of line. In a
+ * JavaScript regex literal `//` is not a comment:
+ *
+ *     in : const re = /^https?:\/\//i; const c = "border-white/15"
+ *     out: const re = /^https?:\/\                      <- rest destroyed
+ *
+ * On a long single-line JSX row that destroyed real source text and any
+ * paint written after it — `components/ideas/IdeasInbox.tsx:207` lost a
+ * genuine `border-white/15`. It was recorded as a "known limit" when
+ * found, on the evidence that V1's totals happened not to move; that was
+ * the wrong disposition. The totals not moving was luck about which lines
+ * carried which vocabulary, not a property of the handler, and the next
+ * scan to land on a different line would have lost paint silently. The
+ * implementation is now token-aware: the TypeScript parser supplies
+ * comment ranges for TS/TSX/JS, a CSS-aware scan supplies them for CSS,
+ * and only those ranges are blanked.
+ *
+ * There is still exactly ONE of these in the repository, and a test
+ * asserts it. A second copy is what produced the 65% undercount recorded
+ * in `42.2-SURFACE-HANDOFF-TEMPLATE.md` §7.
+ */
+export function blankCommentsPreservingPositions(source: string, language: CommentLanguage = 'tsx'): string {
+  const spans = language === 'css' ? cssCommentSpans(source) : typeScriptCommentSpans(source, language)
+  if (spans.length === 0) return source
+
+  // `split('')`, NOT `[...source]`. The spread iterator yields CODE
+  // POINTS, so one astral character (an emoji in a string literal, which
+  // this repository does have) would collapse two UTF-16 units into one
+  // array slot and every comment offset after it would address the wrong
+  // character. `split('')` yields code units, which is exactly what a
+  // TypeScript `CommentRange` offset means.
+  const chars = source.split('')
+  for (const span of spans) {
+    for (let i = span.pos; i < span.end && i < chars.length; i += 1) {
+      if (chars[i] !== '\n' && chars[i] !== '\r') chars[i] = ' '
+    }
+  }
+  return chars.join('')
 }
 
 export type LegacyConsumer = { site: string; token: LegacyToken }
@@ -983,7 +1185,7 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
     legacyConsumers.push({ site, token })
   }
 
-  const entryBlanked = blankCommentsPreservingPositions(readFileSync(entryAbsPath, 'utf8'))
+  const entryBlanked = blankCommentsPreservingPositions(readFileSync(entryAbsPath, 'utf8'), languageForPath(entryAbsPath))
   for (const b of okBoundaries) {
     for (const usage of findLegacyUsages(entryBlanked, b.region)) {
       addLegacyConsumer(`${options.entryModuleRelPath}:${usage.line}`, usage.token)
@@ -991,7 +1193,7 @@ export function buildSurfaceClosureReport(options: SurfaceClosureOptions): Surfa
   }
   for (const file of aggregateReached) {
     if (file === entryAbsPath) continue // already scanned region-sensitively above
-    const blanked = blankCommentsPreservingPositions(readFileSync(file, 'utf8'))
+    const blanked = blankCommentsPreservingPositions(readFileSync(file, 'utf8'), languageForPath(file))
     for (const usage of findLegacyUsages(blanked)) {
       addLegacyConsumer(`${rel(file, repoRoot)}:${usage.line}`, usage.token)
     }
