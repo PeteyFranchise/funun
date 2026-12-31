@@ -3864,6 +3864,58 @@ paint findings of any kind, the third is the fixed-light print island whose 24 o
 all excepted. A test arm fails the moment any of them grows an unclassified usage.
 **Reassignment is roadmap work and is NOT done here.**
 
+#### The alpha-role ruling, 2026-12-30 — what 42.4b and 42.11 must build
+
+Ruled in `.planning/reviews/CODEX-PROMPT-261230-alpha-role-design.md`, after 42.4b's
+measurement corrected two of my own premises. **The first correction shrank the decision from
+"how many alpha steps does the design have" to "name one channel".**
+
+**The constraint I asserted was inverted.** I claimed only two value forms emit both base and
+slash-opacity rules, and concluded every surviving alpha level would need its own fixed-alpha
+role. `scripts/verify-token-contract.ts:444-466` is a committed six-form truth table asserting
+the opposite: **four emit slash, two do not.** `rgb(var(--x) / <alpha-value>)` emits both. The
+`d9hair` precedent I cited concerns a fixed-alpha token's BASE form, not modifiers failing on a
+channel triplet.
+
+**The ruling, in full:**
+
+| decision | ruling |
+|---|---|
+| channel | **one**: `--ink-inverse-rgb: 255 255 255` |
+| value | **pure white**, because it preserves today's rendering exactly. Cream stays the normal ink role. |
+| steps | **none**. No named levels, no snapping the strays — `/15`, `/35`, `/95`, `/40` are real usage and stay mechanically reproducible |
+| `theme-ink` | normal Funūn text on ordinary surfaces (cream) |
+| `theme-inverse` | the alpha-capable pure-white channel for inverse text, borders and washes |
+| `theme-ink-on-brand` | text-facing alias for approved brand/status surfaces — **one role, not nine exceptions** |
+
+**The 115 normal-surface full-opacity sites target cream `theme-ink`, NOT inverse white** — a
+real visible change. But they **must not be converted while the shell still inherits
+`text-white`** from `app/(artist)/layout.tsx:139`. They are a **dependency-ordered part of
+42.11**: repoint the shell first, then convert or verify the explicit declarations. The ruling's
+own words: they *"should not be silently left white after 42.11."*
+
+**Contrast, with judgement rather than mechanically.** Text roles carry an explicit WCAG AA
+4.5:1 floor against each allowed declared surface (`ground`, `panel`, `panel-2`, or an approved
+brand surface). **The 4.5:1 text rule does NOT apply mechanically to decorative washes.** Focus
+indicators take an interaction-contrast check instead — which matters because
+**`border-white/30` never appears at rest**: all 41 usages are `focus:` or `hover:`, an
+interaction tone rather than a third resting step.
+
+**Counts: report both.** Coordinate counts for census accounting, live-occurrence counts for
+implementation estimates. Semantic **769 coordinates / 770 live**; white **485 / 484**; alias
+**1,348 / 1,359**. The collapsed rows are not duplicates to discard — keep the named ternary at
+`components/collaborators/CollaboratorCard.tsx:346`, whose two arms each write `text-white`.
+
+**Work splits three ways by ordering:** the **232 status-colour findings already have canonical
+roles and are not blocked**; brand and inverse work can proceed now with `theme-inverse` and
+`theme-ink-on-brand`; the **115 normal-surface sites wait on 42.11**.
+
+**Before 42.4b is planned**, the census schema and report must distinguish coordinate versus
+live count · `theme-ink` versus `theme-inverse` versus `theme-ink-on-brand` · base versus
+hover/focus state · normal-surface versus approved brand/inverse surface. And guards are owed
+for the background allowlist, the 42.11 shell dependency, and the contrast floors. **Drift must
+not be declared from the rare alpha tails without a separate design decision.**
+
 #### Phase 42.4b: the 42.2 / 42.3 V2 backfill — RECORDED, NOT PLANNED
 
 **Ruled 2026-12-28: its own phase, before shell closure (42.11).** Not folded into later domain
